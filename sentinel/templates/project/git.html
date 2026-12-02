@@ -1,0 +1,62 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, empty with context %}
+{#- Git facts of the project (plan 03, part gitfacts). Context: g, staff, history (projectview.git_tab). Author
+    names only for staff (ruling S14). -#}
+{% block tab %}
+{% if not g %}
+{{ empty('git', 'No git facts yet', 'Branch, commits and changed files come from probe 2.0 part gitfacts.') }}
+{% else %}
+{% if g.state == 'file-only' %}<div class="note"><div>The .git here is a file (worktree or submodule); only branch and head are read.</div></div>
+{% elif g.state == 'unreadable' %}<div class="note warn"><div>The probe could not read this repository.</div></div>{% endif %}
+<div class="grid g2">
+  <div class="card"><div class="card-h"><span class="tile sm">{{ ic('git', 's') }}</span><h2>Branch</h2>{% if g.rel %}<span class="sub mono">{{ g.rel }}</span>{% endif %}</div>
+    <div class="kv">
+      <span class="k">Branch</span><span><b>{{ g.branch or 'detached' }}</b></span>
+      <span class="k">Head</span><span>{% if g.head %}<code>{{ g.head[:12] }}</code>{% else %}–{% endif %}{% if g.head_at %} <span class="muted small" title="{{ g.head_at }}">{{ g.head_at[:16]|replace('T', ' ') }}</span>{% endif %}</span>
+      <span class="k">Remote</span><span class="mono small">{{ g.remote or '–' }}</span>
+      <span class="k">Last fetch</span><span{% if g.fetched_at %} title="{{ g.fetched_at }}"{% endif %}>{{ (g.fetched_at or 'never')[:16]|replace('T', ' ') }}</span>
+      <span class="k">Behind / ahead</span><span>{{ g.behind if g.behind is not none else '–' }} / {{ g.ahead if g.ahead is not none else '–' }}</span>
+    </div>
+  </div>
+  <div class="card" data-test="dirty"><div class="card-h"><h2>Changed on the server</h2>{% if g.dirty %}<span class="sub">{{ g.dirty }} tracked file{{ 's' if g.dirty != 1 }}, not committed</span>{% endif %}</div>
+    {% if g.dirty %}
+    <ul class="plain git-files">{% for f in g.dirty_files %}<li class="mono small">{{ f }}</li>{% endfor %}</ul>
+    {% elif g.dirty is none %}<p class="muted">Not read.</p>
+    {% else %}<p class="muted">No tracked file is changed.</p>{% endif %}
+  </div>
+</div>
+<div class="card flush sec"><div class="card-h"><h2>Last commits</h2>{% if g.log %}<span class="sub">{{ g.log|length }} newest on {{ g.branch or 'this checkout' }}</span>{% endif %}</div>
+  <div class="scroll-x"><table class="tbl stack">
+    <thead><tr><th>Commit</th><th>Date</th><th>Subject</th>{% if staff %}<th>Author</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for x in g.log %}
+      <tr><td class="nowrap"><code>{{ x.h[:12] }}</code></td><td class="small muted nowrap" title="{{ x.at }}">{{ (x.at or '')[:16]|replace('T', ' ') }}</td><td class="main">{{ x.s }}</td>{% if staff %}<td class="small" data-l="By">{{ x.an }}</td>{% endif %}</tr>
+    {% else %}
+      <tr><td colspan="{{ 4 if staff else 3 }}" class="muted">No commit read.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+<div class="grid g2">
+  <div class="card"><div class="card-h"><h2>Authors, last 90 days</h2></div>
+    {% if staff %}
+    <ul class="plain">{% for au in g.authors %}<li><b>{{ au.name }}</b> <span class="muted small">{{ au.commits }} commits{% if au.last %}, last {{ (au.last|string)[:10] }}{% endif %}</span></li>{% else %}<li class="muted">none</li>{% endfor %}</ul>
+    {% else %}
+    <p>{{ g.n_authors }} authors</p>
+    {% endif %}
+  </div>
+  <div class="card flush"><div class="card-h"><h2>History</h2><span class="sub">what the probe saw change</span></div>
+    <div class="scroll-x"><table class="tbl stack">
+      <thead><tr><th>Seen</th><th>Branch</th><th>Head</th><th class="r">Changed</th><th class="r">Behind</th></tr></thead>
+      <tbody>
+      {% for r in history %}
+        <tr><td class="small muted nowrap main" title="{{ r.at }}">{{ (r.at or '')[:16]|replace('T', ' ') }}</td><td data-l="Branch">{{ r.branch }}</td><td><code>{{ r.head12 }}</code></td><td class="r num" data-l="Changed">{{ r.dirty if r.dirty is not none else '–' }}</td><td class="r num" data-l="Behind">{{ r.behind if r.behind is not none else '–' }}</td></tr>
+      {% else %}
+        <tr><td colspan="5" class="muted">Nothing yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

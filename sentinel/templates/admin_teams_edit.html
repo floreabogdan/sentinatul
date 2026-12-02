@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic with context %}
+{% from "_otp.html" import otp with context %}
+{% block title %}Teams link: {{ hook.name }}{% endblock %}
+{% block content %}
+<div class="sv adm">
+<div class="head"><div><div class="eyebrow"><a href="/admin/teams">Teams alerts</a></div><h1>{{ hook.name }}</h1>
+  <p class="lead mono">{{ hook.masked }}</p></div></div>
+
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('x' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+{% if error %}<div class="note bad sec-s">{{ ic('x') }}<div>{{ error }}</div></div>{% endif %}
+
+<section class="card sec-s" id="state">
+  <div class="card-h"><h2>State</h2></div>
+  <p>{% if not hook.enabled %}Off: no card is sent.{% elif hook.fails %}Failing: {{ hook.fails }} failed posts in a row.{% else %}On.{% endif %}
+    {% if hook.last_ok_at %}Teams last took a card at {{ hook.last_ok_at[:16]|replace('T', ' ') }} UTC.{% else %}Teams has not taken a card yet.{% endif %}</p>
+  {% if hook.last_error %}<p class="small">Last error: {{ hook.last_error }}</p>{% endif %}
+  <form method="post" action="/admin/teams/{{ hook.id }}/test" class="adm-newtok-f">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ otp('tm-test-code') }} <button class="btn" type="submit">{{ ic('send', 's') }} Send a test card</button>
+  </form>
+</section>
+
+<section class="card sec-s" id="settings">
+  <div class="card-h"><h2>Settings</h2></div>
+  <form method="post" action="/admin/teams/{{ hook.id }}" class="adm-newtok">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="frow c2">
+      <label class="field" for="tm-ed-name">Name<input id="tm-ed-name" class="inp" type="text" name="name" maxlength="60" required value="{{ hook.name }}"></label>
+      <label class="field" for="tm-ed-url">New link<input id="tm-ed-url" class="inp" type="text" name="url" maxlength="2000" autocomplete="off" value="" placeholder="https://..."><span class="hint">Leave it empty to keep the link Sentinel has. A new link replaces it.</span></label>
+    </div>
+    <div class="frow c2">
+      <label class="field" for="tm-ed-sev">Alerts<select id="tm-ed-sev" class="inp" name="min_severity"><option value="high"{% if hook.min_severity == 'high' %} selected{% endif %}>Critical and high</option><option value="medium"{% if hook.min_severity == 'medium' %} selected{% endif %}>Critical, high and medium</option></select></label>
+    </div>
+    <fieldset class="adm-scopes"><legend>Also</legend>
+      <label class="chip ck"><input type="checkbox" name="enabled" value="1"{% if hook.enabled %} checked{% endif %}> On: send cards</label>
+      <label class="chip ck"><input type="checkbox" name="approvals" value="1"{% if hook.approvals %} checked{% endif %}> Actions that wait for approval</label>
+      <label class="chip ck"><input type="checkbox" name="all_servers" value="1"{% if hook.all_servers %} checked{% endif %}> All servers</label>
+    </fieldset>
+    <p class="small muted">Saving starts the count of failed posts again from 0. Approval cards go only to links that have the whole server.</p>
+    <div class="adm-newtok-f">{{ otp('tm-save-code') }} <button class="btn primary" type="submit">{{ ic('check', 's') }} Save</button></div>
+  </form>
+</section>
+
+<section class="card sec-s" id="routes">
+  <div class="card-h"><h2>Servers and projects</h2></div>
+  {% if hook.all_servers %}
+  <p>This link gets every server: host alerts, every project and approval cards. Untick "All servers" above to choose servers and projects.</p>
+  {% else %}
+  {% if hook.routes %}
+  <div class="scroll-x"><table class="tbl stack">
+    <thead><tr><th>Server</th><th>Gets</th><th><span class="sr-only">Remove</span></th></tr></thead>
+    <tbody>
+    {% for r in hook.routes %}
+    <tr>
+      <td class="main">{{ r.server }}</td>
+      <td data-l="Gets">{% if r.whole %}The whole server{% else %}{{ r['keys']|join(', ') }}{% endif %}</td>
+      <td class="nowrap"><form method="post" action="/admin/teams/{{ hook.id }}/routes/remove" class="adm-newtok-f" data-test="route-remove">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="server_id" value="{{ r.server_id }}">
+        {{ otp('tm-rm-code-' ~ r.server_id) }} <button class="btn ghost sm" type="submit" aria-label="Remove {{ r.server }} from this link">{{ ic('trash', 's') }} Remove</button>
+      </form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="small muted">Nothing yet: this link gets no card. Choose a server below.</p>
+  {% endif %}
+  <p class="small muted">Choose a server:</p>
+  <nav class="tabs sub" aria-label="Server">{% for p in pick_servers %}<a class="{{ 'on' if pick and pick.id == p.id }}" href="/admin/teams/{{ hook.id }}?server={{ p.id }}"{% if pick and pick.id == p.id %} aria-current="page"{% endif %}>{{ p.label }}</a>{% endfor %}</nav>
+  {% if pick %}
+  <form method="post" action="/admin/teams/{{ hook.id }}/routes" class="adm-newtok">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="server_id" value="{{ pick.id }}">
+    <fieldset class="adm-scopes"><legend>{{ pick.label }}</legend>
+      <label class="chip ck"><input type="checkbox" name="whole" value="1"{% if '' in picked %} checked{% endif %}> The whole server</label>
+      {% for a in areas %}<label class="chip ck"><input type="checkbox" name="keys" value="{{ a['key'] }}"{% if a['key'] in picked %} checked{% endif %}> {{ a['name'] }}</label>
+      {% endfor %}
+    </fieldset>
+    <p class="small muted">The whole server: host alerts, every project and approval cards. A project: only the alerts of that project. Nothing ticked: this server sends no card to this link.</p>
+    <div class="adm-newtok-f">{{ otp('tm-route-code') }} <button class="btn primary" type="submit">{{ ic('check', 's') }} Save</button></div>
+  </form>
+  {% endif %}
+  {% endif %}
+</section>
+
+<section class="card sec-s" id="delete">
+  <div class="card-h"><h2>Delete this link</h2></div>
+  <p class="small muted">Sentinel forgets the link and what it sent to it. The workflow stays in Teams: delete it there too.</p>
+  <form method="post" action="/admin/teams/{{ hook.id }}/delete" class="adm-newtok-f">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ otp('tm-del-code') }} <button class="btn ghost" type="submit">{{ ic('trash', 's') }} Delete link</button>
+  </form>
+</section>
+</div>
+{% endblock %}

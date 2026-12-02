@@ -1,0 +1,25 @@
+{# sentinel/templates/project/_fix_order.html - plan 10 #}
+{% from "_m2.html" import ic with context %}
+{% set fo = hub.fix_order %}{% set o = fo.order %}
+<section class="card" id="fix-order" data-test="fix-order">
+  <div class="card-h"><span class="tile sm">{{ ic('fix', 's') }}</span><h2>Fix pull request</h2><span class="sub">one pull request that updates this project's lockfiles</span></div>
+  {% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }}">{{ ic('x' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+  {% if o %}
+  <p data-test="fix-order-state">Order #{{ o.id }}: {{ o.state | replace('_', ' ') }}, by {{ o.created_by if viewer.staff else 'your team' }}, {{ (o.created_at or '')[:10] }}.
+    {% if o.branch %}Branch <code>{{ o.branch }}</code>.{% endif %}</p>
+  {% if o.pr_url %}<p data-test="fix-pr"><a href="{{ o.pr_url }}" rel="noopener noreferrer">{{ ic('external') }} {{ o.pr_url[8:] }}</a></p>{% endif %}
+  {% if o.note %}<p class="muted">{{ o.note }}</p>{% endif %}
+  {% else %}
+  <p class="muted">No fix order yet. An order asks the PR agent to update this project's lockfiles in one pull request.</p>
+  {% endif %}
+  {% if fo.may and not (o and o.state in ('open', 'claimed', 'pr_open')) %}
+    {% if fo.repo %}
+  <form method="post" action="{{ L.project(slug, key) }}/fix-order" data-test="order-fix" class="mt14">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ hub.srv.id }}">
+    <button class="btn" type="submit">{{ ic('fix') }} Order a fix PR</button>
+  </form>
+    {% else %}
+  <p class="note mt14" data-test="fix-order-norepo">Link a repository to this project first. The owner does it in Admin, Links.</p>
+    {% endif %}
+  {% endif %}
+</section>

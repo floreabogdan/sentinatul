@@ -1,0 +1,50 @@
+<section class="slide" data-chapter="Cum funcționează">
+  <div class="kicker">cum funcționează</div>
+  <h2>Drumul unei informații, de pe server până la tine</h2>
+  <div class="flow">
+    <div class="st frag" data-step="1">
+      <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01"/></svg>
+      <h3>Servere</h3>
+      <p>{{servers_total}} servere. Cel principal e scanat direct, restul printr-o sondă.</p>
+    </div>
+    <i class="arr frag" data-step="1"></i>
+    <div class="st frag" data-step="1">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg>
+      <h3>Colectare</h3>
+      <p>Noaptea: tot ce e instalat. La oră: verificări de securitate. La 4 minute: pulsul containerelor. La minut: atacurile din loguri.</p>
+    </div>
+    <i class="arr frag" data-step="2"></i>
+    <div class="st frag" data-step="2">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>
+      <h3>Îmbogățire</h3>
+      <p>Comparăm cu ce știe lumea: e atacată azi? Cât de probabil? Există cod de atac?</p>
+    </div>
+    <i class="arr frag" data-step="2"></i>
+    <div class="st frag" data-step="2">
+      <svg class="ico" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="7" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="17" r="1.6"/></svg>
+      <h3>Prioritate</h3>
+      <p>Fiecare problemă primește P1, P2, P3 sau P4, după o regulă fixă.</p>
+    </div>
+    <i class="arr frag" data-step="3"></i>
+    <div class="st frag" data-step="3">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="M4 7l8 6 8-6"/></svg>
+      <h3>Acțiune</h3>
+      <p>Panou, mailuri, explicații AI, acțiuni aprobate de un om.</p>
+    </div>
+  </div>
+  <p class="flow-caption frag" data-step="3">Pornim de la <b>ce rulează efectiv</b> pe servere, îl comparăm cu <b>ce știe lumea că e periculos</b> și ajungem la o listă scurtă: <span class="accent">ce reparăm întâi</span>.</p>
+  <aside class="details">
+    <h3>Când rulează fiecare pas</h3>
+    <ul>
+      <li><b>Scanarea completă</b> (serverul principal): în fiecare noapte la 04:30, cu până la 20 de minute decalaj; <dfn data-term="trivy">Trivy</dfn> rulează într-un container de unică folosință, doar în citire.</li>
+      <li><b>Auditul de securitate</b> (rulat ca root): la fiecare oră, la minutul 07.</li>
+      <li><b>Sonda</b> de pe celelalte servere: audit la fiecare oră (±10 min); inventarul pachetelor doar noaptea, între 01:00 și 05:59, dacă e mai vechi de 20 de ore; întreabă de acțiuni și de citiri la fiecare minut; trimite logurile la fiecare minut.</li>
+      <li><b>Pulsul</b> (sonda 2.0): la fiecare 4 minute, procesor și memorie pe container, evenimentele Docker și o verificare a fiecărui site.</li>
+      <li>Sentinel primește cel mult un pachet de date la 5 minute de la un server și îl scanează el, fără internet.</li>
+      <li><b>Listele publice</b> (KEV, EPSS, exploituri): cel mult o dată la 20 de ore, reîncercare la 2 ore după o eroare; fișele SSVC ale fiecărui CVE: o dată pe săptămână.</li>
+      <li><b>Paznicul</b> din aplicație: la fiecare 60 de secunde citește auditul, alertele CrowdSec și trimite mailurile de evenimente.</li>
+      <li>În afară pleacă doar numerele CVE; în plus, o dată pe zi, adresele serverelor noastre spre Spamhaus (verificare de spam), doar dacă e setată cheia.</li>
+    </ul>
+    <cite>deploy/sentinel-scan.timer:5-6 · deploy/sentinel-audit.timer:5 · probe/systemd/sentinel-probe.timer:5-6 · probe/probe.py:101, :3660 · sentinel/probeapi.py:25 · sentinel/feeds.py:31-32 · sentinel/ssvc.py:21 · sentinel/config.py:49 · sentinel/enrich.py:3 · probe/CHANGELOG.md:15</cite>
+  </aside>
+</section>

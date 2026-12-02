@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, stat, empty with context %}
+{#- Probe 1.4 indicators (signs of a compromise). Context: ind = routes/indicators.section(), projects (keys the
+    viewer may filter on). Whole server, or one project with ?project=<key>. Works without JavaScript. -#}
+{% block title %}Signs of compromise{% endblock %}
+{% macro ind_row(r, ind, open=true) %}
+<tr>
+  <td class="lead"><span class="sev {{ r.severity }}">{{ r.severity }}</span>{% if r.baseline %} <span class="tag" title="Present on the first run: not proof it is new">baseline</span>{% endif %}</td>
+  <td class="mono small m-main">{{ r.rule }}<div class="tiny muted">{{ r.area }}{% if r.scope != 'server' %} · {{ r.scope }}{% endif %}</div>
+    {%- if r.part == 'app' %}<div class="tiny"><span class="tag" data-test="part" title="Inside the project's application folder (m2docker: src/)">application</span></div>
+    {%- elif r.part == 'infrastructure' %}<div class="tiny"><span class="tag" data-test="part" title="Outside the application folder: the project's docker infrastructure (boilerplate)">infrastructure</span></div>
+    {%- elif r.part == 'copy' %}<div class="tiny"><span class="tag" data-test="part" title="A backup or old copy of a project: no web root, site or container uses it">backup copy</span></div>
+    {%- elif r.part == 'evidence' %}<div class="tiny"><span class="tag" data-test="part" title="Incident-response evidence: copies of an attacker's files kept after an incident, not served">incident evidence</span></div>{% endif %}</td>
+  <td class="small ind-path full"><span class="mono">{{ r.path }}</span>{% if r.area == 'network' %}{{ r.path|intel('out') }}{% endif %}
+    {%- if r.detail %}<div class="tiny muted">{{ r.detail }}</div>{% endif %}
+    {%- if r.verdict == 'bad' %}<div class="tiny"><span class="tag warn">confirmed malicious</span></div>{% elif r.verdict == 'clean' %}<div class="tiny"><span class="tag ok">content marked clean</span></div>{% endif %}
+    {%- if r.origin and r.origin.result == 'clean' %}<div class="tiny"><span class="tag ok" data-test="origin">{{ r.origin.label }}</span></div>
+    {%- elif r.origin %}<div class="tiny"><span class="tag warn" data-test="origin" title="The package version in composer.lock has another content for this file">{{ r.origin.label }}</span></div>{% endif %}
+    {%- if r.seen_on > 1 %}<div class="tiny muted" title="Servers whose files or findings have this sha256">same content on {{ r.seen_on }} servers</div>{% endif %}
+    {%- if r.yara %}<div class="tiny">{% for y in r.yara %}<span class="tag kev" title="The sample matches this YARA rule (signature-base DRL 1.1 / bartblaze MIT)">YARA {{ y }}</span> {% endfor %}</div>{% endif %}
+    {%- if r.snippet %}<pre class="ind-snippet">{{ r.snippet }}</pre>{% endif %}</td>
+  <td class="small nowrap" data-l="First seen">{{ r.first_seen[:16]|replace('T', ' ') }}
+    {%- if not open %}<div class="tiny muted">{% if r.ack_at %}acknowledged by {{ r.ack_by }} {{ r.ack_at[:10] }}{% else %}gone {{ (r.gone_at or '')[:10] }}{% endif %}</div>{% endif %}</td>
+  <td class="nowrap ind-acts full">
+    {%- if r.has_sample %}<a class="btn ghost sm" href="{{ u('/host/indicators/sample/' ~ r.sample) }}" download>{{ ic('download', 's') }} Sample</a>{% endif %}
+    {%- if open and ind.can_ack %}
+    <form method="post" action="{{ u('/host/indicators/' ~ r.id ~ '/ack') }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ shell.server.id }}">
+      <input type="hidden" name="back" value="{{ '/host/indicators?project=' ~ ind.scope if ind.scope else '/host/indicators' }}">
+      <button class="btn sm" type="submit">{{ ic('check', 's') }} Acknowledge</button>
+    </form>
+    {%- if r.sha256 and r.verdict != 'clean' and r.rule != 'known-bad-hash' %}
+    <form method="post" action="{{ u('/host/indicators/' ~ r.id ~ '/verdict') }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ shell.server.id }}">
+      <input type="hidden" name="verdict" value="clean">
+      <input type="hidden" name="back" value="{{ '/host/indicators?project=' ~ ind.scope if ind.scope else '/host/indicators' }}">
+      <button class="btn ghost sm" type="submit" title="This exact content (sha256 {{ r.sha256[:12] }}…) is fine on this server: its findings are acknowledged, also when they come back. A changed file is a finding again.">Mark content clean</button>
+    </form>
+    {%- if ind.can_clean_all and not (r.origin and r.origin.result == 'clean') %}
+    <form method="post" action="{{ u('/host/indicators/' ~ r.id ~ '/verdict') }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ shell.server.id }}">
+      <input type="hidden" name="verdict" value="clean-everywhere">
+      <input type="hidden" name="back" value="{{ '/host/indicators?project=' ~ ind.scope if ind.scope else '/host/indicators' }}">
+      <button class="btn ghost sm" type="submit" data-test="clean-everywhere" title="This exact content (sha256 {{ r.sha256[:12] }}…) at a path ending in the same place (vendor/package/file) is fine on every server: acknowledged here and on the other servers, also when it comes back.">Clean on all servers</button>
+    </form>
+    {%- endif %}
+    {%- endif %}
+    {%- endif %}
+    {%- if ind.can_confirm and r.has_sample and r.sha256 and r.verdict != 'bad' %}
+    <form method="post" action="{{ u('/host/indicators/' ~ r.id ~ '/verdict') }}" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ shell.server.id }}">
+      <input type="hidden" name="verdict" value="bad">
+      <input type="hidden" name="back" value="{{ '/host/indicators?project=' ~ ind.scope if ind.scope else '/host/indicators' }}">
+      <button class="btn ghost sm" type="submit" title="You read the sample: this content is malicious. Every server whose web root has it gets a high finding.">{{ ic('alert', 's') }} Confirm malicious</button>
+    </form>
+    {%- endif %}</td>
+</tr>
+{% endmacro %}
+{% block content %}
+<div class="sv indicators" id="indicators">
+<div class="head">
+  <div>
+    <div class="eyebrow">Attacks · probe indicators, every hour</div>
+    <h1>Signs of compromise</h1>
+    <p class="lead">Webshells, odd crontabs, persistence, miners, unknown connections and injected scripts the probe found{% if ind and ind.scope %} in the files of <b>{{ ind.scope }}</b>{% endif %}.</p>
+  </div>
+  {% set pick = ind and (ind.scope or projects) %}
+  {% if pick or (may_settings and not shell.local) %}
+  <div class="head-acts">
+    {% if pick %}
+    <form class="look" method="get" action="{{ u('/host/indicators') }}">
+      <select class="inp" name="project" aria-label="Project">
+        <option value="">Whole server</option>
+        {% for p in projects %}<option value="{{ p }}"{% if p == ind.scope %} selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select>
+      <button class="btn" type="submit">Show</button>
+    </form>
+    {% endif %}
+    {% if may_settings and not shell.local %}<a class="btn" href="{{ u('/settings/collect') }}#indicators">{{ ic('sliders') }} Settings</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec">{{ flash.msg }}</div>{% endif %}
+{% if not ind %}
+<section class="card">{{ empty('scan', 'No indicators yet', 'This server has not sent indicators: they need probe 1.4 or newer with indicators switched on in Settings › Collection.') }}</section>
+{% else %}
+{% if ind.stopped %}<div class="note bad sec">{{ ic('alert', 's') }} The last upload carried indicators Sentinel did not store: {{ ind.stopped }}</div>{% endif %}
+{% if not ind.as_root %}
+<div class="note warn sec ind-banner">{{ ic('alert', 's') }} This probe runs as the same user an attacker would use: its data can be faked.
+  <span class="muted">It runs as <b class="mono">{{ ind.user }}</b> and sees that user's files and processes only.</span></div>
+{% endif %}
+
+<div class="grid g6" data-test="ind-stats">
+  {% set hot = (ind.counts.critical or 0) + (ind.counts.high or 0) %}
+  {{ stat('Open', ind.rows|length, 'findings to look at', 's1' if hot else ('s3' if ind.rows else 'sok'), 'scan', '#tab=open') }}
+  {{ stat('Critical + high', hot, 'webshells, miners, injected scripts', 's1' if hot else 'sok', 'alert', '#tab=open') }}
+  {{ stat('Medium', ind.counts.medium or 0, 'worth a look', 's3' if ind.counts.medium else 'sok', 'eye', '#tab=open') }}
+  {{ stat('Closed', ind.closed|length, 'acknowledged or gone', '', 'check', '#tab=closed') }}
+</div>
+
+<div class="sec" data-tabs>
+  <div class="tabs" role="tablist">
+    <button type="button" class="on" data-tab="open" role="tab" aria-selected="true">{{ ic('scan') }} Open{% if ind.rows %} <span class="n{{ ' hot' if hot }}">{{ ind.rows|length }}</span>{% endif %}</button>
+    {% if ind.areas %}<button type="button" data-tab="areas" role="tab">{{ ic('shield') }} What the probe sees <span class="n">{{ ind.areas|length }}</span></button>{% endif %}
+    {% if ind.can_ack and not ind.scope %}<button type="button" data-tab="hosts" role="tab">{{ ic('globe') }} Allowed script hosts <span class="n">{{ ind.script_hosts|length }}</span></button>{% endif %}
+    {% if ind.hashes %}<button type="button" data-tab="hashes" role="tab">{{ ic('file') }} Changed files <span class="n">{{ ind.hashes|length }}</span></button>{% endif %}
+    {% if ind.closed %}<button type="button" data-tab="closed" role="tab">{{ ic('check') }} Acknowledged or gone ({{ ind.closed|length }})</button>{% endif %}
+  </div>
+
+  <div class="panel on" data-panel="open" id="open">
+    <section class="card flush">
+      <div class="card-h"><span class="tile sm">{{ ic('scan', 's') }}</span><h2>Open findings</h2><span class="sub">high first · acknowledge what you checked</span></div>
+      {% if ind.rows %}
+      <div class="scroll-x"><table class="t stack ind">
+        <thead><tr><th>Severity</th><th>Rule</th><th>Where</th><th>First seen (UTC)</th><th></th></tr></thead>
+        <tbody>{% for r in ind.rows %}{{ ind_row(r, ind) }}{% endfor %}</tbody>
+      </table></div>
+      {% else %}{{ empty('check', 'No open findings.', 'Nothing the probe flagged is waiting for a look.') }}{% endif %}
+    </section>
+  </div>
+
+  {% if ind.areas %}
+  <div class="panel" data-panel="areas" id="areas">
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('shield', 's') }}</span><h2>What the probe sees</h2><span class="sub">per area, from the last run</span></div>
+      <ul class="ind-areas">
+        {% for a in ind.areas %}
+        <li><b>{{ a.name }}</b> <span class="tag {{ a.cls }}">{{ a.label }}</span>
+          {%- if a.reason %} <span class="tiny muted">{{ a.reason }}</span>{% endif %}
+          {%- for p in a.parts %} <span class="tiny muted">· {{ p.name }}:</span> <span class="tag {{ p.cls }}">{{ p.label }}</span>{% endfor %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+  {% endif %}
+
+  {% if ind.can_ack and not ind.scope %}
+  <div class="panel" data-panel="hosts" id="script-hosts">
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('globe', 's') }}</span><h2>Allowed script hosts of this server ({{ ind.script_hosts|length }})</h2></div>
+      <p class="small muted">A &lt;script src&gt; in the Magento database from a host outside the probe's shared list
+        (Google, PayPal, Stripe, Klarna and other common providers) is a high finding. Hosts listed here are allowed on
+        this server; a host also allows its subdomains. Hostnames only, one per line, at most {{ ind.max_script_hosts }}.
+        Hosts that serve anybody's files under a path (jsDelivr, raw GitHub, S3) cannot be allowed by name alone.
+        Saving re-grades the open findings at once.</p>
+      <form method="post" action="{{ u('/host/indicators/script-hosts') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ shell.server.id }}">
+        <div class="field"><textarea name="hosts" rows="6" class="mono" spellcheck="false" aria-label="Allowed script hosts">{{ ind.script_hosts|join('\n') }}</textarea></div>
+        <div class="f-foot"><button class="btn primary sm" type="submit">Save hosts</button></div>
+      </form>
+    </section>
+  </div>
+  {% endif %}
+
+  {% if ind.hashes %}
+  <div class="panel" data-panel="hashes" id="hashes">
+    <section class="card flush">
+      <div class="card-h"><span class="tile sm">{{ ic('file', 's') }}</span><h2>New or changed web files</h2><span class="sub">sha256 only, the newest {{ ind.hashes|length }}</span></div>
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>File</th><th>sha256</th><th>Servers</th><th>Seen (UTC)</th></tr></thead>
+        <tbody>{% for x in ind.hashes %}<tr>
+          <td class="small mono ind-path top">{{ x.path }}{% if x.verdict == 'bad' %} <span class="tag warn">confirmed malicious</span>{% elif x.verdict == 'clean' %} <span class="tag ok">clean</span>{% endif %}</td>
+          <td class="tiny mono" title="{{ x.sha256 }}" data-l="sha256">{{ x.sha256[:16] }}…</td>
+          <td class="small" data-l="Servers">{{ x.seen_on }}</td>
+          <td class="small nowrap" data-l="Seen">{{ x.seen_at[:16]|replace('T', ' ') }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </section>
+  </div>
+  {% endif %}
+
+  {% if ind.closed %}
+  <div class="panel" data-panel="closed" id="closed">
+    <section class="card flush ind-closed">
+      <div class="card-h"><span class="tile sm">{{ ic('check', 's') }}</span><h2>Acknowledged or gone ({{ ind.closed|length }})</h2><span class="sub">the last 50</span></div>
+      <div class="scroll-x"><table class="t stack ind">
+        <thead><tr><th>Severity</th><th>Rule</th><th>Where</th><th>First seen (UTC)</th><th></th></tr></thead>
+        <tbody>{% for r in ind.closed %}{{ ind_row(r, ind, false) }}{% endfor %}</tbody>
+      </table></div>
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+</div>
+{% endblock %}

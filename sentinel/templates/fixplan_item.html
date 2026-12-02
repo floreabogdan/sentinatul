@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% set css = ['server', 'pages'] %}
+{% from "_m2.html" import ic, cnts, epss, prio, empty with context %}
+{% block title %}{{ r.action }}{% endblock %}
+{% block crumbs %}<a href="{{ u('/fixplan') }}">Fix plan</a><b>{{ r.action[:60] }}</b>{% endblock %}
+{% macro pkgrow(k) %}
+          <tr class="link" data-href="{{ L.pkg(here, k.pkg, r.tid) }}">
+            <td class="mono main"><a href="{{ L.pkg(here, k.pkg, r.tid) }}"><b>{{ k.pkg }}</b></a></td>
+            <td class="mono muted nw" data-l="Installed">{{ k.installed }}</td>
+            <td class="mono {{ 'nw' if k.to else 'fi-opt' }}" data-l="Needed">{% if k.to %}<b class="c-ok">≥ {{ k.to }}</b>{% else %}<span title="these versions do not compare; check which one applies">{{ k.options|join(' / ') }}</span>{% endif %}</td>
+            <td class="r num nw" data-l="CVEs">{{ '{:,}'.format(k.cves) }}{% if k.by_prio[1] %} <span class="c-p1">({{ k.by_prio[1] }} P1)</span>{% endif %}</td>
+            <td class="nowrap r end"><a class="small" href="{{ L.pkg(here, k.pkg, r.tid) }}" title="What this update changes">update page {{ ic('arrow', 's') }}</a></td>
+          </tr>
+{% endmacro %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Fix plan · {{ r.kind }}</div>
+    <h1 class="wrapany">{{ r.action }}</h1>
+    <p class="lead">Clears <b>{{ '{:,}'.format(r.n_cves) }}</b> CVE{{ '' if r.n_cves == 1 else 's' }} ({{ '{:,}'.format(r.findings) }} finding{{ '' if r.findings == 1 else 's' }}){% if r.effort %} · a <b>{{ r.effort }}</b> update{% endif %}.</p>
+  </div>
+  <div class="head-acts">
+    <a class="btn" href="{{ u('/findings?target=' ~ r.tid ~ '&p=4&fix=1') }}">{{ ic('vulns') }} Its open findings</a>
+  </div>
+</div>
+
+<div class="grid g4">
+  <div class="card stat s1"><span class="k">{{ ic('vulns', 's') }} P1 closed</span><div class="v"><a href="#cves">{{ '{:,}'.format(r.by_prio[1]) }}</a></div><div class="d">act-now vulnerabilities</div></div>
+  <div class="card stat s2"><span class="k">{{ ic('vulns', 's') }} P2 closed</span><div class="v"><a href="#cves">{{ '{:,}'.format(r.by_prio[2]) }}</a></div><div class="d">this-week vulnerabilities</div></div>
+  <div class="card stat s3"><span class="k">{{ ic('vulns', 's') }} P3 + P4</span><div class="v"><a href="#cves">{{ '{:,}'.format(r.by_prio[3] + r.by_prio[4]) }}</a></div><div class="d">less urgent, closed on the way</div></div>
+  <div class="card stat sok"><span class="k">{{ ic('box', 's') }} Packages</span><div class="v"><a href="#pkgs">{{ '{:,}'.format(r.pkgs|length) }}</a></div><div class="d">{{ r.effort or 'unknown' }} update</div></div>
+</div>
+
+<div class="grid g2 mt20">
+    <section class="card">
+      {% set acts = [] %}{% for a, c in containers %}{% if shell.local and shell.may_container(c.name) %}{% set _ = acts.append(c) %}{% endif %}{% endfor %}
+      <div class="card-h"><span class="tile sm grn">{{ ic('bolt', 's') }}</span><h2>{{ 'Do it' if acts else 'How to do it' }}</h2></div>
+      {% if acts %}
+      <div class="stack g10">
+      {% for c in acts %}
+        <form method="post" action="{{ u('/actions/propose') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="update_container"><input type="hidden" name="container" value="{{ c.name }}">
+          <button class="btn sm" type="submit" title="Pull or rebuild the image (--pull) and recreate the container; you approve it with your authenticator code">{{ ic('download', 's') }} Propose: update container {{ c.name }}</button></form>
+      {% endfor %}
+      </div>
+      <p class="small muted mt14">Sentinel asks the root agent on the host to pull the newer image (or rebuild it with <span class="mono nw">--pull</span>) and recreate the container. <b>Nothing runs yet:</b> the proposal waits under <a href="{{ u('/actions') }}">Activity → Actions</a> until someone approves it with an authenticator code.</p>
+      {% else %}
+      <p class="small">Sentinel has no button for this update: apply it on the server, to the versions listed under <a href="#pkgs">What to update</a>. It counts as done when a scan no longer finds the old version.</p>
+      {% endif %}
+      <ul class="plain-list small muted mt10">
+        <li>Accept the risk instead: open a CVE below, then <b>Accept</b> (if your role allows it).</li>
+        {% for a in areas %}<li>A fix prompt for the whole project is on <a href="{{ L.project(here, a.key, 'fix') }}">{{ a.name }}</a>.</li>{% endfor %}
+      </ul>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('box', 's') }}</span><h2>Touches</h2></div>
+      <dl class="kv">
+        <dt>Target</dt><dd>{{ r.kind }} <a class="mono" href="{{ L.target(here, r.tid) }}">{{ r.target }}</a></dd>
+        <dt>Containers</dt><dd>{% for a, c in containers %}<a class="mono" href="{{ L.container(here, a.key, c.name) }}">{{ c.name }}</a>{% if c.status %} <span class="muted">({{ c.status[:24] }})</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}<span class="dim">none known</span>{% endfor %}</dd>
+        <dt>Projects</dt><dd>{% for a in areas %}<a href="{{ L.project(here, a.key) }}">{{ a.name }}</a>{% if a.path %} <span class="muted mono small">{{ a.path }}</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}{% if r.project %}{{ r.project }}{% else %}<span class="dim">none (host or unassigned target)</span>{% endif %}{% endfor %}</dd>
+        {% if mails is not none %}{% for a in areas %}<dt>Mails go to</dt><dd>{{ mails[a.key]|join(', ') or '–' }} <span class="muted">({{ a.name }})</span></dd>{% endfor %}{% endif %}
+      </dl>
+    </section>
+</div>
+<div class="stack mt20">
+    <section class="card flush" id="pkgs">
+      <div class="card-h"><span class="tile sm">{{ ic('fix', 's') }}</span><h2>What to update</h2><span class="sub">{{ r.kind }} <span class="mono">{{ r.target }}</span></span></div>
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th class="main">Package</th><th>Installed</th><th>Needed</th><th class="r">CVEs</th><th></th></tr></thead>
+        <tbody>{% for k in r.pkgs[:15] %}{{ pkgrow(k) }}{% endfor %}</tbody>
+      </table></div>
+      {% if r.pkgs|length > 15 %}<details class="fold-rows"><summary>{{ ic('chev-down', 's') }} Show the other {{ r.pkgs|length - 15 }} packages</summary>
+        <div class="scroll-x"><table class="t stack"><tbody>{% for k in r.pkgs[15:] %}{{ pkgrow(k) }}{% endfor %}</tbody></table></div></details>{% endif %}
+    </section>
+
+    <section class="card flush" id="cves">
+      <div class="card-h"><span class="tile sm red">{{ ic('vulns', 's') }}</span><h2>Why</h2><span class="sub">the vulnerabilities this update closes</span><span class="right">{{ cnts(r.by_prio) }}</span></div>
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>Prio</th><th class="main">CVE</th><th>Package</th><th class="r">EPSS</th><th></th></tr></thead>
+        <tbody>{% for v in r.cves[:20] %}
+          <tr class="link" data-href="{{ u('/vuln/' ~ (v.vuln_id|urlencode)) }}">
+            <td class="lead">{{ prio(v.priority) }}</td>
+            <td class="nw main"><a class="mono" href="{{ u('/vuln/' ~ (v.vuln_id|urlencode)) }}"><b>{{ v.vuln_id }}</b></a>{% if v.kev %} <span class="tag kev">KEV</span>{% endif %}</td>
+            <td class="mono small nw" data-l="Package"><a href="{{ L.pkg(here, v.pkg, r.tid) }}">{{ v.pkg }}</a> <span class="muted">{{ v.installed }}</span></td>
+            <td class="r" data-l="EPSS">{{ epss(v.epss) }}</td>
+            <td class="go">{{ ic('chev-right', 's') }}</td>
+          </tr>{% endfor %}</tbody>
+      </table></div>
+      {% if r.cves|length > 20 %}<div class="list-foot"><span>{{ '{:,}'.format(r.cves|length - 20) }} more, less urgent.</span><a class="more" href="{{ u('/findings?target=' ~ r.tid ~ '&p=4&fix=1') }}">All of them {{ ic('arrow', 's') }}</a></div>{% endif %}
+    </section>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "project/_deploy_form.html" import deploy_form with context %}
+{% import "_activity.html" as act with context %}
+{#- The Actions tab (plan 06): context from projectactions.build. Forms only for who may act on THIS project (S10);
+    every form works without JavaScript. -#}
+{% block tab %}
+{#- short button labels; the full sentence of actions.KINDS stays as the tooltip. risky = stops or cuts off. -#}
+{% set short = {'restart_container': 'Restart', 'update_container': 'Update', 'stop_container': 'Stop', 'start_container': 'Start', 'rollback_container': 'Roll back', 'isolate_container': 'Isolate', 'reconnect_container': 'Reconnect', 'stop_project': 'Stop all containers', 'start_project': 'Start all containers'} %}
+{% set kicon = {'restart_container': 'refresh', 'update_container': 'download', 'stop_container': 'pause', 'start_container': 'play', 'rollback_container': 'undo', 'isolate_container': 'ban', 'reconnect_container': 'link', 'stop_project': 'pause', 'start_project': 'play'} %}
+{% set risky = ['stop_container', 'rollback_container', 'isolate_container', 'stop_project'] %}
+{% set has_logs = 'logs' in tabs|map('first')|map(attribute='id')|list %}
+{% if not actions2 %}<div class="note">{{ ic('info', 's') }} <span>This probe runs only the 1.x actions (it does not report the feature actions2).</span></div>{% endif %}
+{% if container_kinds %}
+<section class="card flush" data-test="act-containers">
+  <div class="card-h"><span class="tile sm">{{ ic('box', 's') }}</span><h2>Containers</h2><span class="sub">each one needs an approval with a 2FA code</span></div>
+  <div class="act-list">
+    {% for n in containers %}
+    <div class="act-row"><a class="act-nm mono" href="{{ L.container(slug, key, n) }}">{{ n }}</a>
+      <div class="act-btns">
+      {% for k in container_kinds %}<form method="post" action="{{ u('/actions/propose') }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="{{ k }}">
+        <input type="hidden" name="container" value="{{ n }}">
+        <input type="hidden" name="reason" value="from the project page">
+        <button type="submit" class="btn sm{{ ' risky' if k in risky }}" title="{{ kinds[k] }}">{% if k in kicon %}{{ ic(kicon[k], 's') }} {% endif %}{{ short.get(k, kinds[k]) }}</button></form>{% endfor %}
+      {% if has_logs %}<a class="btn sm ghost" href="{{ L.project(slug, key, 'logs') }}?c={{ n|urlencode }}" title="Read the log of this container">{{ ic('terminal', 's') }} Logs</a>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="act-foot small muted">A button only proposes the action. Nothing runs until it is approved with a 2FA code. Red buttons stop or cut off the container.</p>
+</section>
+{% endif %}
+{% if project_kinds %}
+<section class="card">
+  <div class="card-h"><span class="tile sm">{{ ic('projects', 's') }}</span><h2>Project</h2><span class="sub mono">{{ a.path or '' }}</span></div>
+  <div class="act-btns">{% for k in project_kinds %}<form method="post" action="{{ u('/actions/propose') }}" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="{{ k }}">
+    <input type="hidden" name="project" value="{{ a.key }}">
+    <input type="hidden" name="reason" value="from the project page">
+    <button type="submit" class="btn sm{{ ' risky' if k in risky }}" title="{{ kinds[k] }}">{{ ic(kicon[k], 's') }} {{ short.get(k, kinds[k]) }}</button></form>{% endfor %}</div>
+</section>
+{% elif no_containers %}
+<section class="card" data-test="no-containers">
+  <div class="card-h"><span class="tile sm">{{ ic('projects', 's') }}</span><h2>Project</h2><span class="sub mono">{{ a.path or '' }}</span></div>
+  <p class="small muted">Stop and Start act on a project's Docker containers. This project has none: its site is served by the web server of the host (nginx / Apache with PHP-FPM), so it is taken offline on the server, by disabling its virtual host.</p>
+</section>
+{% endif %}
+{% if recipes %}
+<section class="card">
+  <div class="card-h"><span class="tile sm">{{ ic('terminal', 's') }}</span><h2>Recipes</h2><span class="sub">written in config.json on the server</span></div>
+  <div class="act-btns">{% for r in recipes %}<form method="post" action="{{ u('/actions/propose') }}" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="run_recipe">
+    <input type="hidden" name="recipe" value="{{ r.name }}">
+    <input type="hidden" name="reason" value="from the project page">
+    <button type="submit" class="btn sm">{{ ic('terminal', 's') }} {{ r.label }}</button></form>{% endfor %}</div>
+</section>
+{% elif suggest %}
+<section class="card">
+  <div class="card-h"><span class="tile sm">{{ ic('terminal', 's') }}</span><h2>Recipes</h2></div>
+  <p class="muted small">Ready-made recipes for this project: edit the &lt;…&gt; parts and add them to "recipes" in config.json on the server (<code>sudo sentinel-probe recipes</code> prints them too).</p>
+  <pre class="codeblock wrapt act-json" id="act-recipes">{% for s in suggest %}{{ s }}
+{% endfor %}</pre>
+  <button type="button" class="btn sm mt8" data-copy="act-recipes">{{ ic('copy', 's') }} Copy</button>
+</section>
+{% endif %}
+{% if deploy %}
+<section class="card">
+  <div class="card-h"><span class="tile sm">{{ ic('git', 's') }}</span><h2>Deploy</h2></div>
+  {{ deploy_form(hub.srv, a.key, recipes=recipes, csrf=csrf) }}
+</section>
+{% endif %}
+<section class="card flush">
+  <div class="card-h"><span class="tile sm">{{ ic('history', 's') }}</span><h2>History</h2></div>
+  {% if history %}
+  <div class="scroll-x"><table class="tbl stack">
+    <thead><tr><th>When</th><th>Action</th><th>Summary</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for r in history %}
+    <tr><td class="small nowrap muted">{{ (r.proposed_at or '')[:16]|replace('T', ' ') }}</td><td class="small" title="{{ kinds.get(r.kind, r.kind) }}">{{ short.get(r.kind, kinds.get(r.kind, r.kind)) }}</td>
+      <td class="main"><a href="{{ L.action(slug, r.id) }}">{{ r.summary }}</a></td><td class="nowrap">{{ act.status(r.status) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty('bolt', 'No action on this project yet.', 'Actions proposed for its containers or the project show here.') }}{% endif %}
+</section>
+{% endblock %}

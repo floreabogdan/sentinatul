@@ -1,0 +1,9 @@
+{# The authenticator-code field of every approval and step-up form (design §9.2). #}
+{% macro otp(id="", big=false) -%}
+{%- if big -%}
+<label for="{{ id }}">Authenticator code</label>
+        <input id="{{ id }}" class="inp otp big mono" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="{{ 'confirmed' if stepup_fresh else '••••••' }}"{% if not stepup_fresh %} required{% endif %}>
+{%- else -%}
+<input{% if id %} id="{{ id }}"{% endif %} class="inp otp" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"{% if not stepup_fresh %} required{% endif %} placeholder="{{ '2FA confirmed' if stepup_fresh else '2FA code' }}" aria-label="Authenticator code">
+{%- endif -%}
+{%- endmacro %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% import "_triage.html" as tri_m with context %}
+{% block title %}Triage · {{ title }}{% endblock %}
+{% block crumbs %}<a href="{{ u('/triage') }}">Triage</a><b>{{ 'Event' if kind == 'event' else 'Alert' }} #{{ ref }}</b>{% endblock %}
+{% block content %}
+<div class="sv">
+<a class="backlink" href="{{ u('/timeline' if kind == 'event' else '/threats') }}">{{ ic('arrow-left', 's') }} {{ 'Activity' if kind == 'event' else 'Threats' }}</a>
+<div class="head">
+  <div>
+    <div class="eyebrow">Triage · {{ 'Event' if kind == 'event' else 'CrowdSec alert' }} · {{ shell.server|srvlabel }}</div>
+    <h1>{{ title }}</h1>
+    <p class="lead">{{ tri_m.chip(st.status) }}{% if mute and mute.row %} <span class="tag blu">{{ ic('mute', 's') }} muted kind</span>{% endif %}
+      <span class="small muted">{{ when[:16]|replace('T', ' ') }} UTC · severity {{ obj.severity or '–' }}{% if owner %} · owner {{ owner }}{% endif %}</span></p>
+  </div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec">{{ flash.msg }}</div>{% endif %}
+
+<div class="grid g-main">
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('file-text', 's') }}</span><h2>What happened</h2></div>
+    <dl class="kv">
+      {% if kind == 'event' %}
+      <dt>Kind</dt><dd class="mono">{{ obj.kind }}</dd>
+      <dt>Source</dt><dd>{{ obj.source }}</dd>
+      {% if obj.detail %}<dt>Detail</dt><dd>{{ obj.detail }}</dd>{% endif %}
+      {% else %}
+      <dt>Attack</dt><dd>{% if obj.label and here %}<a href="{{ L.attack(here, obj.label) }}">{{ obj.label }}</a><span class="sub mono">{{ obj.scenario }}</span>{% else %}{{ obj.scenario }}{% endif %}</dd>
+      <dt>Source IP</dt><dd>{% if obj.ip %}<a class="mono" href="{{ u('/ip/' ~ obj.ip) }}">{{ obj.ip }}</a><span class="sub"><a href="{{ u('/ip/' ~ obj.ip) }}">IP dossier</a> · <a href="{{ u('/threats?ip=' ~ obj.ip) }}#alerts">all alerts of this address</a></span>{% else %}–{% endif %}</dd>
+      {% if obj.country %}<dt>Country</dt><dd>{{ obj.country }}</dd>{% endif %}
+      {% endif %}
+      {% if st.updated_at %}<dt>Last change</dt><dd>{{ st.updated_at[:16]|replace('T', ' ') }} UTC{% if st.resolved_at %} · closed {{ st.resolved_at[:10] }}{% endif %}</dd>{% endif %}
+    </dl>
+  </section>
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('flag', 's') }}</span><h2>Status and owner</h2></div>
+    {% if can_set %}
+    <form class="vu-acc" method="post" action="{{ u('/triage/' ~ kind ~ '/' ~ ref ~ '/state') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="field grow"><span>Status</span><select class="inp" name="status">{% for s in statuses %}<option value="{{ s }}"{% if s == st.status %} selected{% endif %}>{{ labels[s] }}</option>{% endfor %}</select></label>
+      <label class="field grow"><span>Owner</span><select class="inp" name="owner"><option value="">nobody</option>{% for p in choices %}<option value="{{ p.id }}"{% if p.id == st.owner_id %} selected{% endif %}>{{ p.username }}</option>{% endfor %}</select></label>
+      <button class="btn" type="submit">{{ ic('check', 's') }} Save</button>
+    </form>
+    {% else %}
+    <p>{{ tri_m.chip(st.status) }} {% if owner %}Owner: <b>{{ owner }}</b>{% else %}<span class="muted">No owner yet.</span>{% endif %}</p>
+    <p class="small muted">The owner and the server's managers set the status and the owner.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card sec" id="notes">
+  <div class="card-h"><span class="tile sm">{{ ic('note', 's') }}</span><h2>Notes</h2><span class="sub">what was looked at and decided</span></div>
+  {% for n in notes %}
+  <div class="sec"><b>{{ n.author }}</b> <span class="dim small">{{ n.at[:16]|replace('T', ' ') }} UTC</span><p>{{ n.body }}</p></div>
+  {% else %}{{ empty('note', 'No notes', 'Nobody wrote a note on this yet.') }}{% endfor %}
+  {% if can_note %}
+  <form class="vu-acc" method="post" action="{{ u('/triage/' ~ kind ~ '/' ~ ref ~ '/note') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="field grow"><span>Note</span><textarea class="inp" name="body" required maxlength="{{ note_max }}" rows="3"></textarea></label>
+    <button class="btn" type="submit">{{ ic('note', 's') }} Add note</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if mute and mute.valid %}{{ tri_m.mute_card(mute.target, mute.row, 'event kind ' ~ mute.kind, '/triage/event/' ~ ref, shell.perms.host_act) }}{% endif %}
+</div>
+{% endblock %}

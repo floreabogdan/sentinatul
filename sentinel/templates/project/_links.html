@@ -1,0 +1,25 @@
+{# sentinel/templates/project/_links.html - plan 10. Owner, twin, notes and who edited: staff only (S14). #}
+{% from "_m2.html" import ic, empty with context %}
+{% set l = hub.links %}{% set fo = hub.fix_order %}
+<section class="card" id="links" data-test="links">
+  <div class="card-h"><span class="tile sm">{{ ic('link', 's') }}</span><h2>Links</h2></div>
+  {% if l and (l.repo_url or l.jira_key or l.env or (viewer.staff and (l.owner or l.pair or l.notes))) %}
+  <dl class="kv">
+    {% if l.repo_url %}<dt>Repository</dt><dd><a href="{{ l.repo_url }}" rel="noopener noreferrer">{{ ic('git') }} {{ l.repo_url[8:] }}</a></dd>{% endif %}
+    {% if l.jira_key %}<dt>Jira</dt><dd><a href="{{ l.jira_url }}" rel="noopener noreferrer">{{ l.jira_key }}</a></dd>{% endif %}
+    {% if l.env %}<dt>Environment</dt><dd>{{ l.env }}</dd>{% endif %}
+    {% if viewer.staff %}
+      {% if l.owner %}<dt>Owner</dt><dd data-test="links-owner">{{ l.owner }}</dd>{% endif %}
+      {% if l.pair %}<dt>Twin</dt><dd data-test="links-pair">{% if l.pair_open %}<a href="{{ L.project(l.pair_slug, l.pair_key) }}">{{ l.pair }}</a>{% else %}{{ l.pair }}{% endif %}</dd>{% endif %}
+      {% if l.notes %}<dt>Notes</dt><dd>{{ l.notes }}</dd>{% endif %}
+      {% if l.updated_by %}<dt>Updated</dt><dd data-test="links-updated">{{ l.updated_by }}, {{ (l.updated_at or '')[:10] }}</dd>{% endif %}
+    {% endif %}
+  </dl>
+  {% else %}
+  {{ empty('link', 'No links yet', 'The repository and Jira links appear here once the owner approves them.') }}
+  {% endif %}
+  {% if fo and fo.order and fo.order.pr_url %}
+  <p class="muted" data-test="fix-pr">{{ ic('fix') }} Fix PR of order #{{ fo.order.id }} ({{ fo.order.state | replace('_', ' ') }}):
+    <a href="{{ fo.order.pr_url }}" rel="noopener noreferrer">{{ fo.order.pr_url[8:] }} {{ ic('external') }}</a></p>
+  {% endif %}
+</section>

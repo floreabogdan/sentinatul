@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, empty_row with context %}
+{% from "_soft404.html" import badge, not_counted %}
+{#- One site on one page (next6 plan 04). Context: site, sp = sitepage.build(...), verdict = sp.verdict, host (the
+    user sees the host pages). A block of sp that is None shows nothing. Works without JavaScript. -#}
+{% block title %}{{ site }} · site{% endblock %}
+{% set back = '/host/exposure' ~ ('?project=' ~ sp.identity.project if sp.identity.project and not host else '') %}
+{% block crumbs %}<a href="{{ u(back) }}">Exposure</a><b>{{ site }}</b>{% endblock %}
+{% block content %}
+{% set inv = sp.hosts.inventory %}
+<div class="sv">
+<a class="backlink" href="{{ u(back) }}">{{ ic('arrow-left', 's') }} Seen from the internet</a>
+<div class="head">
+  <div>
+    <div class="eyebrow">Site{% if sp.identity.project %} · project {{ sp.identity.project }}{% endif %}</div>
+    <h1>{{ site }}</h1>
+    {% include "_verdict.html" %}
+    {% if sp.soft404 %}<p class="small">{{ badge() }} <span class="muted">A request for an address that cannot exist got a 200 answer, so attack hits are not counted for this site.</span></p>{% endif %}
+  </div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec">{{ flash.msg }}</div>{% endif %}
+
+<section class="card sec" data-test="site-identity">
+  <div class="card-h"><span class="tile sm">{{ ic('globe', 's') }}</span><h2>Identity</h2></div>
+  <dl class="kv">
+    <dt>Project</dt><dd>{% if sp.identity.project_url %}<a href="{{ sp.identity.project_url }}">{{ sp.identity.project }}</a>{% elif sp.identity.project %}{{ sp.identity.project }}{% else %}<span class="muted">none: a site of the server itself</span>{% endif %}</dd>
+    <dt>Area</dt><dd class="mono">{{ sp.identity.area or 'server' }}</dd>
+    {% if sp.identity.live %}<dt>Live state</dt><dd>{% if sp.identity.live.down %}<span class="chip bad">down</span>{% else %}<span class="chip good">up</span>{% endif %}{% if sp.identity.live.bad %} <span class="small muted">{{ sp.identity.live.bad }} failed checks in a row</span>{% endif %}</dd>{% endif %}
+  </dl>
+</section>
+
+<section class="card flush sec" data-test="site-exposure">
+  <div class="card-h"><span class="tile sm">{{ ic('alert', 's') }}</span><h2>Open findings of this site</h2><span class="sub">{% if sp.exposure.checked_at %}last check {{ sp.exposure.checked_at[:16]|replace('T', ' ') }} UTC{% else %}not checked yet{% endif %}</span></div>
+  {% if sp.exposure.rows %}
+  <div class="scroll-x"><table class="t stack">
+    <tbody>{% for r in sp.exposure.rows %}<tr><td class="lead"><span class="sev {{ r.severity }}">{{ r.severity }}</span></td><td class="main"><a class="tt" href="{{ u('/host/exposure/' ~ r.id) }}"><b>{{ r.title }}</b></a>{% if r.detail %}<span class="sub clip" title="{{ r.detail }}">{{ r.detail }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty_row('No open finding on this site.') }}{% endif %}
+  {% if sp.exposure.can_run %}<p class="small"><a class="btn sm" href="{{ u('/host/exposure') }}">Open the exposure check</a> <span class="muted">Run now is on the Exposure page.</span></p>{% endif %}
+</section>
+
+{% if sp.cert %}
+<section class="card sec" data-test="site-cert">
+  <div class="card-h"><span class="tile sm">{{ ic('file-text', 's') }}</span><h2>Certificate</h2></div>
+  {% if sp.cert.days is not none %}<p class="small">Certificate served: {% if sp.cert.days < 0 %}<span class="chip bad">expired</span>{% else %}<b>{{ sp.cert.days }} days left</b>{% endif %}</p>{% endif %}
+  {% if sp.cert.issued %}<p class="small muted" data-test="site-ct-count">Certificates issued, from Certificate Transparency: {{ sp.cert.issued|length }}.</p>{% endif %}
+</section>
+{% endif %}
+{#- CT-BLOCK next6 plan 04 Task 10: the "Certificates issued" block of plan 03 goes directly below this line -#}
+{% set certs = (sp.cert or {}).issued or [] %}
+<section class="card flush sec" data-test="ct-certs">
+  <div class="card-h"><span class="tile sm">{{ ic('lock', 's') }}</span><h2>Certificates issued</h2><span class="sub">from the public Certificate Transparency logs (crt.sh) · read once a day</span></div>
+  {% if certs %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th class="main">Issuer</th><th>Names</th><th>Valid from (UTC)</th><th>Valid to (UTC)</th><th>First seen (UTC)</th><th>Log</th></tr></thead>
+    <tbody>
+    {% for x in certs %}
+    <tr>
+      <td class="main wrap"><b>{{ x.issuer }}</b></td>
+      <td class="small wrap ct-names" data-l="Names"><span class="mono">{{ x.names[:3]|join(', ') }}</span>{% if x.names|length > 3 %} and {{ x.names|length - 3 }} more{% endif %}</td>
+      <td class="small nowrap" data-l="Valid from">{{ (x.not_before or '')[:16]|replace('T', ' ') }}</td>
+      <td class="small nowrap" data-l="Valid to">{{ (x.not_after or '')[:16]|replace('T', ' ') }}</td>
+      <td class="small nowrap" data-l="First seen">{{ (x.first_seen or '')[:16]|replace('T', ' ') }}{% if x.baseline %} · first check{% endif %}</td>
+      <td class="small nowrap" data-l="Log"><a href="{{ x.url }}" rel="noreferrer" target="_blank">crt.sh {{ ic('external', 's') }}</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% elif ct_on %}{{ empty_row('No certificate recorded yet. The first daily check stores the certificates that exist as the baseline.') }}
+  {% else %}{{ empty_row('The certificate watch is switched off (SENTINEL_CT=off).') }}{% endif %}
+</section>
+
+{% if sp.traffic %}
+<section class="card sec" data-test="site-traffic">
+  <div class="card-h"><span class="tile sm">{{ ic('activity', 's') }}</span><h2>Traffic</h2><span class="sub">last 7 days</span></div>
+  <dl class="kv">
+    <dt>Requests</dt><dd class="num">{{ '{:,}'.format(sp.traffic.reqs) }}</dd>
+    <dt>Suspicious</dt><dd class="num">{{ '%.1f'|format(sp.traffic.share) }}%</dd>
+    <dt>Attack hits</dt><dd class="num">{% if sp.traffic.not_counted %}{{ not_counted() }}{% else %}{{ '{:,}'.format(sp.traffic.attack_hits) }}{% endif %}</dd>
+    <dt>Wave hours</dt><dd class="num">{{ sp.traffic.waves }}</dd>
+  </dl>
+  <p class="small"><a href="{{ sp.traffic.url }}">Traffic of this site {{ ic('arrow', 's') }}</a></p>
+</section>
+{% endif %}
+
+{% if cf %}
+<section class="card sec" data-test="site-cloudflare">
+  <div class="card-h"><span class="tile sm">{{ ic('shield', 's') }}</span><h2>Blocked at Cloudflare</h2><span class="sub">last 24 h (hourly) · zone {{ cf.zone }}{% if not cf.exact %} · <span class="chip">estimate (sampled)</span>{% endif %}</span></div>
+  {% if cf.proxied == 0 %}<div class="note sec-s">{{ ic('alert') }}<div>This site is not proxied by Cloudflare (DNS only): Cloudflare sees none of its traffic.</div></div>{% endif %}
+  {% if cf.blocked or cf.challenged or cf.logged %}
+  <dl class="kv">
+    <dt>Blocked</dt><dd class="num">{{ '{:,}'.format(cf.blocked) }}</dd>
+    <dt>Challenged</dt><dd class="num">{{ '{:,}'.format(cf.challenged) }}</dd>
+    {% if cf.logged > 0 %}<dt>Logged</dt><dd class="num">{{ '{:,}'.format(cf.logged) }}</dd>{% endif %}
+    <dt>By</dt><dd>{% for k, n in cf.sources %}{{ k }} {{ '{:,}'.format(n) }}{% if not loop.last %} · {% endif %}{% endfor %}</dd>
+    <dt>Countries</dt><dd>{% for k, n in cf.countries %}{{ k }} {{ '{:,}'.format(n) }}{% if not loop.last %} · {% endif %}{% endfor %}</dd>
+  </dl>
+  {% if cf.paths %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th class="main">Path</th><th class="r">Requests</th></tr></thead>
+    <tbody>{% for p, n, cve in cf.paths %}<tr><td class="main wrap mono small">{{ p or '—' }}{% if cve %} <span class="chip bad">{{ cve }}</span>{% endif %}</td><td class="r num" data-l="Requests">{{ '{:,}'.format(n) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="small mt-s">Top addresses: {% for ip, n in cf.ips %}{% if host %}<a class="mono" href="{{ u('/ip/' ~ ip) }}">{{ ip }}</a>{% else %}<span class="mono">{{ ip }}</span>{% endif %} ({{ '{:,}'.format(n) }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
+  {% if cf.exact %}<p class="small muted">Paths and addresses come from sampled events: their numbers are estimates.</p>{% endif %}
+  {% if cf.truncated %}<p class="small muted" data-test="cf-truncated">Window truncated: Cloudflare sent its 1,000-row limit in one poll, so the oldest paths and addresses of that window are missing.</p>{% endif %}
+  {% endif %}
+  {% else %}
+  <p class="small muted">Nothing blocked or challenged in the last 24 hours.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if sp.attacks %}
+<section class="card flush sec" data-test="site-attacks">
+  <div class="card-h"><span class="tile sm">{{ ic('threats', 's') }}</span><h2>Attacks answered with 2xx</h2><span class="sub">last 7 days · a known attack address got a normal answer</span></div>
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th class="main">Attack</th><th>Kind</th><th class="r">Requests</th><th>Last day</th></tr></thead>
+    <tbody>{% for x in sp.attacks %}<tr><td class="main wrap">{% if x.url %}<a class="tt" href="{{ x.url }}"><b>{{ x.label }}</b></a>{% else %}<b>{{ x.label }}</b>{% endif %}{% if x.sample %}<span class="sub mono clip" title="{{ x.sample }}">{{ x.sample }}</span>{% endif %}</td><td class="small nowrap" data-l="Kind">{{ x.family }}</td><td class="r num" data-l="Requests">{{ '{:,}'.format(x.hits) }}</td><td class="small nowrap" data-l="Last day">{{ x.last_day }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="card flush sec" data-test="exp-hosts">
+  <div class="card-h"><span class="tile sm">{{ ic('globe', 's') }}</span><h2>Script and form hosts</h2><span class="sub">external hosts only · the first inventory is the accepted baseline</span></div>
+  {% if sp.hosts.rows %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>Kind</th><th class="main">Host</th><th>First seen (UTC)</th><th>Accepted</th></tr></thead>
+    <tbody>
+    {% for x in sp.hosts.rows %}
+    <tr>
+      <td class="small nowrap" data-l="Kind">{{ x.kind }}</td>
+      <td class="main wrap"><b class="mono">{{ x.host }}</b>{% if x.url %}<span class="sub mono clip" title="{{ x.url }}">{{ x.url }}</span>{% endif %}</td>
+      <td class="small nowrap" data-l="First seen">{{ (x.first_seen or '')[:16]|replace('T', ' ') }}</td>
+      <td class="small nowrap end">{% if x.accepted_at %}{{ 'baseline' if x.accepted_by == 'baseline' else 'by ' ~ x.accepted_by }} <span class="tiny muted">{{ x.accepted_at[:10] }}</span>
+        {% elif sp.hosts.can_accept %}<form method="post" action="{{ u('/host/exposure/site/' ~ site ~ '/accept') }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="{{ x.kind }}"><input type="hidden" name="hostname" value="{{ x.host }}">
+          <button class="btn sm" type="submit">{{ ic('check', 's') }} Accept host</button></form>
+        {% else %}<span class="chip warn">not accepted</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty_row('No external host: the pages load scripts and post forms only to the site itself.') }}{% endif %}
+</section>
+
+<div class="grid g-main sec">
+  <section class="card" data-test="exp-headers">
+    <div class="card-h"><span class="tile sm">{{ ic('file-text', 's') }}</span><h2>Response headers</h2><span class="sub">home page · sanitised: no cookie value is kept</span></div>
+    {% if sp.hosts.headers %}
+    <dl class="kv">{% for k, v in sp.hosts.headers|dictsort %}<dt class="mono">{{ k }}</dt><dd class="small mono">{{ v or '(present)' }}</dd>{% endfor %}</dl>
+    {% else %}<p class="small muted">Not read yet.</p>{% endif %}
+  </section>
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('help', 's') }}</span><h2>How it is read</h2></div>
+    <p class="small">One GET of the home page and one of <span class="mono">/checkout/cart/</span>, at the same one request a second as the rest of the check. Kept: the hosts of <span class="mono">&lt;script src&gt;</span> and <span class="mono">&lt;form action&gt;</span>, and a SHA-256 of each inline script ({{ (inv.inline or [])|length }} last time; shown only, they change with every deploy). Nothing else of the page is stored.</p>
+    <p class="small muted">Magecart hosts: the maltrail Trails list <span class="mono">magentocore.txt</span> frozen at commit {{ sp.hosts.list_commit }} (MIT). Accepting a host closes its “new host” and “look-alike” findings; a Magecart or non-existing domain stays a finding.</p>
+    <p class="small muted">Once per check, one more request asks for an address that cannot exist. A 200 answer means the site answers 200 for any address{% if sp.exposure.soft404_at %} (last asked {{ sp.exposure.soft404_at[:16]|replace('T', ' ') }} UTC){% endif %}.</p>
+    {% if inv.pages %}<p class="tiny muted">Pages read: {% for p in inv.pages %}<span class="mono">{{ p }}</span>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  </section>
+</div>
+</div>
+{% endblock %}

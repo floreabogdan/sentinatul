@@ -1,0 +1,9 @@
+# Access log of the shared nginx-proxy (docker logs, read through the docker socket).
+# nginx-proxy runs nginx under forego, which prefixes every line with a coloured "nginx.1    | ";
+# the transform strips it so the standard nginx parser sees the plain "vhost" log format.
+source: docker
+container_name:
+  - proxy-nginx-proxy
+labels:
+  type: nginx
+transform: 'indexOf(evt.Line.Raw, "| ") >= 0 ? replace(evt.Line.Raw[indexOf(evt.Line.Raw, "| ") + 2:], "\u001b[0m", "") : evt.Line.Raw'

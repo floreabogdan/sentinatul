@@ -1,0 +1,19 @@
+<section class="slide" data-chapter="Proiecte" data-flow="colectare">
+  <div class="kicker">cine vorbește cu cine</div>
+  <h2>Harta unui proiect</h2>
+  <p class="lead-sm">De la internet până la baza de date: prin ce site intră traficul, ce container îl primește, cu cine vorbește mai departe. Desenată din <b>ce vede sonda pe server</b>, nu din documentație. <span class="accent">Roșu</span> = ajunge din internet.</p>
+  <figure class="shot fill"><img data-shot="project-map" alt="Harta proiectului: internet, site-uri, containerul de intrare, aplicația"></figure>
+  <aside class="details">
+    <h3>Cum se citește</h3>
+    <ul>
+      <li>Coloane: Internet → site-uri → containerul de intrare → aplicația → bazele de date → adrese din afară. Se desenează doar coloanele care au ceva.</li>
+      <li>Numărul de pe fiecare cutie e scorul ei de risc. Linii: din internet, trimis prin proxy, conexiune văzută (cu portul ei), „depinde de”, aceeași rețea fără conexiune văzută, adresă din afară.</li>
+      <li>Un container vecin, dintr-un proiect pe care nu ai voie să îl vezi, apare fără nume.</li>
+      <li>Aceleași rânduri dau mereu același desen; nicio bibliotecă de grafice.</li>
+    </ul>
+    <cite>sentinel/projectmap.py:1-8, :21 · sentinel/projectmeta.py:19</cite>
+    <h3>Harta serverului</h3>
+    <p>Pagina Map a serverului: internet → puncte de intrare → proiecte → containere și lockfile-uri, cu scorul de risc pe fiecare.</p>
+    <cite>sentinel/mapview.py</cite>
+  </aside>
+</section>

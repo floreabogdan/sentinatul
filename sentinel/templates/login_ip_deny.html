@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_m2.html" import ic with context %}
+{% block title %}Was this you?{% endblock %}
+{% block auth %}
+<div class="auth2-card">
+{% if row is none %}
+  <h1>This link has expired</h1>
+  <p class="lead">This link has expired. Ask Alix to reset your access.</p>
+  <p class="auth2-note"><a href="/login">{{ ic('arrow-left', 's') }} Log in</a></p>
+{% elif done %}
+  <h1>Done</h1>
+  <div class="note ok">{{ ic('check') }}<div>Done. All your sessions are closed and your account is blocked until Alix resets it.</div></div>
+  <p class="lead">Alix got a mail about it. Change the passwords you reuse elsewhere, if any.</p>
+{% else %}
+  <h1>A login you do not recognise?</h1>
+  <p class="lead">Someone logged in as <b>{{ row.username }}</b> from a new IP.</p>
+  <dl class="kv">
+    <dt>IP</dt><dd class="mono">{{ row.ip }}</dd>
+    <dt>Country</dt><dd>{{ country }}</dd>
+    <dt>When</dt><dd>{{ row.first_seen[:16]|replace('T', ' ') }} UTC</dd>
+  </dl>
+  <form method="post" action="/login-ip/deny/{{ token }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="lead">If it was not you, this closes every session and blocks the account until Alix resets it.</p>
+    <button type="submit" class="btn danger block">This wasn't me</button>
+  </form>
+  <p class="auth2-note">If it was you, close this page: nothing changes.</p>
+{% endif %}
+</div>
+{% endblock %}

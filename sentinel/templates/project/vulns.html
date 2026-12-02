@@ -1,0 +1,15 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, cnts, score, empty, vtable with context %}
+{% from "project/_macros.html" import no_scan %}
+{% block tab %}
+{% if a.meta_only %}{% include "project/_meta_only.html" %}{% endif %}
+{% if a.tids %}
+<section class="card flush">
+  <div class="card-h"><h2>Vulnerabilities</h2><span class="sub">{{ rows|length }} open, P1–P3, most urgent first</span><a class="more" href="{{ L.findings(slug, area=key, p=4) }}">Include P4 {{ ic('arrow', 's') }}</a></div>
+  {{ vtable(rows, empty='No P1–P3 vulnerabilities in this project.') }}
+  {% if n_accepted %}<div class="list-foot"><span><a href="{{ L.findings(slug, area=key, p=4, acc=1) }}">{{ n_accepted }} accepted</a> not counted.</span></div>{% endif %}
+</section>
+{% else %}
+{{ no_scan(a, hub.project) }}
+{% endif %}
+{% endblock %}

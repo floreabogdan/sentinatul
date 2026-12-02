@@ -1,0 +1,383 @@
+{
+ "version": 1,
+ "rows": [
+  {
+   "kind": "path",
+   "value": "/customer/address_file/upload",
+   "family": "magento-exploit",
+   "severity": "critical",
+   "label": "SessionReaper file upload (CVE-2025-54236)"
+  },
+  {
+   "kind": "contains",
+   "value": "/v1/cmsblock",
+   "family": "magento-exploit",
+   "severity": "high",
+   "label": "CMS block written through the REST API"
+  },
+  {
+   "kind": "contains",
+   "value": "cmsblock/search?searchcriteria",
+   "family": "magento-exploit",
+   "severity": "high",
+   "label": "CMS block search through the REST API"
+  },
+  {
+   "kind": "contains",
+   "value": "licenseaction=loadlicense",
+   "family": "magento-exploit",
+   "severity": "critical",
+   "label": "Backdoored licence file (load)"
+  },
+  {
+   "kind": "contains",
+   "value": "licenseaction=savelicense",
+   "family": "magento-exploit",
+   "severity": "critical",
+   "label": "Backdoored licence file (save)"
+  },
+  {
+   "kind": "contains",
+   "value": "/rest/async/bulk/v1/",
+   "family": "magento-exploit",
+   "severity": "medium",
+   "label": "Async bulk REST call"
+  },
+  {
+   "kind": "path",
+   "value": "/magmi/web/magmi.php",
+   "family": "magento-exploit",
+   "severity": "high",
+   "label": "Magmi import tool"
+  },
+  {
+   "kind": "prefix",
+   "value": "/aheadmetrics/auth/index",
+   "family": "magento-exploit",
+   "severity": "high",
+   "label": "Magento 1 extension object injection"
+  },
+  {
+   "kind": "prefix",
+   "value": "/bssreorderproduct/list/add",
+   "family": "magento-exploit",
+   "severity": "high",
+   "label": "Magento 1 extension object injection"
+  },
+  {
+   "kind": "prefix",
+   "value": "/customgrid/blcg_column_renderer_index",
+   "family": "magento-exploit",
+   "severity": "high",
+   "label": "Magento 1 extension object injection"
+  },
+  {
+   "kind": "prefix",
+   "value": "/customgrid/index/index",
+   "family": "magento-exploit",
+   "severity": "high",
+   "label": "Magento 1 extension object injection"
+  },
+  {
+   "kind": "prefix",
+   "value": "/tabshome/index/ajax",
+   "family": "magento-exploit",
+   "severity": "high",
+   "label": "Magento 1 extension object injection"
+  },
+  {
+   "kind": "prefix",
+   "value": "/freegift/cart/gurlgift",
+   "family": "magento-exploit",
+   "severity": "high",
+   "label": "Magento 1 extension object injection"
+  },
+  {
+   "kind": "prefix",
+   "value": "/gwishlist/gwishlist/updategwishlist",
+   "family": "magento-exploit",
+   "severity": "high",
+   "label": "Magento 1 extension object injection"
+  },
+  {
+   "kind": "prefix",
+   "value": "/multidealpro/index/edit",
+   "family": "magento-exploit",
+   "severity": "high",
+   "label": "Magento 1 extension object injection"
+  },
+  {
+   "kind": "prefix",
+   "value": "/netgocust/gwishlist/updategwishlist",
+   "family": "magento-exploit",
+   "severity": "high",
+   "label": "Magento 1 extension object injection"
+  },
+  {
+   "kind": "path",
+   "value": "/app/etc/env.php",
+   "family": "sensitive-file",
+   "severity": "critical",
+   "label": "Magento env.php"
+  },
+  {
+   "kind": "path",
+   "value": "/app/etc/local.xml",
+   "family": "sensitive-file",
+   "severity": "critical",
+   "label": "Magento 1 local.xml"
+  },
+  {
+   "kind": "path",
+   "value": "/pub/errors/local.xml",
+   "family": "sensitive-file",
+   "severity": "medium",
+   "label": "Magento error settings"
+  },
+  {
+   "kind": "prefix",
+   "value": "/dev/tests/",
+   "family": "sensitive-file",
+   "severity": "medium",
+   "label": "Magento test folder"
+  },
+  {
+   "kind": "prefix",
+   "value": "/downloader/index.php",
+   "family": "admin-probe",
+   "severity": "medium",
+   "label": "Magento 1 Connect Manager"
+  },
+  {
+   "kind": "prefix",
+   "value": "/setup/index.php",
+   "family": "admin-probe",
+   "severity": "medium",
+   "label": "Magento setup wizard"
+  },
+  {
+   "kind": "path",
+   "value": "/vendor/phpunit/phpunit/src/util/php/eval-stdin.php",
+   "family": "php-exploit",
+   "severity": "critical",
+   "label": "PHPUnit eval-stdin (CVE-2017-9841)"
+  },
+  {
+   "kind": "suffix",
+   "value": "/src/util/php/eval-stdin.php",
+   "family": "php-exploit",
+   "severity": "critical",
+   "label": "PHPUnit eval-stdin in another folder"
+  },
+  {
+   "kind": "contains",
+   "value": "auto_prepend_file=php://input",
+   "family": "php-exploit",
+   "severity": "critical",
+   "label": "PHP-CGI argument injection"
+  },
+  {
+   "kind": "contains",
+   "value": "allow_url_include=1",
+   "family": "php-exploit",
+   "severity": "high",
+   "label": "PHP-CGI argument injection"
+  },
+  {
+   "kind": "path",
+   "value": "/wp-content/plugins/wp-file-manager/lib/php/connector.minimal.php",
+   "family": "wordpress-exploit",
+   "severity": "critical",
+   "label": "WP File Manager upload (CVE-2020-25213)"
+  },
+  {
+   "kind": "suffix",
+   "value": "/defunct.dat",
+   "family": "webshell",
+   "severity": "critical",
+   "label": "GSocket backdoor key file"
+  },
+  {
+   "kind": "path",
+   "value": "/shell.php",
+   "family": "webshell",
+   "severity": "high",
+   "label": "Common web shell name"
+  },
+  {
+   "kind": "path",
+   "value": "/cmd.php",
+   "family": "webshell",
+   "severity": "high",
+   "label": "Common web shell name"
+  },
+  {
+   "kind": "path",
+   "value": "/wso.php",
+   "family": "webshell",
+   "severity": "high",
+   "label": "Common web shell name"
+  },
+  {
+   "kind": "path",
+   "value": "/.env",
+   "family": "sensitive-file",
+   "severity": "high",
+   "label": "Environment file"
+  },
+  {
+   "kind": "path",
+   "value": "/.env.production",
+   "family": "sensitive-file",
+   "severity": "high",
+   "label": "Environment file"
+  },
+  {
+   "kind": "path",
+   "value": "/.git/head",
+   "family": "sensitive-file",
+   "severity": "high",
+   "label": "Git folder"
+  },
+  {
+   "kind": "path",
+   "value": "/.git/config",
+   "family": "sensitive-file",
+   "severity": "high",
+   "label": "Git folder"
+  },
+  {
+   "kind": "path",
+   "value": "/.aws/credentials",
+   "family": "sensitive-file",
+   "severity": "high",
+   "label": "Cloud credentials"
+  },
+  {
+   "kind": "path",
+   "value": "/.ssh/id_rsa",
+   "family": "sensitive-file",
+   "severity": "high",
+   "label": "SSH private key"
+  },
+  {
+   "kind": "path",
+   "value": "/wp-config.php.bak",
+   "family": "sensitive-file",
+   "severity": "high",
+   "label": "WordPress config backup"
+  },
+  {
+   "kind": "path",
+   "value": "/.htpasswd",
+   "family": "sensitive-file",
+   "severity": "medium",
+   "label": "Password file"
+  },
+  {
+   "kind": "path",
+   "value": "/phpinfo.php",
+   "family": "sensitive-file",
+   "severity": "medium",
+   "label": "PHP info page"
+  },
+  {
+   "kind": "path",
+   "value": "/server-status",
+   "family": "sensitive-file",
+   "severity": "low",
+   "label": "Apache status page"
+  },
+  {
+   "kind": "path",
+   "value": "/.ds_store",
+   "family": "sensitive-file",
+   "severity": "low",
+   "label": "macOS folder file"
+  },
+  {
+   "kind": "path",
+   "value": "/wp-login.php",
+   "family": "admin-probe",
+   "severity": "low",
+   "label": "WordPress login"
+  },
+  {
+   "kind": "path",
+   "value": "/xmlrpc.php",
+   "family": "admin-probe",
+   "severity": "low",
+   "label": "WordPress XML-RPC"
+  },
+  {
+   "kind": "path",
+   "value": "/wp-admin/install.php",
+   "family": "admin-probe",
+   "severity": "medium",
+   "label": "WordPress installer"
+  },
+  {
+   "kind": "path",
+   "value": "/phpmyadmin/index.php",
+   "family": "admin-probe",
+   "severity": "medium",
+   "label": "phpMyAdmin"
+  },
+  {
+   "kind": "prefix",
+   "value": "/pma/",
+   "family": "admin-probe",
+   "severity": "medium",
+   "label": "phpMyAdmin"
+  },
+  {
+   "kind": "path",
+   "value": "/adminer.php",
+   "family": "admin-probe",
+   "severity": "medium",
+   "label": "Adminer"
+  },
+  {
+   "kind": "path",
+   "value": "/cgi-bin/luci/;stok=/locale",
+   "family": "scanner",
+   "severity": "medium",
+   "label": "Router exploit sent blindly"
+  },
+  {
+   "kind": "path",
+   "value": "/dns-query",
+   "family": "scanner",
+   "severity": "low",
+   "label": "DNS-over-HTTPS probe"
+  },
+  {
+   "kind": "ua",
+   "value": "zgrab/0.",
+   "family": "scanner",
+   "severity": "medium",
+   "label": "zgrab scanner"
+  },
+  {
+   "kind": "ua",
+   "value": "docs.getodin.com",
+   "family": "scanner",
+   "severity": "low",
+   "label": "Odin scanner"
+  },
+  {
+   "kind": "ua",
+   "value": "mozlila",
+   "family": "scanner",
+   "severity": "medium",
+   "label": "Misspelt browser name"
+  },
+  {
+   "kind": "ua",
+   "value": "shoprite/security",
+   "family": "scanner",
+   "severity": "low",
+   "label": "Security scanner"
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+{# Protections status card and Health strip (probe 1.7, sentinel/health.py). #}
+{% macro lights_card(lights) %}
+<section class="card hl-card" id="protections" data-test="protections">
+  <div class="card-h"><h2>Protections</h2><span class="sub">green on · orange needs a look · red was on and is off · grey not installed or not visible</span></div>
+  <div class="hl-lights">
+  {% for l in lights %}<div class="hl-l {{ l.state }}" data-light="{{ l.label }}"><span class="dot {{ l.state }}"></span><span><b>{{ l.label }}</b><span class="sub">{{ l.detail or l.state }}</span></span></div>{% endfor %}
+  </div>
+</section>
+{% endmacro %}
+
+{% macro health_strip(hs, href='') %}
+<section class="card hl-strip" id="health" data-test="health-strip">
+  <div class="card-h"><h2>Health</h2><span class="sub">{% if hs.collected_at %}measured {{ hs.collected_at|replace('T', ' ') }} UTC{% endif %}{% if href %} · <a href="{{ href }}">details</a>{% endif %}</span></div>
+  <div class="hl-row">
+    {% for d in hs.disks %}<span class="hl-i{{ ' bad' if d.low }}" title="free space on {{ d.path }}"><span class="dot {{ 'bad' if d.low else 'ok' }}"></span>{{ d.path }} <b>{{ d.free_pct }}%</b> free <span class="dim">({{ d.free }})</span></span>{% endfor %}
+    {% if hs.mem_pct is not none %}<span class="hl-i" title="MemAvailable"><span class="dot {{ 'warn' if hs.mem_pct < 10 else 'ok' }}"></span>memory <b>{{ hs.mem_pct }}%</b> available</span>{% endif %}
+    {% if hs.docker %}<span class="hl-i"><span class="dot {{ 'bad' if hs.unhealthy else ('warn' if hs.stopped else 'ok') }}"></span>containers <b>{{ hs.running }}/{{ hs.containers }}</b> running{% if hs.unhealthy %} · {{ hs.unhealthy }} unhealthy{% endif %}{% if hs.stopped %} · {{ hs.stopped }} stopped{% endif %}</span>{% endif %}
+    {% for b in hs.backups %}<span class="hl-i"><span class="dot {{ 'ok' if b.ok else 'bad' }}"></span>backup {{ b.name }} <b>{% if b.age_h is none %}none{% else %}{{ b.age_h }} h{% endif %}</b>{% if b.age_h is not none %} old{% endif %}</span>{% endfor %}
+    {% if hs.skew is not none or hs.ntp is not none %}<span class="hl-i"><span class="dot {{ 'warn' if (hs.skew is not none and (hs.skew > 60 or hs.skew < -60)) or hs.ntp == false else 'ok' }}"></span>clock {% if hs.skew is not none %}<b>{{ hs.skew|round|int }} s</b> off{% endif %}{% if hs.ntp == false %} · NTP off{% elif hs.ntp %} · NTP synced{% endif %}</span>{% endif %}
+  </div>
+  {% if hs.alerts %}<div class="hchecks mt8">{% for a in hs.alerts %}<div class="hc"><span class="dot {{ 'bad' if a.severity == 'high' else 'warn' }}"></span><span class="hc-t">{{ a.title }}</span></div>{% endfor %}</div>{% endif %}
+</section>
+{% endmacro %}

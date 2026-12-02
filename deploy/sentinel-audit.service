@@ -1,0 +1,27 @@
+[Unit]
+Description=Sentinel host audit (SSH keys, logins, sudo, ports, updates, certs) + actions approved in the UI
+After=network-online.target
+
+[Service]
+Type=oneshot
+# root to READ root-only things (other users' keys, sshd journal, fail2ban, sudoers) and to
+# run what an admin approved in the web UI (data/host/requests): SSH key removal, IP block/unblock
+# in the nginx-proxy deny map, container restart/update (docker). Each request is re-validated.
+# The script is root-owned (copied to /usr/local/sbin) so the app user cannot change what root runs.
+ExecStart=/usr/bin/python3 /usr/local/sbin/sentinel-audit --out /var/www/utils/sentinel/data/host --owner 1000:1000
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=45min
+NoNewPrivileges=yes
+ProtectSystem=strict
+# homes: authorized_keys removals (backups go to the state dir); nginxProxy/conf: the deny map
+# sentinel-blocklist.conf (only that file is written, then nginx -t + reload in proxy-nginx-proxy)
+ReadWritePaths=/var/www/utils/sentinel/data/host /home /root /var/www/utils/nginxProxy/conf
+StateDirectory=sentinel-audit
+StateDirectoryMode=0700
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+PrivateNetwork=no

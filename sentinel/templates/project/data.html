@@ -1,0 +1,55 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, empty with context %}
+{#- Data tab (plan 05 Task 21): per store the connection the probe found (never user or password), the approved
+    plan of catalogue checks, a Run button and the newest result of each check. Context: dataview.build.
+    Everything goes through autoescape: the results are data from the server. -#}
+{% block tab %}
+{% if not cards %}
+{{ empty('database', 'No data stores', no_stores) }}
+{% else %}
+{% if missing %}<p class="note" data-test="data-missing">{{ missing }}</p>{% endif %}
+{% for card in cards %}
+{% set row = card.row %}{% set plan = card.plan %}{% set chosen = plan.checks if plan else [] %}
+<section class="card" data-test="store-{{ card.store }}">
+  <div class="card-h"><span class="tile sm">{{ ic('database', 's') }}</span><h2>{{ 'MySQL' if card.store == 'mysql' else 'Redis' }}</h2>
+    <span class="sub">{% if row.role %}{{ row.role }} · {% endif %}{{ row.host }}{% if row.port %}:{{ row.port }}{% endif %}{% if row.name %} · {{ row.name }}{% endif %}{% if row['from'] %} · from {{ row['from'] }}{% endif %}</span></div>
+  <p class="muted small">{{ write_note }}</p>
+  {% if can_run %}
+  <form method="post" action="{{ L.project(slug, key, 'data') }}/plan">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ hub.srv.id }}">
+    <input type="hidden" name="store" value="{{ card.store }}">
+    <ul class="plain ds-checks">{% for c in card.checks %}
+      <li><label><input type="checkbox" name="checks" value="{{ c.id }}"{% if c.id in chosen %} checked{% endif %}> <strong>{{ c.title }}</strong> <code class="small">{{ c.id }}</code></label><div class="muted small">{{ c.why }}</div></li>{% endfor %}
+    </ul>
+    <div class="row wrap mt14 ds-acts">
+      <label class="small ds-weekly"><input type="checkbox" name="weekly" value="1"{% if plan and plan.weekly %} checked{% endif %}> Run every Monday at 03:00</label>
+      <span class="sp"></span>
+      <button class="btn sm" type="submit">{{ ic('check', 's') }} Save plan</button>
+      {#- the Run button belongs to the form below (form="…"): two forms, one row of buttons -#}
+      <button class="btn sm" type="submit" form="ds-run-{{ card.store }}"{% if not chosen %} disabled title="Tick at least one check and save the plan first"{% endif %}>{{ ic('refresh', 's') }} Run checks</button>
+    </div>
+    {% if plan %}<p class="muted small ds-by">Plan approved by {{ plan.approved_by }} · {{ (plan.approved_at or '')[:16]|replace('T', ' ') }}</p>{% endif %}
+  </form>
+  <form method="post" action="{{ L.project(slug, key, 'data') }}/run" id="ds-run-{{ card.store }}" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ hub.srv.id }}">
+    <input type="hidden" name="store" value="{{ card.store }}">
+  </form>
+  {% else %}
+  <ul class="plain small ds-checks">{% for c in card.checks %}<li>{{ c.title }} <code>{{ c.id }}</code>{% if c.id in chosen %} · in the plan{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if card.last and card.last.state == 'failed' %}<p class="note bad small">The last run failed: {{ card.last.error }}</p>{% endif %}
+  {% for r in card.results %}
+  <div class="sec ds-res">
+    <h3>{{ r.title }} <span class="tag{{ ' ok' if r.status == 'ok' else (' kev' if r.status in ('failed', 'error') else '') }}">{{ r.status }}</span> <span class="muted small">{{ (r.at or '')[:16]|replace('T', ' ') }}{% if r.target %} · {{ r.target }}{% endif %}</span></h3>
+    {% if r.findings %}<ul class="findings">{% for f in r.findings %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+    {% if r.error %}<p class="muted small">{{ r.error }}</p>{% endif %}
+    {% if r.rows %}<div class="scroll-x"><table class="t"><thead><tr>{% for col in r.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead><tbody>
+      {% for x in r.rows %}<tr>{% for v in x %}<td>{% if v is sequence and v is not string %}{{ v|join(', ') }}{% elif v is none %}<span class="muted">—</span>{% else %}{{ v }}{% endif %}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+  </div>
+  {% endfor %}
+  {% with store = card.store %}{% include "project/_dsplan.html" %}{% endwith %}
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

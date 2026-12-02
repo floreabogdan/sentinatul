@@ -1,0 +1,46 @@
+<section class="slide" data-chapter="Vulnerabilități" data-flow="imbogatire">
+  <div class="kicker">de unde știm</div>
+  <h2>Ce rulează la noi și cât de periculos e</h2>
+  <div class="sources">
+    <div class="col">
+      <h3><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg> Ce rulează</h3>
+      <p class="muted"><dfn data-term="trivy">Trivy</dfn> face inventarul complet:</p>
+      <ul class="inv">
+        <li>pachetele sistemului de operare</li>
+        <li><dfn data-term="kernel">kernelul</dfn> care rulează acum</li>
+        <li>fiecare <dfn data-term="container">imagine Docker</dfn> pornită</li>
+        <li>fiecare fișier de dependențe al proiectelor (composer.lock, package-lock.json…)</li>
+      </ul>
+      <p class="muted">Apoi îl compară cu bazele publice de vulnerabilități.</p>
+    </div>
+    <div class="col signals">
+      <h3><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.01"/></svg> Cât de periculos e</h3>
+      <div class="sig frag" data-step="1"><b><dfn data-term="kev">CISA KEV</dfn></b><span>E deja folosit în atacuri reale.</span></div>
+      <div class="sig frag" data-step="1"><b><dfn data-term="ssvc">CISA SSVC</dfn></b><span>Exploatare activă, doar demonstrație sau nimic.</span></div>
+      <div class="sig frag" data-step="1"><b><dfn data-term="epss">EPSS</dfn></b><span>Probabilitatea unui atac în următoarele 30 de zile.</span></div>
+      <div class="sig frag" data-step="1"><b><dfn data-term="exploit">Exploit public</dfn></b><span>Există cod de atac gata de folosit.</span></div>
+      <div class="sig frag own" data-step="2"><b><dfn data-term="crowdsec">CrowdSec</dfn></b><span>Cineva încearcă exact breșa asta <b>la noi</b>, în ultimele 7 zile.</span></div>
+    </div>
+  </div>
+  <aside class="details">
+    <h3>Sursele, exact</h3>
+    <ul>
+      <li><b>CISA KEV</b>: lista oficială de la cisa.gov (plus oglinda de pe GitHub a CISA, pentru că cisa.gov refuză serverele Hetzner).</li>
+      <li><b>EPSS</b>: api.first.org, câte 100 de CVE pe cerere.</li>
+      <li><b>SSVC</b>: CISA Vulnrichment (licență CC0), cel mult 400 de CVE pe sincronizare, fiecare reverificat săptămânal.</li>
+      <li><b>Exploituri publice</b>: Metasploit, Nuclei, Exploit-DB, PoC-in-GitHub. Se păstrează doar numele sursei, niciodată codul.</li>
+      <li><b>Magento</b>: avertismentele de securitate Magento / Mage-OS din OSV (Trivy nu le vede pe toate).</li>
+      <li><b>Pachete malițioase</b> (npm, Packagist): lista OpenSSF prin OSV.</li>
+      <li>Din rețea pleacă doar numere CVE, plus, o dată pe zi, adresele serverelor noastre spre Spamhaus (verificarea de spam, doar cu cheie). <cite>sentinel/dnsbl.py:1-8</cite></li>
+    </ul>
+    <cite>sentinel/enrich.py:3, :15-19 · sentinel/ssvc.py:20-22 · sentinel/exploits.py:96-104 · sentinel/magentoadv.py:34 · sentinel/malpkg.py:28 · collector/sentinel-collect.py:8-13</cite>
+    <h3>„A devenit mai periculos”</h3>
+    <ul>
+      <li>După fiecare actualizare a listelor, Sentinel compară cu ziua precedentă.</li>
+      <li>Intrat în KEV, folosit de ransomware, atacat la noi, SSVC „activ”: eveniment urgent + mail imediat.</li>
+      <li>Exploit nou, EPSS crescut cu 20 de puncte sau peste 50%, prioritate urcată: un rând în rezumatul zilnic.</li>
+      <li>Același motiv pentru același CVE: cel mult o dată la 30 de zile.</li>
+    </ul>
+    <cite>sentinel/escalate.py:25-29</cite>
+  </aside>
+</section>

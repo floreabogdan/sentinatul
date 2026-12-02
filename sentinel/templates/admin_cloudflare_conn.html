@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "_otp.html" import otp with context %}
+{% block title %}Cloudflare: {{ c.name }}{% endblock %}
+{% block content %}
+{% set plans = {'free': 'Free', 'pro': 'Pro', 'business': 'Business', 'enterprise': 'Enterprise'} %}
+<div class="sv adm">
+<div class="head"><div><div class="eyebrow"><a href="/admin/cloudflare">Cloudflare</a></div><h1>{{ c.name }}</h1>
+  <p class="lead">Account <span class="mono">…{{ c.account_id[-4:] }}</span>, added by {{ c.created_by }} on {{ c.created_at[:10] }}.{% if c.last_error %} Last error: {{ c.last_error }}{% endif %}</p></div></div>
+
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('x' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+{% if error %}<div class="note bad sec-s">{{ ic('x') }}<div>{{ error }}</div></div>{% endif %}
+
+<section class="card flush sec-s" id="zones">
+  <div class="card-h"><h2>Zones</h2><span class="sub">{{ zones|length }}</span>
+    <form class="more" method="post" action="/admin/cloudflare/{{ c.id }}/refresh" data-test="cf-refresh">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn ghost sm" type="submit" title="Runs the daily check of this account now: zones, sites, findings, insights, audit log.">{{ ic('refresh', 's') }} Read zones again</button>
+    </form></div>
+  {% if zones %}
+  <div class="scroll-x"><table class="tbl stack">
+    <thead><tr><th>Name</th><th>Plan</th><th>Status</th><th>Security events</th></tr></thead>
+    <tbody>
+    {% for z in zones %}
+    <tr>
+      <td class="main">{{ z.name }}</td>
+      <td data-l="Plan">{{ plans.get(z.plan, z.plan or '–') }}</td>
+      <td data-l="Status">{{ z.status or '–' }}</td>
+      <td data-l="Security events">{{ 'exact' if z.groups == 1 else 'estimate (sampled)' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {{ empty('globe', 'No zone', 'The token sees no zone of this account. Check Zone Read, then read the zones again below.') }}
+  {% endif %}
+</section>
+
+<section class="card flush sec-s" id="sites">
+  <div class="card-h"><h2>Sites</h2><span class="sub">{{ sites|length }}</span></div>
+  {% if sites %}
+  <div class="scroll-x"><table class="tbl stack">
+    <thead><tr><th>Site</th><th>Server</th><th>Zone</th><th>Proxied</th></tr></thead>
+    <tbody>
+    {% for s in sites %}
+    <tr>
+      <td class="main"><a href="/s/{{ s.slug }}/site/{{ s.site }}">{{ s.site }}</a></td>
+      <td data-l="Server">{{ s.server }}</td>
+      <td data-l="Zone">{{ s.zone }}</td>
+      <td data-l="Proxied">{% if s.proxied == 1 %}yes{% elif s.proxied == 0 %}DNS only{% else %}–{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {{ empty('globe', 'No site in these zones', 'No site of a Sentinel server is under a zone of this account.') }}
+  {% endif %}
+</section>
+
+<section class="card flush sec-s" id="insights">
+  <div class="card-h"><h2>Security Insights</h2><span class="sub">{{ insights|length }} open · {{ insight_groups|length }} types</span></div>
+  {% if insights %}
+  <div class="scroll-x"><table class="tbl stack cf-ins">
+    <thead><tr><th>Severity</th><th>Insight</th><th class="num">Count</th><th>Where</th></tr></thead>
+    <tbody>
+    {% for g in insight_groups %}
+    <tr>
+      <td data-l="Severity"><span class="tag {{ {'high': 'kev', 'medium': 'org'}.get(g.severity, 'blu') }}">{{ g.severity }}</span></td>
+      <td class="main" data-l="Insight">{{ g.label }}<div class="small dim mono">{{ g.type }}</div>{% if g.text %}<div class="small">{{ g.text }}</div>{% endif %}</td>
+      <td class="num" data-l="Count">{{ g.subjects|length }}</td>
+      <td data-l="Where" class="small mono">{{ g.subjects[:shown]|join(', ') }}
+        {% if g.subjects|length > shown %}<details class="cf-more"><summary>{{ ic('chev-down', 's') }} +{{ g.subjects|length - shown }} more</summary>
+          <ul>{% for s in g.subjects[shown:] %}<li>{{ s }}</li>{% endfor %}</ul></details>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {{ empty('shield', 'No open insight', 'Cloudflare reports nothing.') }}
+  {% endif %}
+</section>
+
+<section class="card sec-s" id="tokens">
+  <div class="card-h"><h2>Tokens</h2></div>
+  <p>Read token <span class="mono">{{ c.token_hint }}</span>, {{ 'expired' if 'read' in expired else 'expires' }} {{ c.token_expires[:10] if c.token_expires else 'never' }}.{% if 'read' in expired %} <span class="tag kev">expired</span>{% elif 'read' in expiring %} <span class="tag kev">expires soon</span>{% endif %}</p>
+  <form method="post" action="/admin/cloudflare/{{ c.id }}/token" class="adm-newtok mt-s">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="frow c2">
+      <label class="field" for="cf-read">New read token<input id="cf-read" class="inp" type="password" name="token" maxlength="200" required autocomplete="off"><span class="hint">Same account, same permissions (runbook). Zones, findings and history stay.</span></label>
+    </div>
+    <div class="adm-newtok-f">{{ otp('cf-read-code') }} <button class="btn" type="submit">{{ ic('key', 's') }} Replace read token</button></div>
+  </form>
+  <h3 class="mt">Edge blocking</h3>
+  {% if c.write_hint %}
+  <p class="mt4">Write token <span class="mono">{{ c.write_hint }}</span>, {{ 'expired' if 'write' in expired else 'expires' }} {{ c.write_expires[:10] if c.write_expires else 'never' }}.{% if 'write' in expired %} <span class="tag kev">expired</span>{% elif 'write' in expiring %} <span class="tag kev">expires soon</span>{% endif %}</p>
+  <form method="post" action="/admin/cloudflare/{{ c.id }}/write/clear" class="adm-newtok-f mt-s">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ otp('cf-wclear-code') }} <button class="btn ghost sm" type="submit">{{ ic('trash', 's') }} Remove</button>
+  </form>
+  {% else %}
+  <form method="post" action="/admin/cloudflare/{{ c.id }}/write" class="adm-newtok mt-s">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="frow c2">
+      <label class="field" for="cf-write">Write token<input id="cf-write" class="inp" type="password" name="token" maxlength="200" required autocomplete="off"><span class="hint">Optional. Needed only for 'Block at Cloudflare'. Permissions in the runbook.</span></label>
+    </div>
+    <div class="adm-newtok-f">{{ otp('cf-write-code') }} <button class="btn primary" type="submit">{{ ic('key', 's') }} Save write token</button></div>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card sec-s" id="webhook">
+  <div class="card-h"><h2>Webhook</h2></div>
+  <p>URL <code class="mono">{{ hook_url }}</code></p>
+  {% if not hook_full %}<p class="small muted" data-test="cf-hook-base">Set SENTINEL_BASE_URL to show the full URL.</p>{% endif %}
+  {% if secret %}
+  <div class="note ok sec-s">{{ ic('key') }}<div><code class="mono copy-all" data-test="cf-hook-secret">{{ secret }}</code><br>This is the secret. In Cloudflare (Manage account &gt; Notifications &gt; Destinations &gt; Webhooks &gt; Create) paste the URL above and this secret. Sentinel shows it this once.</div></div>
+  {% elif not has_hook %}
+  <p class="small muted">No secret yet: make one, then add the webhook in Cloudflare with it.</p>
+  {% endif %}
+  <form method="post" action="/admin/cloudflare/{{ c.id }}/hook" class="adm-newtok-f mt-s">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ otp('cf-hook-code') }} <button class="btn" type="submit">{{ ic('key', 's') }} {{ 'Make a new secret' if has_hook else 'Make the secret' }}</button>
+  </form>
+</section>
+
+<section class="card flush sec-s" id="hooks">
+  <div class="card-h"><h2>Last webhooks</h2><span class="sub">{{ hooks|length }}</span></div>
+  {% if hooks %}
+  <div class="scroll-x"><table class="tbl stack">
+    <thead><tr><th>Received</th><th>Alert</th><th>Target</th><th>Text</th></tr></thead>
+    <tbody>
+    {% for w in hooks %}
+    <tr>
+      <td class="mono nowrap" data-l="Received">{{ w.received_at[:16]|replace('T', ' ') }}</td>
+      <td class="main" data-l="Alert">{{ w.name or ('Test message' if w.alert_type == 'test' else w.alert_type) or 'alert' }}{% if w.alert_event.endswith('_END') %} <span class="tag blu">ended</span>{% endif %}</td>
+      <td class="nowrap" data-l="Target">{{ w.target or '–' }}{% if w.target and not w.mapped %} <span class="small muted">no Sentinel site</span>{% endif %}</td>
+      <td data-l="Text" class="small">{{ w.text or '' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {{ empty('bell', 'No webhook yet', 'Alerts Cloudflare sends to the URL above show here.') }}
+  {% endif %}
+</section>
+
+<section class="card sec-s" id="danger">
+  <div class="card-h"><h2>Danger</h2></div>
+  <p class="small muted">Deletes what Sentinel stored for this account. Revoke the token in Cloudflare too. Lift its edge blocks first: Sentinel refuses while one is proposed, approved or live.</p>
+  <form method="post" action="/admin/cloudflare/{{ c.id }}/delete" class="adm-newtok-f mt-s">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ otp('cf-del-code') }} <button class="btn danger sm" type="submit">{{ ic('trash', 's') }} Delete connection</button>
+  </form>
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% from "_ai.html" import aibox with context %}
+{% from "_m2.html" import ic with context %}
+{% set d = dsplans.get(store) if dsplans else none %}
+{% if d %}{% if d.v.on or d.v.html %}{{ aibox(d.v, title="Suggested check plan", what="Suggest a plan") }}{% else %}<p class="small muted ai-off">{{ ic('ai', 's') }} The AI suggestion for a check plan is off on this server. Choose the checks yourself above.</p>{% endif %}
+{% if d.checks %}<form method="post" action="{{ L.project(slug, key, 'data') }}/plan">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="store" value="{{ store }}">
+  {% for cid in d.checks %}<input type="hidden" name="checks" value="{{ cid }}">{% endfor %}
+  <input type="hidden" name="weekly" value="1">
+  <button class="btn" type="submit">{{ ic('check') }} Use this plan</button>
+</form>{% endif %}{% endif %}

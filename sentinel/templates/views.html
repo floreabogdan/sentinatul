@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% set css = ['home', 'server'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% block title %}Saved views{% endblock %}
+{% block crumbs %}<b>Saved views</b>{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Your lists</div>
+    <h1>Saved views</h1>
+    <p class="lead">Filters you saved on Vulnerabilities, Urgent, Threats or Timeline. Use <b>Save view</b> on those pages to add one. A view opens the list with your own access: it never shows more than you see.</p>
+  </div>
+</div>
+
+<section class="card{{ ' flush' if items }}">
+  {% if not items %}{{ empty('pin', 'No saved view yet', 'Filter a list, then use Save view at the top of the page.') }}{% else %}
+  <div class="scroll-x"><table class="t stack sv-views">
+    <thead><tr><th>Name</th><th>Page</th><th>Server</th><th></th></tr></thead>
+    <tbody>
+    {% for v in items %}
+    <tr data-test="view-row">
+      <td class="full">{% if v.mine %}<form class="inline sv-ren" method="post" action="/views/{{ v.id }}/rename"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="name" value="{{ v.name }}" maxlength="60" required aria-label="Name of the view"><button class="btn sm ghost" type="submit">Rename</button></form>
+        {% else %}<b>{{ v.name }}</b>{% endif %}
+        {% if v.shared %} <span class="tag blu">shared{% if v.by %} by {{ v.by }}{% endif %}</span>{% endif %}</td>
+      <td class="small nowrap" data-l="Page">{{ v.page_label }}</td>
+      <td class="small nowrap" data-l="Server">{{ v.server or 'all servers' }}</td>
+      <td class="r nowrap full sv-acts"><a class="btn sm" href="{{ v.url }}">{{ ic('arrow', 's') }} Open</a>
+        {% if v.mine and can_share %}<form class="inline" method="post" action="/views/{{ v.id }}/share"><input type="hidden" name="csrf" value="{{ csrf }}">{% if not v.shared %}<input type="hidden" name="shared" value="1">{% endif %}<button class="btn sm ghost" type="submit">{{ 'Make personal' if v.shared else 'Share with staff' }}</button></form>{% endif %}
+        {% if v.mine %}<form class="inline" method="post" action="/views/{{ v.id }}/delete"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm danger-quiet" type="submit" aria-label="Delete {{ v.name }}">{{ ic('trash', 's') }}</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

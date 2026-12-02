@@ -1,0 +1,23 @@
+<section class="slide" data-chapter="Proiecte" data-flow="imbogatire">
+  <div class="kicker">setări, nu doar versiuni</div>
+  <h2>Ce setări ar trebui schimbate</h2>
+  <p class="lead-sm">Sonda citește setările care contează din PHP, MySQL, Redis, nginx și din fiecare container. Sentinel le compară cu <b>recomandările producătorului</b> și scrie rândurile de pus în fișierul de configurare.</p>
+  <figure class="shot fill"><img data-shot="project-config" alt="Tabul Config: setarea, valoarea de acum, valoarea recomandată și rândurile de adăugat"></figure>
+  <p class="foot frag">Pe proiectul din captură: <b class="c-p2">24 de setări</b> de schimbat. Sentinel nu schimbă nimic: <span class="accent">rândurile le copiază un om.</span></p>
+  <aside class="details">
+    <h3>Ce se citește</h3>
+    <ul>
+      <li>Pe container și pe runtime: php, php-fpm, mysql, redis, nginx, opensearch, node, varnish, plus setările containerului (de exemplu limita de memorie).</li>
+      <li>Doar valorile dintr-o listă permisă, cel mult 200 de caractere fiecare.</li>
+      <li>Coloana „Origin” spune de unde vine valoarea: din fișier sau valoarea implicită.</li>
+    </ul>
+    <cite>sentinel/configfacts.py:1, :11, :42</cite>
+    <h3>Regulile</h3>
+    <ul>
+      <li>Un tabel fix de reguli; fiecare citează pagina producătorului („source”). Valoarea recomandată vine din regulă, niciodată din text liber.</li>
+      <li>Patru trepte: high, medium, low, info.</li>
+      <li>„What to fix first”: AI-ul local pune setările în ordine; alege doar dintre regulile pe care i le dă codul.</li>
+    </ul>
+    <cite>sentinel/configrules.py:1-2, :13 · sentinel/aiproj.py:1-6</cite>
+  </aside>
+</section>

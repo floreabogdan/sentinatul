@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="supported-color-schemes" content="dark light">
+<title>{{ subject or 'Sentinel' }}</title>
+</head>
+<body style="margin:0;padding:0;background:#0a0f1d;-webkit-text-size-adjust:100%;">
+{% if preheader %}<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#0a0f1d;">{{ preheader }}</div>{% endif %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0a0f1d;">
+<tr><td align="center" style="padding:28px 12px;">
+  <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px;font-family:Inter,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#e6ebf5;">
+    <!-- header -->
+    <tr><td style="background:#121a30;background-image:linear-gradient(135deg,#2a1420 0%,#121a30 55%);border:1px solid #222c47;border-bottom:0;border-radius:16px 16px 0 0;padding:22px 28px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td valign="middle"><a href="{{ base_url }}" style="text-decoration:none;"><span style="display:block;font:800 22px/1.2 Arial,Helvetica,sans-serif;letter-spacing:.04em;color:#ffffff;">sentinel</span><span style="display:block;font:600 10px/1.4 Arial,Helvetica,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8d97ad;">security</span></a></td>
+        <td valign="middle" align="right" style="font-size:12px;color:#8d97ad;">{% block header_right %}{% endblock %}</td>
+      </tr></table>
+    </td></tr>
+    <tr><td style="height:3px;background:#ed4142;background-image:linear-gradient(90deg,#ed4142,#ff9a3c);font-size:0;line-height:0;">&nbsp;</td></tr>
+    <!-- body -->
+    <tr><td style="background:#10172b;border:1px solid #222c47;border-top:0;border-radius:0 0 16px 16px;padding:28px;">
+      {% block body %}{% endblock %}
+    </td></tr>
+    <!-- footer -->
+    <tr><td align="center" style="padding:22px 10px 6px;">
+      <p style="margin:0;font-size:11px;line-height:1.5;color:#5f6a84;">{% block footer %}Automated message from Sentinel.{% if base_url %} <a href="{{ mail_prefs or base_url ~ '/me#mail' }}" style="color:#8d97ad;">Choose which mails you get</a> (a shared address: ask the owner to remove it).{% endif %}{% endblock %}</p>
+    </td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

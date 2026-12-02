@@ -1,0 +1,30 @@
+<section class="slide" data-chapter="Configurare" data-flow="colectare">
+  <div class="kicker">încuietorile casei</div>
+  <h2><dfn data-term="hardening">Hardening</dfn> și ce se vede din internet</h2>
+  <p class="lead-sm">La fiecare oră: porturi deschise, firewall, actualizări, certificate, setări SSH, Docker și Magento. O dată pe noapte, Sentinel privește site-urile <b>din afară</b>, ca un atacator.</p>
+  <figure class="shot fill"><img data-shot="hardening" alt="Pagina Hardening: ce se vede din internet și verificările serverului"></figure>
+  <aside class="details">
+    <h3>Ce verifică pe server</h3>
+    <ul>
+      <li><b>SSH, chei, conturi, privilegii</b> (slide-ul „Acces”).</li>
+      <li><b>Porturi publice</b> comparate cu cele așteptate (implicit 80, 443 și portul SSH) și firewall „default deny”.</li>
+      <li><b>Actualizări</b>: cele de securitate întâi, vechimea listei, repornire necesară.</li>
+      <li><b>Certificate</b>: avertisment sub 21 de zile, problemă sub 10; eveniment sub 14 zile, high sub 7.</li>
+      <li><b>Docker</b>: containere privilegiate, rețea host, socket Docker montat, baze de date ascultând pe toate adresele, fără limită de memorie, :latest, fișiere compose modificabile de oricine.</li>
+      <li><b>Magento</b>: mod deploy, /admin implicit, env.php citibil de oricine, 2FA admin oprit, directoare world-writable. <b>Composer</b> și <b>secrete</b> în fișierele proiectelor (se raportează doar regula și linia, niciodată valoarea).</li>
+      <li><b>Lynis</b>, scorul „Hardening x/y” = verificări trecute din cele care se aplică, pe 6 grupe: SSH, System, Docker, Magento, Composer, Secrets (lista noastră, nu CIS).</li>
+    </ul>
+    <cite>sentinel/hostaudit.py:339-356, :388-419, :616-617 · sentinel/posture.py:12 · sentinel/config.py:43 · probe/probe.py:1817</cite>
+    <h3>Din afară</h3>
+    <ul>
+      <li>Noaptea, după 02:00 UTC, o cerere pe secundă pentru toate serverele, cel mult 60 de site-uri pe server; „Run now” cel mult o dată la 30 de minute.</li>
+      <li>Caută .env și env.php expuse, dump-uri SQL, phpinfo, loguri, headere de debug, porturi riscante (MySQL, PostgreSQL, Redis, API Docker), TLS vechi, headere de securitate lipsă.</li>
+      <li>Nu ghicește parole; din răspuns citește cel mult 4 KB la verificarea fișierelor (1 MB la pagina magazinului) și nu îl salvează.</li>
+      <li>Scripturile și formularele din magazin (Magecart): domeniu cunoscut ca malițios = critic, domeniu care imită altul sau inexistent = high, domeniu nou = medium până e acceptat.</li>
+    </ul>
+    <cite>sentinel/exposure.py:37-53, :298 · sentinel/exposure_ports.py:23 · sentinel/storefront.py</cite>
+    <h3>Reputația adreselor noastre</h3>
+    <p>Zilnic, dacă e setată cheia Spamhaus DQS: adresele serverelor noastre sunt verificate pe listele de spam (DNSBL).</p>
+    <cite>sentinel/dnsbl.py:1-8, :25</cite>
+  </aside>
+</section>

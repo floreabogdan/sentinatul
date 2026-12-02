@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% set css = ['server', 'pages'] %}
+{% from "_m2.html" import ic, stat, cnts, epss, prio, sev, empty_row with context %}
+{% from "_ai.html" import aibox with context %}
+{% block title %}Update {{ d.pkg }}{% endblock %}
+{% block crumbs %}{% if home %}<a href="{{ u('/projects') }}">Projects</a><a href="{{ L.project(here, home[0]) }}">{{ home[1] }}</a><a href="{{ L.project(here, home[0], 'fix') }}">Fix</a>{% else %}<a href="{{ shell.back.url }}">Fix plan</a>{% endif %}<b>{{ d.pkg }}</b>{% endblock %}
+{% block content %}
+{% set kicons = {'kernel': 'kernel', 'host': 'host', 'image': 'box', 'lockfile': 'file-text'} %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Fix · pending update · {{ shell.server|srvlabel }}</div>
+    <h1 class="mono-h">{{ d.pkg }}</h1>
+    <p class="lead">{{ d.ecosystems|join(' · ') or 'accepted findings only' }}
+      {%- if d.projects %} · used by {% for a in d.projects %}<a href="{{ u('/project/' ~ (a.key|urlencode)) }}">{{ a.name }}</a>{{ ', ' if not loop.last }}{% endfor %}{% else %} · not part of a known project (host or shared image){% endif %}</p>
+  </div>
+  <div class="head-acts"><a class="btn" href="{{ u('/findings?pkg=' ~ (d.pkg|urlencode) ~ '&p=4') }}">{{ ic('vulns') }} All findings</a></div>
+</div>
+
+<div class="grid g4" data-test="update-stats">
+  {{ stat('Open CVEs', d.total.cves, 'cleared by updating · ' ~ d.fixable ~ ' fixable', 's1' if d.total.by_prio.get(1) else ('s2' if d.total.by_prio.get(2) else ''), 'vulns', '#cves') }}
+  {{ stat('Installs', d.installs|length, 'targets that carry it', '', 'inventory', '#where') }}
+  {{ stat('Exploited (KEV)', d.total.kev, 'public exploit: ' ~ d.exploit, 's1' if d.total.kev else 'sok', 'f-flame', '#cves') }}
+  {{ stat('Max EPSS', '{:.0%}'.format(d.total.epss or 0) if d.total.epss is not none else '–', 'chance of an attack in 30 days', 's2' if (d.total.epss or 0) >= 0.05 else '', 'f-trend', '#cves') }}
+</div>
+<div class="row between sec-s">
+  <div>{{ cnts(d.total.by_prio, four=true) }}</div>
+  {% if d.accepted_cves %}<p class="small muted">Not counted: <a href="{{ u('/findings?pkg=' ~ (d.pkg|urlencode) ~ '&p=4&acc=1') }}">{{ d.accepted_cves }} accepted CVEs</a> ({{ d.accepted_findings }} findings).</p>{% endif %}
+</div>
+
+<section class="card flush sec" id="where">
+  <div class="card-h"><span class="tile sm">{{ ic('fix', 's') }}</span><h2>Where it is installed</h2><span class="sub">installed version → the smallest version that clears its fixable CVEs · accepted risks left out</span></div>
+  {% if d.installs %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th class="main">Target</th><th>Installed → update to</th><th class="r">CVEs</th><th>By priority</th><th class="r hide-m">KEV</th><th class="r hide-m">Max EPSS</th></tr></thead>
+    <tbody>{% for r in d.installs %}
+      <tr{% if hl and r.tid == hl %} class="hl"{% endif %}>
+        <td class="main"><a class="tt mono" href="{{ u('/findings?target=' ~ (r.tid) ~ '&pkg=' ~ (d.pkg|urlencode) ~ '&p=4') }}">{{ ic(kicons.get(r.kind, 'inventory'), 's') }} {{ r.target }}</a>{% if hl and r.tid == hl %} <span class="tag blu">from your link</span>{% endif %}
+          <span class="sub">{% if r.area %}<a href="{{ u('/project/' ~ (r.area.key|urlencode)) }}">{{ r.area.name }}</a> · {% endif %}{{ kind_label.get(r.kind, r.kind) }} · {{ r.eco }}</span></td>
+        <td class="nowrap full" data-l="Installed"><span class="mono muted">{{ r.installed }}</span> →
+          {%- if r.to %} <b class="mono c-ok">≥ {{ r.to }}</b>{% if r.bump %} <span class="tag{% if r.bump == 'major' %} org{% endif %}">{{ r.bump }}</span>{% endif %}
+          {%- elif r.options %} <span class="mono" title="these versions do not compare; check which one applies">{{ r.options|join(' / ') }}</span>
+          {%- else %} <span class="dim">no fix yet</span>{% endif %}
+          {% if r.nofix and (r.to or r.options) %}<span class="sub">{{ r.nofix }} findings stay (no fix yet)</span>{% endif %}</td>
+        <td class="r mono" data-l="CVEs">{{ r.cves }}</td>
+        <td class="nowrap">{{ cnts(r.by_prio) }}</td>
+        <td class="r hide-m">{% if r.kev %}<span class="tag kev">{{ r.kev }}</span>{% else %}<span class="dim">0</span>{% endif %}</td>
+        <td class="r hide-m">{{ epss(r.epss) }}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty_row('Every open finding of this package is an accepted risk.') }}{% endif %}
+</section>
+
+{% if ai_v %}<div class="sec">{{ aibox(ai_v, title="AI note on this update", what="Explain this update") }}</div>{% endif %}
+
+<section class="card flush sec" id="cves">
+  <div class="card-h"><span class="tile sm red">{{ ic('vulns', 's') }}</span><h2>CVEs fixed by updating</h2><span class="sub">{% if d.n_cves > d.cves|length %}top {{ d.cves|length }} of {{ d.n_cves }} · {% endif %}most urgent first</span></div>
+  {% if d.cves %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>Priority</th><th class="main">CVE</th><th>Severity</th><th class="hide-m">Fixed in</th><th class="r">Installs</th><th class="r">EPSS</th></tr></thead>
+    <tbody>{% for c in d.cves %}
+      <tr class="link" data-href="{{ u('/vuln/' ~ (c.vuln_id|urlencode)) }}">
+        <td class="lead">{{ prio(c.priority) }}</td>
+        <td class="main"><a href="{{ u('/vuln/' ~ (c.vuln_id|urlencode)) }}" class="cve plain">{{ c.vuln_id }}</a>{% if c.kev %} <span class="tag kev">KEV</span>{% endif %}{% if c.exploit %} <span class="tag xpl" title="public exploit: {{ c.exploit }}">exploit</span>{% endif %}
+          {% if c.title %}<span class="sub clip">{{ c.title[:140] }}</span>{% endif %}</td>
+        <td>{% if c.severity %}{{ sev(c.severity) }}{% else %}<span class="dim">–</span>{% endif %}</td>
+        <td class="mono small hide-m nowrap">{{ c.fixed or '–' }}</td>
+        <td class="r mono" data-l="Installs">{{ c.n_where }}</td>
+        <td class="r" data-l="EPSS">{{ epss(c.epss) }}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty_row('No open CVE left outside accepted risks.') }}{% endif %}
+</section>
+</div>
+{% endblock %}

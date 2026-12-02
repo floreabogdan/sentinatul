@@ -1,0 +1,49 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, cnts, empty with context %}
+{#- One container of a project (design §9.2). Context: tab_context of the Containers tab, c (the container dict of the
+    snapshot), parts [(Part, ctx)]: sections later plans register (projecthub.register_part). -#}
+{% block title %}{{ c.name }} · {{ a.name }}{% endblock %}
+{% block crumbs %}<a href="{{ u('/projects') }}">Projects</a><a href="{{ L.project(slug, key) }}">{{ a.name }}</a><a href="{{ L.project(slug, key, 'containers') }}">Containers</a><b>{{ c.name }}</b>{% endblock %}
+{% block head %}
+<div class="head">
+  <div>
+    <div class="eyebrow">Container · project <a href="{{ L.project(slug, key) }}">{{ a.name }}</a> · {{ shell.server|srvlabel }}</div>
+    <h1>{{ c.name }}{% if c.tid %} <span class="rpill {{ c.level }}">{{ '{:,}'.format(c.score|int) }}</span>{% endif %}</h1>
+    <p class="lead mono small">{% if c.image %}<a href="{{ L.image(slug, c.image) }}" title="Where else this image runs">{{ c.image[:90] }}</a>{% else %}no image{% endif %}{% if c.status %} · <span class="muted">{{ c.status[:40] }}</span>{% endif %}</p>
+  </div>
+  {% if shell.local and shell.may_container(c.name) and (shell.perms.host_act or shell.role == 'developer') %}
+  <div class="head-acts">
+    <form method="post" action="{{ u('/actions/propose') }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="restart_container"><input type="hidden" name="container" value="{{ c.name }}"><button class="btn" type="submit" title="Propose a restart; you approve it with your authenticator code">{{ ic('refresh', 's') }} Restart</button></form>
+    <form method="post" action="{{ u('/actions/propose') }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="update_container"><input type="hidden" name="container" value="{{ c.name }}"><button class="btn" type="submit" title="Pull or rebuild the image (--pull) and recreate the container">{{ ic('download', 's') }} Update</button></form>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block tab %}
+<div class="stack">
+  <section class="card" id="vulns">
+    <div class="card-h"><h2>Vulnerabilities</h2>{% if c.tid %}<span class="sub">open, by priority</span>{% endif %}</div>
+    {% if c.tid %}
+    <div class="row wrap">{{ cnts(c.counts) }}<span class="sp"></span>
+      <a class="btn sm" href="{{ L.target(slug, c.tid) }}">{{ ic('vulns', 's') }} All vulnerabilities</a>
+      <a class="btn sm" href="{{ L.findings(slug, target=c.tid, fix=1, p=4) }}">{{ ic('fix', 's') }} With a fix{% if c.fixable %} <span class="n">{{ c.fixable }}</span>{% endif %}</a>
+    </div>
+    {% else %}{{ empty('box', 'Not scanned', 'The image of this container has not been scanned yet.') }}{% endif %}
+  </section>
+  {#- the "facts" part (probe 2.0 topology) repeats networks: with it, this card keeps the site and the compose
+      directory only, and the part is titled "Runtime facts" so the page has no two cards named Facts. -#}
+  {% set rt = (parts|selectattr('0.id', 'equalto', 'facts')|map(attribute=1)|list or [none])[0] %}
+  {% set rt_on = rt is not none and rt.row is not none %}
+  {% if c.virtual_host or c.project or c.workdir or (c.networks and not rt_on) %}
+  <section class="card" id="{{ 'where' if rt is not none else 'facts' }}">
+    <div class="card-h"><h2>{{ 'Site and compose' if rt is not none else 'Facts' }}</h2></div>
+    <div class="kv">
+      {% if c.virtual_host %}<span class="k">Sites</span><span>{{ c.virtual_host }}</span>{% endif %}
+      {% if c.project or c.workdir %}<span class="k">Compose</span><span class="mono small">{% if c.project %}<a href="{{ L.findings(slug, project=c.project) }}">{{ c.project }}</a>{% endif %}{% if c.workdir %} {{ c.workdir }}{% endif %}</span>{% endif %}
+      {% if c.networks and not rt_on %}<span class="k">Networks</span><span>{{ c.networks|join(', ') }}</span>{% endif %}
+    </div>
+  </section>
+  {% endif %}
+  {% for p, ctx in parts %}<section class="card" id="{{ p.id }}"><div class="card-h"><h2>{{ 'Runtime facts' if p.id == 'facts' else p.label }}</h2></div>{% with x = ctx %}{% include p.template %}{% endwith %}</section>{% endfor %}
+</div>
+{% endblock %}

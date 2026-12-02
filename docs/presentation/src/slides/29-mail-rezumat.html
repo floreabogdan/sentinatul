@@ -1,0 +1,24 @@
+<section class="slide" data-chapter="Mailuri" data-flow="actiune">
+  <div class="kicker">mail real · rezumat</div>
+  <div class="split mailsplit">
+    <div>
+      <h2>Rezumatul, cu AI în română</h2>
+      <ol class="callouts">
+        <li class="frag"><b>Sus, 3–5 fraze</b> scrise de AI-ul local, pentru cine are 30 de secunde.</li>
+        <li class="frag"><b>Cifrele zilei:</b> P1–P4 și scorul de risc al serverului.</li>
+        <li class="frag"><b>Ce a devenit mai periculos</b> de la ultimul rezumat, cu motivul.</li>
+      </ol>
+    </div>
+    <figure class="mail" data-mail="ai-digest"><figcaption>Mail primit de la Sentinel, {{snapshot_date}}</figcaption></figure>
+  </div>
+  <aside class="details">
+    <h3>Rezumatul</h3>
+    <ul>
+      <li>Pleacă după scanarea de noapte, doar dacă e ceva nou, câte unul pe server; cine îl vrea săptămânal primește toată săptămâna într-unul.</li>
+      <li>Instrucțiunea pentru AI: „3-5 sentences for a busy manager: what is new, what is really urgent and the first thing to do”. Dacă AI-ul nu răspunde, mailul pleacă fără rezumat.</li>
+      <li>Mai conține: vulnerabilitățile noi P1/P2 (max. 25 în HTML), primele reparații din plan, riscurile acceptate care au expirat, ce a devenit mai periculos.</li>
+      <li>Raportul lunar (pe 1 ale lunii) e separat, pe client, cu un paragraf AI etichetat „AI text — check before acting”.</li>
+    </ul>
+    <cite>sentinel/mailer.py:174-215, :262-276 · sentinel/ai.py:444-447, :561-565 · sentinel/__main__.py:304 · sentinel/report.py:27, :326</cite>
+  </aside>
+</section>

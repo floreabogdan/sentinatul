@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% set css = ['home', 'server'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% block title %}Accepted & muted{% endblock %}
+{% block crumbs %}<b>Accepted &amp; muted</b>{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Across servers</div>
+    <h1>Accepted &amp; muted</h1>
+    <p class="lead">Host checks and event kinds someone muted. They stay listed with a badge, but leave the counts, Today and the mails until they expire. Those expiring in the next {{ soon_days }} days come first. Accepted vulnerabilities are on each server's Accepted risks page.</p>
+  </div>
+</div>
+
+<section class="card{{ ' flush' if rows }}">
+  {% if not rows %}{{ empty('mute', 'Nothing muted', 'No host check or event kind is muted on your servers.') }}{% else %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>Server</th><th>What</th><th>Reason</th><th>By</th><th>Until</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td class="small nowrap" data-l="Server">{{ r.server_name }}</td>
+      <td class="main"><a href="{{ r.href }}"><b>{{ r.label }}</b></a></td>
+      <td class="small wrap full" data-l="Reason">{{ r.reason }}</td>
+      <td class="small nowrap" data-l="By">{{ r.created_by }}<span class="sub">{{ r.created_at[:10] }}</span></td>
+      <td class="small nowrap" data-l="Until">{{ r.expires }}{% if r.soon %} <span class="tag org">expires soon</span>{% endif %}</td>
+      <td class="r end">{% if r.can_revoke %}<form class="inline" method="post" action="{{ r.revoke_url }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="/muted">
+        <button class="btn sm danger-quiet" type="submit">Unmute</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_m2.html" import ic with context %}
+{% block title %}{% if invalid %}Invitation expired{% elif reset %}Reset access{% else %}Accept invitation{% endif %}{% endblock %}
+{% block auth %}
+{% if invalid %}
+<div class="auth2-card">
+  <span class="tile red auth2-ic">{{ ic('alert') }}</span>
+  <h1>This link no longer works</h1>
+  <p class="lead">Invitation links work once and expire after a few days. Ask an administrator to send you a new one.</p>
+  <a class="btn block" href="/login">Go to login</a>
+</div>
+{% else %}
+<form method="post" action="/invite/{{ token }}" class="auth2-card">
+  <div class="auth2-step"><span class="on">1 · Password</span><span>2 · Pair the app</span></div>
+  <h1>{% if reset %}Reset your access{% else %}Welcome, {{ inv.username }}{% endif %}</h1>
+  <p class="lead">{% if reset %}Choose a new password. You will pair your authenticator app again right after.{% else %}<b>{{ inv.created_by }}</b> invited you: <b>{{ what }}</b>. Choose a password; next you pair an authenticator app.{% endif %}</p>
+  {% if error %}<div class="note bad">{{ ic('alert') }}<div>{{ error }}</div></div>{% endif %}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="field">Username <input class="inp" value="{{ inv.username }}" readonly autocomplete="username"></label>
+  <label class="field">Password <input class="inp" name="password" type="password" autocomplete="new-password" minlength="12" required autofocus></label>
+  <label class="field">Repeat password <input class="inp" name="password2" type="password" autocomplete="new-password" minlength="12" required></label>
+  <button type="submit" class="btn primary block">Set password and continue</button>
+  <p class="auth2-note">At least 12 characters.</p>
+</form>
+{% endif %}
+{% endblock %}

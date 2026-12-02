@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, role, empty with context %}
+{% from "_mailkinds.html" import kinds_row %}
+{% block title %}{{ who.username }}{% endblock %}
+{% block crumbs %}<a href="/admin/users">Users</a><b>{{ who.username }}</b>{% endblock %}
+{% import "_roles.html" as R with context %}
+{% from "_ptable.html" import ptable with context %}
+{% from "_otp.html" import otp with context %}
+{% block content %}
+{% set n_srv = rows|selectattr('role')|list|length %}
+{% set tab = 'mail' if request.query_params.get('on') else 'servers' %}
+<div class="sv adm">
+<div class="head">
+  <div class="row g16 adm-uhead">
+    <span class="avatar l{% if not owner %} b{% endif %}">{{ who.username[:2]|upper }}</span>
+    <div>
+      <div class="eyebrow">Administration · Users</div>
+      <h1>{{ who.username }}{% if owner %} <span class="tag kev">owner</span>{% endif %}{% if who.id == user.id %} <span class="tag">you</span>{% endif %}{% if not owner and not who.staff %} <span class="tag client">client</span>{% endif %}</h1>
+      <p class="lead">{{ who.email or 'no e-mail: no mail' }}</p>
+    </div>
+  </div>
+  <div class="head-acts"><a class="btn ghost" href="/admin/users">{{ ic('arrow-left') }} All users</a></div>
+</div>
+{% if flash %}
+<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('alert' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}
+  {% if flash.link %}<div class="adm-linkbox"><input class="inp mono" id="invite-link" value="{{ flash.link }}" readonly aria-label="Link"><button type="button" class="btn sm" data-copy="{{ flash.link }}">{{ ic('copy', 's') }} Copy link</button></div>{% endif %}
+</div></div>
+{% endif %}
+
+<div class="grid g4 sec-s" data-test="user-facts">
+  <div class="stat"><div class="k">{{ ic('lock', 's') }} Two-factor</div><div class="v sm">{% if who.totp_secret %}<span class="c-ok">on</span>{% else %}<span class="c-p2">not set up</span>{% endif %}</div>
+    <div class="d">{% if who.locked_until and who.locked_until > now_iso %}<span class="tag kev">locked</span> too many wrong codes{% else %}authenticator app{% endif %}</div></div>
+  <div class="stat"><div class="k">{{ ic('clock', 's') }} Last login</div><div class="v sm">{{ (who.last_login or 'never')[:10] }}</div><div class="d">{{ who.last_login[11:16] ~ ' UTC' if who.last_login else 'has not signed in yet' }}</div></div>
+  <div class="stat"><div class="k">{{ ic('server', 's') }} Servers</div><div class="v sm">{% if owner %}all{% else %}{{ n_srv }}{% endif %}</div><div class="d">{% if owner %}the owner sees every server{% else %}with a role you manage{% endif %}</div></div>
+  <div class="stat"><div class="k">{{ ic('mail', 's') }} Mail</div><div class="v sm">{% if not who.email %}<span class="c-p2">no address</span>{% elif not mail_ok %}off{% else %}on{% endif %}</div><div class="d">{% if not mail_ok %}SMTP is not configured{% else %}per server, below{% endif %}</div></div>
+</div>
+
+
+<div class="sec" data-tabs>
+  <div class="tabs" role="tablist">
+    <button type="button" data-tab="servers" role="tab"{% if tab == 'servers' %} class="on" aria-selected="true"{% endif %}>{{ ic('server', 's') }} Servers &amp; projects{% if not owner %} <span class="n">{{ n_srv }}</span>{% endif %}</button>
+    {% if cur %}<button type="button" data-tab="mail" role="tab"{% if tab == 'mail' %} class="on" aria-selected="true"{% endif %}>{{ ic('mail', 's') }} Mail alerts</button>{% endif %}
+    <button type="button" data-tab="keys" role="tab">{{ ic('key', 's') }} SSH keys <span class="n">{{ keys|length }}</span></button>
+    <button type="button" data-tab="signins" role="tab">{{ ic('globe', 's') }} Sign-ins <span class="n">{{ signins|length }}</span></button>
+    <button type="button" data-tab="activity" role="tab">{{ ic('activity', 's') }} Activity</button>
+    <button type="button" data-tab="account" role="tab">{{ ic('user', 's') }} Account &amp; access</button>
+  </div>
+
+  {# ---------- Servers & projects ---------- #}
+  <div class="panel{{ ' on' if tab == 'servers' }}" data-panel="servers" id="servers">
+    <div class="row between sec-s"><p class="small muted">{% if me_owner %}Every server is listed.{% else %}Only the servers you manage are listed.{% endif %} A role per server; for a viewer the ticked projects are all they see.</p>
+      <a class="adm-th-help" href="/admin/roles" data-drawer="roles-drawer">{{ ic('help', 's') }} <span>what can each role do?</span></a></div>
+    {% if owner %}<div class="card">{{ empty('shield', 'The owner sees every server', 'He manages every server and has no role to set.') }}</div>
+    {% else %}
+    <div class="stack">
+    {% for r in rows %}
+    <section class="card flush adm-scard{{ ' off' if not r.role }}">
+      <div class="adm-srow-h">
+        <span class="who-cell"><span class="tile sm{{ '' if r.role else ' dim' }}">{{ ic('server', 's') }}</span><span><b>{{ r.s.name or r.s.slug }}</b><span class="sub">{% if not r.role %}no access{% elif r.role == 'manager' %}every project and the host{% elif r.all %}all projects{% if r.host %} + host{% endif %}{% else %}{{ r.projects|length }} of {{ projects[r.s.id]|length }} projects{% if r.host %} + host{% endif %}{% endif %}</span></span></span>
+        <form class="inline" method="post" action="/admin/users/{{ who.id }}/member">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ r.s.id }}">
+          <label class="small muted" for="role-{{ r.s.id }}">Role</label>
+          <select class="inp sm" id="role-{{ r.s.id }}" name="role" data-autosubmit aria-label="role on {{ r.s|srvlabel }}">
+            <option value="none">no access</option>{% for x in roles %}<option value="{{ x }}" {% if r.role == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select>
+          <noscript><button class="btn sm">Save</button></noscript>
+        </form>
+      </div>
+      {% if r.role and r.role != 'manager' %}
+      <details class="adm-pdet"{% if r.role == 'viewer' or (cur and cur.s.id == r.s.id and request.query_params.get('on')) %} open{% endif %}>
+        <summary class="small">Projects on {{ r.s|srvlabel }}: {% if r.all %}all{% else %}{{ r.projects|length }}{% endif %}{% if r.host %} + host{% endif %}
+          <span class="dim">· {{ 'what they see' if r.role == 'viewer' else 'theirs under "Only mine", where they may act' }}</span></summary>
+        <form method="post" action="/admin/users/{{ who.id }}/projects">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ r.s.id }}">
+          <div class="adm-ticks pad-x">
+            <label class="check-l"><input type="checkbox" name="items" value="*" {% if r.all %}checked{% endif %}> <b>All projects</b> <span class="dim small">and the new ones</span></label>
+            <label class="check-l"><input type="checkbox" name="items" value="server" {% if r.host %}checked{% endif %}> Host: SSH, attacks, host checks</label>
+          </div>
+          {{ ptable(r.s.id, r.assigned, 'items', 'Projects on ' ~ (r.s|srvlabel)) }}
+          <div class="f-foot pad-x"><button class="btn sm primary" type="submit">Save projects</button></div>
+        </form>
+      </details>
+      {% elif r.role == 'manager' %}<p class="small muted pad-x pb14">A manager sees every project and the host of this server, and manages its people.</p>{% endif %}
+    </section>
+    {% else %}<div class="card">{{ empty('server', 'You manage no server', 'Only servers you manage are listed here.') }}</div>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  {# ---------- Mail ---------- #}
+  {% if cur %}
+  <div class="panel{{ ' on' if tab == 'mail' }}" data-panel="mail" id="mail">
+    {% set mrows = rows|selectattr('role')|list %}
+    {% if mrows|length > 1 %}
+    <nav class="tabs sub" aria-label="Server">{% for r in mrows %}<a class="{{ 'on' if r.s.id == cur.s.id }}" href="/admin/users/{{ who.id }}?on={{ r.s.id }}#mail"{% if r.s.id == cur.s.id %} aria-current="page"{% endif %}>{{ ic('server', 's') }} {{ r.s|srvlabel }}{% if r.mail %} <span class="n">{{ 'all' if r.mail_all else r.mail|length }}</span>{% endif %}</a>{% endfor %}</nav>
+    {% endif %}
+    <form class="card flush" method="post" action="/admin/users/{{ who.id }}/notify">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ cur.s.id }}">
+      <div class="card-h"><span class="tile sm">{{ ic('mail', 's') }}</span><h2>Mail from {{ cur.s|srvlabel }}</h2><span class="sub">new urgent vulnerabilities, attacks and server changes</span></div>
+      {% if not who.email %}<div class="note bad m-x">{{ ic('alert') }}<div>No e-mail address yet: add one under Account &amp; access, otherwise nothing is sent.</div></div>{% endif %}
+      {% if not mail_ok %}<div class="note warn m-x">{{ ic('info') }}<div>SMTP is not configured on this Sentinel: no mail goes out.</div></div>{% endif %}
+      <div class="pad-x">{{ kinds_row(kinds, KINDS, 'they') }}</div>
+      <div class="adm-ticks col pad-x">
+        <label class="check-l"><input type="checkbox" name="scope" value="*" {% if cur.mail_all %}checked{% endif %}> <b>Everything they see</b></label>
+        <label class="check-l"><input type="checkbox" name="scope" value="server" {% if cur.mail_host %}checked{% endif %}> Server: kernel, host packages, SSH, logins, ports, attacks outside a project</label>
+      </div>
+      {{ ptable(cur.s.id, cur.mail, 'scope', 'Mail per project on ' ~ (cur.s|srvlabel)) }}
+      <p class="small muted pad-x">"Everything" overrides the list; a viewer still gets mail only about his projects. Nothing ticked = no mail from this server.{% if mail_to %} {{ mail_to|join(', ') }} always gets everything (SENTINEL_MAIL_TO).{% endif %}</p>
+      <div class="f-foot pad-x"><button class="btn primary" type="submit">Save mail on {{ cur.s|srvlabel }}</button></div>
+    </form>
+  </div>
+  {% endif %}
+
+  {# ---------- SSH keys ---------- #}
+  <div class="panel" data-panel="keys" id="keys">
+    <section class="card flush">
+      <div class="card-h"><span class="tile sm">{{ ic('key', 's') }}</span><h2>SSH keys of {{ who.username }}</h2><span class="sub">and where each one opens a door{% if not me_owner %} (servers you manage){% endif %}</span></div>
+      <div class="scroll-x"><table class="t">
+        <thead><tr><th>Key</th><th>Opens</th><th>Last used (UTC)</th><th>Linked by</th></tr></thead>
+        <tbody>
+        {% for k in keys %}
+        <tr><td><b>{{ k.comment or 'no comment' }}</b><span class="sub mono">{{ k.fingerprint[7:23] }}…</span></td>
+          <td>{% for d in k.doors %}<a class="tag" href="{{ L.sshkey(d.slug, k.fingerprint) }}">{{ d.name }}: {{ d.user }}</a> {% else %}<span class="dim small">on no server you see right now</span>{% endfor %}</td>
+          <td class="small nowrap">{% set lu = k.doors|map(attribute='last_used')|select|list|sort|last if k.doors|map(attribute='last_used')|select|list else '' %}{{ (lu or 'never')[:16]|replace('T', ' ') }}</td>
+          <td class="small muted">{{ k.set_by }} · {{ (k.set_at or '')[:10] }}</td></tr>
+        {% else %}
+        <tr><td colspan="4">{{ empty('key', 'No key linked to ' ~ who.username, 'Open a key under a server\'s Access → SSH keys and say whose it is.') }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% if maybe %}
+      <div class="w-foot wrap">{{ ic('help', 's') }}<span>Maybe theirs too (the comment names them): {% for k in maybe %}{% for d in k.doors[:1] %}<a class="tag" href="{{ L.sshkey(d.slug, k.fingerprint) }}#whose">{{ k.comment }} · {{ d.name }}</a> {% endfor %}{% endfor %}— open one to confirm.</span></div>
+      {% endif %}
+    </section>
+  </div>
+
+  {# ---------- Sign-ins ---------- #}
+  <div class="panel" data-panel="signins" id="signins">
+    <section class="card flush" id="login-ips">
+      <div class="card-h"><span class="tile sm">{{ ic('globe', 's') }}</span><h2>Where {{ who.username }} logs in from</h2><span class="sub">one row per network · a new one mails {{ who.username }} and you</span></div>
+      {% include "_signins.html" %}
+    </section>
+  </div>
+
+  {# ---------- Activity ---------- #}
+  <div class="panel" data-panel="activity" id="activity">
+    <section class="card flush">
+      <div class="card-h"><span class="tile sm">{{ ic('activity', 's') }}</span><h2>What {{ who.username }} did</h2><span class="sub">newest first{% if not me_owner %} · on the servers you manage{% endif %}</span>
+        <a class="more ml-auto" href="/audit?q={{ who.username|urlencode }}">All in the audit log {{ ic('arrow', 's') }}</a></div>
+      <div class="scroll-x"><table class="t adm-aud-t">
+        <thead><tr><th>When (UTC)</th><th>What happened</th><th>Server</th><th>From</th></tr></thead>
+        <tbody>
+        {% for e in acts %}
+        <tr><td class="small nowrap">{{ e.ts[11:16] }}<span class="sub">{{ e.ts[:10] }}</span></td>
+          <td class="adm-detail"><span class="tag">{{ e.action }}</span>{% if e.detail %}<span class="sub">{{ e.detail|labels }}</span>{% endif %}</td>
+          <td class="small">{{ e.server_name or '–' }}</td><td class="mono small">{{ e.ip or '' }}</td></tr>
+        {% else %}<tr><td colspan="4" class="muted small">Nothing yet.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+
+  {# ---------- Account & access ---------- #}
+  <div class="panel" data-panel="account" id="account">
+    <div class="grid g2">
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('user', 's') }}</span><h2>Account</h2></div>
+      {% if me_owner and not owner %}
+      <form method="post" action="/admin/users/{{ who.id }}/email">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="field"><span>E-mail</span><input class="inp" name="email" type="email" value="{{ who.email or '' }}" placeholder="name@redwood.example" autocomplete="off"><small>The invitation, resets and every alert go here.</small></label>
+        <div class="f-foot"><button class="btn sm primary" type="submit">Save e-mail</button></div>
+      </form>
+      {% else %}
+      <dl class="kv"><dt>E-mail</dt><dd>{{ who.email or '–' }}{% if owner %} <span class="dim small">fixed in the code</span>{% endif %}</dd>
+        <dt>Username</dt><dd>{{ who.username }}</dd></dl>
+      {% endif %}
+      {% if me_owner and not owner %}
+      <form class="set-row bt" method="post" action="/admin/users/{{ who.id }}/staff" data-test="staff-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="l"><b>Redwood staff</b><span>staff see who is behind every IP; an external client sees only his own name</span></div>
+        <div class="c"><label class="check-l"><input type="checkbox" name="staff" value="1"{% if who.staff %} checked{% endif %} data-autosubmit> Redwood account</label></div>
+      </form>
+      {% endif %}
+    </section>
+    <section class="card danger-zone">
+      <div class="card-h"><span class="tile sm red">{{ ic('alert', 's') }}</span><h2>Access</h2></div>
+      {% if me_owner %}
+        {% if not owner or who.id == user.id %}
+        <form class="set-row" method="post" action="/admin/users/{{ who.id }}/reset?from=user" data-confirm="Send {{ who.username }} a link to choose a new password and pair 2FA again?">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <div class="l"><b>Reset access</b><span>a one-time link to choose a new password and pair 2FA again</span></div>
+          <div class="c">{% if who.id == user.id %}{{ otp() }}{% endif %}<button class="btn sm" type="submit">Reset access</button></div></form>
+        {% if who.totp_secret %}
+        <form class="set-row bt" method="post" action="/admin/users/{{ who.id }}/reset-2fa?from=user" data-confirm="Reset the 2FA of {{ who.username }}? They pair a new authenticator at the next login.">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <div class="l"><b>Reset 2FA</b><span>they pair a new authenticator at the next login</span></div>
+          <div class="c">{% if who.id == user.id %}{{ otp() }}{% endif %}<button class="btn sm" type="submit">Reset 2FA</button></div></form>
+        {% endif %}
+        {% endif %}
+        {% if who.id != user.id and not owner %}
+        <form class="set-row bt" method="post" action="/admin/users/{{ who.id }}/delete" data-confirm="Delete {{ who.username }}? They lose access immediately.">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <div class="l"><b>Delete user</b><span>they lose access immediately; the audit log keeps what they did</span></div>
+          <div class="c"><button class="btn sm danger-quiet" type="submit">Delete user</button></div></form>
+        {% endif %}
+      {% else %}<p class="small muted">Only the owner changes the e-mail, resets the password or 2FA, or deletes the account.</p>{% endif %}
+    </section>
+    </div>
+  </div>
+</div>
+</div>
+{{ R.drawer() }}
+{% endblock %}

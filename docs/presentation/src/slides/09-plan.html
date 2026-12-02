@@ -1,0 +1,35 @@
+<section class="slide" data-chapter="Vulnerabilități" data-flow="actiune">
+  <div class="kicker">planul de reparat</div>
+  <h2>Puține reparații închid multe probleme</h2>
+  <p class="lead-sm">Sentinel grupează vulnerabilitățile după <b>reparația</b> care le închide și le ordonează după cât risc scot. O singură imagine Docker refăcută poate închide zeci de probleme urgente.</p>
+  <figure class="shot fill"><img data-shot="fixplan" alt="Planul de reparat al serverului"></figure>
+  <aside class="details">
+    <h3>Planul de reparat</h3>
+    <ul>
+      <li>Pentru fiecare pachet: cea mai mică versiune care închide toate CVE-urile reparabile, apoi grupat pe țintă: „update image nginx:1.2”, „composer update vendor/pachet în …”.</li>
+      <li>Comanda potrivită pentru fiecare tip de fișier: composer, npm, yarn, pnpm, bundler, poetry, pipenv, cargo, go, pip.</li>
+      <li>Pentru fiecare proiect există și un „fix prompt” gata de dat unui agent de cod.</li>
+      <li>„Fixed”: ce s-a reparat în ultimele 90 de zile.</li>
+    </ul>
+    <cite>sentinel/fixplan.py:1-5, :21-24 · sentinel/projfix.py · sentinel/fixed.py:11</cite>
+    <h3><dfn data-term="eol">End of life</dfn></h3>
+    <ul>
+      <li>Sursa: endoflife.date. Versiunile vin din sistemul de operare, imaginile cunoscute și versiunea Magento din composer.lock.</li>
+      <li>Data trecută = „end of life”; sub 183 de zile (≈ 6 luni) = „ending soon”.</li>
+    </ul>
+    <cite>sentinel/eol.py:21, :77, :93-104</cite>
+    <h3>Acceptat și ignorat</h3>
+    <ul>
+      <li><b>Accept risk</b> pentru un CVE (fără reparație, cod neaccesibil, imagine a furnizorului): motiv obligatoriu, implicit 90 de zile, maximum 365. Iese din cifre, mailuri și plan, dar rămâne vizibil cu o etichetă.</li>
+      <li>Un developer poate accepta doar pe proiectele lui. Nimic nu se șterge: o acceptare se revocă și rămâne în istoric.</li>
+      <li><b>Mute</b> pentru o verificare de hardening sau un tip de eveniment: aceleași reguli; tipul de eveniment pus pe mute nu mai trimite mailuri.</li>
+    </ul>
+    <cite>sentinel/accepted.py:1-18 · sentinel/access.py:208-212 · sentinel/mutes.py:1-20</cite>
+    <h3>Triere</h3>
+    <ul>
+      <li>Evenimentele și alertele au o stare: nou, în investigare, rezolvat, alarmă falsă; un responsabil și note.</li>
+      <li>Schimbarea stării nu cere 2FA, pentru că nu atinge serverul.</li>
+    </ul>
+    <cite>sentinel/triage.py:5-23</cite>
+  </aside>
+</section>

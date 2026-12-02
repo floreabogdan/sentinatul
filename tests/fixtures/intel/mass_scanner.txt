@@ -1,0 +1,11 @@
+# Copyright (c) 2014-present Maltrail developers (https://github.com/stamparm/maltrail/)
+# See the file 'LICENSE' for copying permission
+#################################################################
+# Note: to automatically block IPs from this list (with ipset): #
+#################################################################
+#  sudo su
+129.82.138.12 # pinger1a.netsec.colostate.edu
+129.82.138.31 # pinger1.netsec.colostate.edu
+129.82.138.32 # pinger2.netsec.colostate.edu
+178.79.181.200
+192.0.2.10 # scanner.example.net

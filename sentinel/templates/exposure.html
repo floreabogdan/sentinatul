@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, stat, empty with context %}
+{% from "_soft404.html" import badge %}
+{#- Outside-in exposure check of one server (or one project's sites with ?project=). Context: exp =
+    routes/exposure.section(), checks (exposure.CHECKS), ports (exposure.PORTS), ua. Works without JavaScript. -#}
+{% block title %}Seen from the internet{% endblock %}
+{% macro row(r, open=true) %}
+<tr>
+  <td class="lead"><span class="sev {{ r.severity }}">{{ r.severity }}</span></td>
+  <td class="main"><a class="tt" href="{{ u(exp.page ~ '/' ~ r.id) }}"><b>{{ r.title }}</b></a><span class="sub mono only-m">{{ r.site }}</span>{% if r.detail %}<span class="sub clip" title="{{ r.detail }}">{{ r.detail }}</span>{% endif %}</td>
+  <td class="mono small site hide-m" title="{{ r.site }}">{{ r.site }}</td>
+  <td class="small nowrap" data-l="First seen">{{ r.first_seen[:16]|replace('T', ' ') }}{% if not open %}<span class="sub">fixed {{ (r.resolved_at or '')[:10] }}</span>{% endif %}</td>
+</tr>
+{% endmacro %}
+{% block content %}
+{% set hi = exp.counts.critical + exp.counts.high %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Attacks · outside-in check, every night</div>
+    <h1>Seen from the internet</h1>
+    <p class="lead">What a scanner on the internet finds on the sites of this server{% if exp.project %} (project <b>{{ exp.project }}</b>){% endif %}: exposed .git, env files and backups, setup and phpinfo pages, database ports, certificates and security headers.</p>
+  </div>
+  {% if may_settings or exp.can_run %}
+  <div class="head-acts">
+    {% if may_settings %}<a class="btn" href="{{ u('/settings/collect') }}#exposure">{{ ic('sliders') }} Settings</a>{% endif %}
+    {% if exp.can_run %}
+    <form class="inline" method="post" action="{{ u(exp.page ~ '/run') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn primary" type="submit"{% if not exp.enabled or exp.running %} disabled{% endif %}>{{ ic('refresh', 's') }} Run now</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec">{{ flash.msg }}</div>{% endif %}
+{% if not exp.enabled %}<div class="note warn sec">{{ ic('alert', 's') }} The exposure check is off for this server (Settings › What we collect): the findings below are from the last run.</div>{% endif %}
+{% if exp.running %}<div class="note sec">{{ ic('clock', 's') }} A check is running now.</div>{% endif %}
+
+<div class="grid g4 nw-v" data-test="exp-stats">
+  {{ stat('Open', exp.rows|length, 'findings seen from outside', 's1' if hi else ('s3' if exp.rows else 'sok'), 'globe', '#open') }}
+  {{ stat('High', hi, (exp.counts.critical ~ ' critical · ' if exp.counts.critical else '') ~ 'secrets, dumps, open ports', 's1' if hi else 'sok', 'alert', '#open') }}
+  {{ stat('Medium', exp.counts.medium, 'setup pages, TLS, admin tools', 's3' if exp.counts.medium else 'sok', 'cert', '#open') }}
+  {{ stat('Last check', (exp.last.finished_at or exp.last.started_at)[:10] if exp.last else '–', (exp.last.sites ~ ' sites · ' ~ exp.last.requests ~ ' requests') if exp.last else 'not run yet', 'txt', 'clock', '#how') }}
+</div>
+
+<section class="card flush sec" id="open">
+  <div class="card-h"><span class="tile sm">{{ ic('globe', 's') }}</span><h2>Open findings</h2><span class="sub">high first · click one for the evidence</span></div>
+  {% if exp.rows %}
+  <div class="scroll-x"><table class="t stack exp-t">
+    <thead><tr><th>Severity</th><th class="main">Finding</th><th class="hide-m">Site</th><th>First seen (UTC)</th></tr></thead>
+    <tbody>{% for r in exp.rows %}{{ row(r) }}{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty('check', 'Nothing exposed.' if exp.last else 'Not checked yet.', 'No open finding from the last outside-in check.' if exp.last else 'The first check runs tonight.') }}{% endif %}
+</section>
+
+{% if exp.closed %}
+<section class="card flush sec">
+  <div class="card-h"><span class="tile sm">{{ ic('check', 's') }}</span><h2>Fixed recently</h2><span class="sub">the last {{ exp.closed|length }}</span></div>
+  <div class="scroll-x"><table class="t stack exp-t">
+    <thead><tr><th>Severity</th><th class="main">Finding</th><th class="hide-m">Site</th><th>First seen (UTC)</th></tr></thead>
+    <tbody>{% for r in exp.closed %}{{ row(r, false) }}{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if exp.sites %}
+<section class="card sec" data-test="exp-sites">
+  <div class="card-h"><span class="tile sm">{{ ic('globe', 's') }}</span><h2>Storefronts</h2><span class="sub">script and form hosts, response headers</span></div>
+  <ul class="site-list">{% for x in exp.sites %}{% if x %}<li><a class="mono" href="{{ u('/site/' ~ x) }}">{{ x }}</a>{% if x in exp.soft404 %} {{ badge() }}{% endif %}</li>{% endif %}{% endfor %}</ul>
+</section>
+{% endif %}
+
+{% if exp.ports %}
+<section class="card flush sec" data-test="exp-ports">
+  <div class="card-h"><span class="tile sm">{{ ic('activity', 's') }}</span><h2>Ports: inside vs outside</h2><span class="sub">what the probe sees listening, tried from the internet (connect only)</span></div>
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>Port</th><th>Address</th><th class="main">Inside</th><th>From outside</th></tr></thead>
+    <tbody>{% for p in exp.ports %}<tr><td class="mono small nowrap" data-l="Port">{{ p.port }}</td><td class="mono small" data-l="On">{{ p.addr }}</td><td class="small wrap full">{{ p.inside }}</td><td class="small nowrap end">{% if p.reachable %}<span class="chip bad">reachable</span>{% else %}<span class="chip good">filtered</span>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="card sec" id="how">
+  <div class="card-h"><span class="tile sm">{{ ic('help', 's') }}</span><h2>How the check works</h2></div>
+  <p class="small">Every night Sentinel asks each site it knows (the probe's websites and the extra domains in Settings) for a few known paths, one request a second, with the User-Agent <span class="mono">{{ ua }}</span>. Redirects are followed only on the same site. No password is tried. Sites that resolve to a private address are skipped.</p>
+  <p class="small muted">Storefront: the home page and the cart page are read for their script and form hosts; a new host, a look-alike of a known one (punycode, one or two letters off), a host on the frozen Magecart list or a domain that does not exist is a finding.</p>
+  {% if exp.last and exp.last.error %}<p class="small muted">Skipped on the last run: {{ exp.last.error }}</p>{% endif %}
+  <details class="how">
+  <summary>{{ ic('chev-down', 's') }} The paths and ports that are tried</summary>
+  <p class="small muted">Paths: {% for c in checks %}<span class="mono">{{ c.path }}</span>{{ ', ' if not loop.last }}{% endfor %}. Ports: only those the probe sees listening publicly (and the Docker published ones), plus 2375/2376 (Docker API), on every public address of the server, IPv6 too; a TCP connect, and on a port that is not a database or mail protocol one GET to name the service. No port sweep. Plus the TLS certificate and protocols on each address of a site, the certificate of the bare address, the redirect from HTTP to HTTPS, and the security, debug and version headers of the home page (a change of HSTS or CSP is an event).</p>
+  <p class="small muted">Only the status, size, a hash of the first bytes and a short redacted fingerprint are kept; the content of a file is never stored.</p>
+  </details>
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,55 @@
+<section class="slide" data-chapter="Flota" data-flow="servere">
+  <div class="kicker">celelalte servere</div>
+  <h2>O <dfn data-term="sonda">sondă</dfn> pe fiecare server</h2>
+  <div class="cards twin" style="--cols:2">
+    <div class="card" style="--card-accent: var(--ok)">
+      <h3>Instalată ca <dfn data-term="root">root</dfn> <span class="muted">(Full)</span></h3>
+      <ul class="yes">
+        <li>tot inventarul: sistem, imagini Docker, proiecte</li>
+        <li>chei SSH, sudo, login-uri, firewall, fail2ban</li>
+        <li>logurile pentru CrowdSec și pentru trafic</li>
+        <li><b>nou în 2.0:</b> pulsul containerelor și al site-urilor, la 4 minute</li>
+        <li><b>nou în 2.0:</b> citiri la cerere: loguri, verificări în baza de date</li>
+        <li>execută acțiuni aprobate, dacă serverul le permite</li>
+      </ul>
+    </div>
+    <div class="card frag" style="--card-accent: var(--p3)">
+      <h3>Fără root <span class="muted">(utilizator simplu)</span></h3>
+      <ul class="yes">
+        <li>pachetele și proiectele pe care le poate citi</li>
+      </ul>
+      <ul class="no">
+        <li>chei SSH ale altora, sudo, firewall, Docker: „needs root”</li>
+        <li>fără puls și fără loguri de containere</li>
+        <li>nu execută nicio acțiune, niciodată</li>
+      </ul>
+    </div>
+  </div>
+  <p class="foot frag"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Sonda acceptă doar versiuni <b>semnate de Alix</b>. <span class="accent">Sentinel nu îi poate schimba codul.</span></p>
+  <aside class="details">
+    <h3>O singură sondă, două moduri</h3>
+    <ul>
+      <li>E un singur program Python. „Full” și „Lite” sunt cuvintele din interfață pentru ce raportează un server, nu două programe. Varianta „Lite” separată (sh + curl) nu e construită încă.</li>
+      <li>Fără root (install.sh --user, cron): „never acts (no actions, no ban), takes updates only when Sentinel offers them by hand”. Doar root vede: sshd_config, login-uri, fail2ban, firewall, sudoers, cheile altora, procesele din spatele porturilor, Docker, Lynis.</li>
+      <li>Nimic nu se scanează pe server: sonda trimite listele de pachete și Sentinel le scanează. Nicio cheie privată sau certificat nu pleacă de pe server.</li>
+      <li>O acțiune sau o citire merge doar dacă e trecută în config.json-ul local al serverului (<code>"actions"</code>, <code>"reads"</code>).</li>
+      <li>Sonda 2.0 e un singur fișier (zipapp) cu același nume; updater-ul instalat a luat-o ca pe orice versiune 1.x, fără reinstalare. Comenzi noi pe server: <code>explain</code> (tot ce citește și ce rulează sonda) și <code>doctor</code> (probleme de config, unelte lipsă, ultimele erori).</li>
+    </ul>
+    <cite>docs/ideas/2026-11-24-probe-v2.md:33 · sentinel/servers.py:21-28 · probe/probe.py:1-9, :161-177, :207-208, :2801-2802 · probe/CHANGELOG.md:13, :22</cite>
+    <h3>Cât de des</h3>
+    <ul>
+      <li>Audit la fiecare oră (±10 min); inventar noaptea (01:00–05:59) dacă e mai vechi de 20 de ore; întreabă de acțiuni și de citiri la 60 s; loguri la 60 s; puls la 4 minute.</li>
+      <li>O trimitere eșuată așteaptă pe server și pleacă din nou după 5 minute; un inventar neschimbat pleacă doar ca o notă scurtă.</li>
+      <li>Sentinel primește cel mult o trimitere la 5 minute; marchează auditul „vechi” după 3 ore, inventarul după 30.</li>
+      <li>„Rescan now”: cel mult o dată pe oră.</li>
+    </ul>
+    <cite>probe/systemd/*.timer · probe/probe.py:101, :3660 · sentinel/probeapi.py:25 · sentinel/servers.py:32-35 · sentinel/rescan.py:18 · probe/CHANGELOG.md:15, :20</cite>
+    <h3>Versiuni semnate</h3>
+    <ul>
+      <li>Semnătură RSA-3072 / SHA-256, făcută pe laptopul lui Alix; cheia de semnare nu e pe server. Ultima versiune semnată e 2.0.1, a 10-a. La 30 noiembrie, 8 servere rulau 2.0.0.</li>
+      <li>Actualizarea: test înainte de înlocuire, revenire automată dacă versiunea nouă nu raportează într-o oră. Auto-update e oprit implicit; redwood-staging e canarul.</li>
+      <li>Pauză / reluare / scoatere din uz: o sondă pe pauză nu trimite date, nu execută acțiuni și nu generează alerte.</li>
+    </ul>
+    <cite>probe/relsig.py:7-10 · tools/probe_release.py:2 · probe/README.md:129 · probe/releases.txt · probe/probe.py:62, :74 · probe/updater.py:1-8 · sentinel/config.py:60-63 · sentinel/mailer.py:419-421</cite>
+  </aside>
+</section>

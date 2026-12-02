@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty, sec with context %}
+{% block title %}Intel & traffic{% endblock %}
+{% block content %}
+<div class="sv adm">
+<div class="head">
+  <div><div class="eyebrow">Administration · System</div><h1>Intel &amp; traffic</h1>
+    <p class="lead">Threat feeds, security articles and the traffic dictionary the probes match against. A pattern or an indicator works only after you approve it here.</p></div>
+  <a class="btn" href="/admin/intel/quality">{{ ic('activity', 's') }} Quality</a>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('alert' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+
+<section class="card sec-s" id="version">
+  {{ sec('Dictionary', 'shield') }}
+  <p>Version <b class="mono">{{ v.version }}</b> · {{ v.rounds }} review round(s).</p>
+  {% if v.behind %}
+  <div class="scroll-x"><table class="t stack adm-behind">
+    <thead><tr><th>Server behind</th><th class="r">Its version</th><th>Note</th></tr></thead>
+    <tbody>{% for b in v.behind %}<tr><td class="full"><b>{{ b.name }}</b></td><td class="r mono" data-l="Its version">{{ b.version }}</td>
+      <td class="small muted full">{% if not b.has_dict %}Probe 1.9 has no <code>dict</code> feature yet.{% else %}fetches it after its next poll{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="small muted">Every server has the current version.</p>{% endif %}
+  {% set bs = v.backscan %}
+  {% if bs %}
+  <p class="small">Back-scan: started <span class="mono">{{ bs.started }}</span>{% if bs.finished %}, finished <span class="mono">{{ bs.finished }}</span>{% else %}, running{% endif %}
+    · {{ bs.files }} file(s) · {{ '%.1f' | format((bs.bytes or 0) / 1048576) }} MB read · {{ bs.hits }} hit(s){% if bs.stopped %} · stopped: {{ bs.stopped }}{% endif %}</p>
+  {% else %}<p class="small muted">No back-scan yet: it runs over the stored logs when patterns are approved.</p>{% endif %}
+</section>
+
+<section class="card flush sec-s" id="feeds">
+  <div class="pad">{{ sec('Feeds', 'refresh') }}</div>
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>Feed</th><th>Last attempt (UTC)</th><th>State</th><th class="r">Rows</th><th>Error</th></tr></thead>
+    <tbody>{% for f in v.feeds %}<tr><td class="mono full"><b>{{ f.name }}</b></td>
+      <td class="small nowrap mono" data-l="Last attempt">{{ (f.fetched_at or '–')[:16]|replace('T', ' ') }}</td>
+      <td data-l="State">{% if f.ok is none %}<span class="dim">never</span>{% elif f.ok %}<span class="tag">ok</span>{% else %}<span class="tag kev">error</span>{% endif %}</td>
+      <td class="r" data-l="Rows">{{ f.rows if f.rows is not none else '–' }}</td>
+      <td class="small muted wrap full">{{ f.error }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="card flush sec-s" id="review">
+  <div class="pad">{{ sec('Dictionary review', 'check') }}</div>
+  {% set pg = v.pg %}
+  <form class="fbar" method="get" action="/admin/intel#review">
+    <select class="inp" name="state" aria-label="State" data-autosubmit>{% for s in v.states %}<option value="{{ s }}" {% if s == v.state %}selected{% endif %}>{{ s }} ({{ v.counts[s] }})</option>{% endfor %}</select>
+    <select class="inp" name="source" aria-label="Source" data-autosubmit><option value="">any source</option>{% for s in v.sources %}<option {% if s == v.source %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    <select class="inp" name="family" aria-label="Family" data-autosubmit><option value="">any family</option>{% for f in v.families %}<option {% if f == v.family %}selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+    <button type="submit" class="btn">{{ ic('filter', 's') }} Filter</button>
+  </form>
+  {% if v.rows %}
+  <form method="post" action="/admin/intel/patterns">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="scroll-x"><table class="t stack adm-rev">
+      <thead><tr><th></th><th>Kind</th><th>Value</th><th>Family</th><th>Severity</th><th>Source</th><th>Ref</th><th>Created</th></tr></thead>
+      <tbody>{% for r in v.rows %}<tr>
+        <td class="lead"><input type="checkbox" name="ids" value="{{ r.id }}" aria-label="Select pattern {{ r.id }}"></td>
+        <td class="nowrap" data-l="Kind">{{ r.kind }}</td><td class="main beside"><code>{{ r.value }}</code></td><td data-l="Family">{{ r.family }}</td><td data-l="Severity">{{ r.severity }}</td>
+        <td class="small" data-l="Source">{{ r.source }}</td>
+        <td class="small wrap" data-l="Ref">{% if r.article %}<a href="#article-{{ r.article }}">{{ r.ref }}</a>{% else %}{{ r.ref }}{% endif %}</td>
+        <td class="small nowrap mono" data-l="Created" title="{{ (r.created_at or '')[:16]|replace('T', ' ') }} UTC">{{ (r.created_at or '')[:10] }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="pad row g8 wrap"><button class="btn" type="submit" name="action" value="approve">{{ ic('check', 's') }} Approve</button>
+      <button class="btn ghost" type="submit" name="action" value="reject">{{ ic('x', 's') }} Reject</button>
+      <span class="small muted">the ticked rows of this page</span></div>
+  </form>
+  {% if pg.pages > 1 or pg.per != 50 %}<nav class="pager" aria-label="Pages of the review list">
+    <span class="muted small">{{ pg.first }}–{{ pg.last }} of <b>{{ pg.total }}</b> patterns</span>
+    <span class="pages">
+      {% if pg.page > 1 %}<a class="pg" href="{{ qs(request, page=pg.page - 1) }}#review" rel="prev" aria-label="Previous page">{{ ic('chev-left', 's') }}</a>{% else %}<span class="pg off">{{ ic('chev-left', 's') }}</span>{% endif %}
+      {% for n in range(1, pg.pages + 1) %}{% if n == pg.page %}<span class="pg on" aria-current="page">{{ n }}</span>{% else %}<a class="pg" href="{{ qs(request, page=n) }}#review">{{ n }}</a>{% endif %}{% endfor %}
+      {% if pg.page < pg.pages %}<a class="pg" href="{{ qs(request, page=pg.page + 1) }}#review" rel="next" aria-label="Next page">{{ ic('chev-right', 's') }}</a>{% else %}<span class="pg off">{{ ic('chev-right', 's') }}</span>{% endif %}
+    </span>
+    <span class="per small muted">{% for n in pg.sizes %}{% if n == pg.per %}<b>{{ n }}</b>{% else %}<a href="{{ qs(request, per=n) }}#review">{{ n }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %} per page</span>
+  </nav>{% endif %}
+  {% else %}<div class="pad">{{ empty('shield', 'No ' ~ v.state ~ ' patterns' if v.state != 'proposed' else 'No proposed patterns', 'Feeds, articles and the AI propose patterns here; nothing waits for a decision.') }}</div>{% endif %}
+</section>
+
+<section class="card sec-s" id="articles">
+  {{ sec('Articles', 'activity') }}
+  {% for a in v.articles %}
+  <div class="sec-s" id="article-{{ a.id }}">
+    <h3>{% if a.url_ok %}<a href="{{ a.url }}" rel="noopener noreferrer" target="_blank">{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}</h3>
+    <p class="small muted">{{ a.source }} · {{ a.state }} · applies to {{ a.applies_n }} inventory item(s)</p>
+    {% if a.summary %}<p>{{ a.summary }}</p>{% endif %}
+    {% if a.iocs %}
+    <form method="post" action="/admin/intel/iocs">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="aid" value="{{ a.id }}">
+      <ul>{% for i in a.iocs %}<li><label><input type="checkbox" name="picks" value="{{ i.kind }}|{{ i.value }}"> {{ i.kind }} <code>{{ i.value }}</code></label></li>{% endfor %}</ul>
+      <button class="btn sm" type="submit" name="action" value="approve">Approve indicators</button>
+      <button class="btn sm ghost" type="submit" name="action" value="reject">Reject indicators</button>
+    </form>
+    {% endif %}
+    {% if a.state != 'ignored' %}
+    <form method="post" action="/admin/intel/article" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="aid" value="{{ a.id }}">
+      <button class="btn sm ghost" type="submit" name="action" value="ignore">Ignore</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}{{ empty('activity', 'No articles yet', 'The nightly sync reads new security articles and matches them to the inventory.') }}{% endfor %}
+</section>
+
+<section class="card flush sec-s" id="templates">
+  <div class="pad">{{ sec('Path templates', 'filter') }}</div>
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>Template</th><th class="r">Hits</th><th class="r">4xx</th><th class="r">Servers</th><th>State</th><th>Label</th></tr></thead>
+    <tbody>{% for t in v.templates %}<tr><td class="main"><code>{{ t.template }}</code></td><td class="r" data-l="Hits">{{ t.hits }}</td>
+      <td class="r" data-l="4xx">{{ t.share }}%</td><td class="r" data-l="Servers">{{ t.servers }}</td><td data-l="State">{{ t.state }}</td><td data-l="Label">{{ t.label }}</td></tr>
+    {% else %}<tr><td colspan="6"><div class="pad">{{ empty('filter', 'No templates yet', 'Unmatched paths seen by the probes appear here after the first traffic round.') }}</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+</div>
+{% endblock %}

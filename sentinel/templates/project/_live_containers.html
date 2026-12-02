@@ -1,0 +1,10 @@
+{#- nolim: containers the topology says have no memory limit; the probe then reports the host RAM as "limit". -#}
+{% if livec.on %}{% set nolim = [] %}{% for x in PV.containers_of(hub) if x.mem_limit is sameas 0 %}{% set _ = nolim.append(x.name) %}{% endfor %}
+<section class="card flush" data-test="live-containers"><div class="card-h"><h2>Live</h2><span class="sub">state now, CPU and memory over the last 24 h</span></div>
+<div class="scroll-x"><table class="t stack live-t"><thead><tr><th>Container</th><th>State</th><th>Health</th><th class="r">CPU %</th><th class="r">Memory</th><th class="hide-m">CPU 24 h</th><th class="hide-m">Memory 24 h</th><th class="r">Restarts 24 h</th></tr></thead><tbody>
+{% for r in livec.rows %}<tr data-test="live-c-{{ r.name }}"><td class="main"><a href="{{ r.href }}">{{ r.name }}</a></td><td data-l="State"{% if r.state and r.state != 'running' %} class="c-p2"{% endif %}>{{ r.state or "—" }}</td><td data-l="Health"{% if r.health == 'unhealthy' %} class="c-p1"{% endif %}>{{ r.health or "—" }}</td>
+<td class="r num" data-l="CPU">{{ "%.1f"|format(r.cpu) if r.cpu is not none else "—" }}</td><td class="r num nowrap" data-l="Memory">{% if r.mem is not none %}{{ (r.mem / 1048576)|round|int }} MiB{% if r.mem_limit and r.name not in nolim %} <span class="muted">/ {{ (r.mem_limit / 1048576)|round|int }} MiB</span>{% endif %}{% else %}—{% endif %}</td>
+<td class="hide-m live-sp">{{ r.cpu_spark }}</td><td class="hide-m live-sp">{{ r.mem_spark }}</td><td class="r num" data-l="Restarts 24 h" data-test="restarts">{{ r.restarts }}</td></tr>
+{% else %}<tr><td colspan="8" class="muted">No containers of this project are known yet.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% else %}<p class="muted" data-test="live-empty">No live data yet: this server's probe does not send the <code>{{ livec.word }}</code> (Probe 2.0).</p>{% endif %}

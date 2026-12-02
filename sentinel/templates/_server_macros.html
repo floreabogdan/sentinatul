@@ -1,0 +1,46 @@
+{% macro when(ts, warn=False, ago='') -%}
+<span class="small nowrap {{ 'muted' if not warn }}">{% if warn %}<span class="tag orange">late</span> {% endif %}{% if ago %}<b>{{ ago }}</b>{% else %}{{ (ts or 'never')[:16]|replace('T', ' ') }}{% endif %}</span>
+{%- if ago %}<div class="tiny muted nowrap">{{ ts[:16]|replace('T', ' ') }} UTC</div>{% endif %}
+{%- endmacro %}
+
+{% macro probe(r) -%}
+{% if r.collector %}<span class="muted small">local collector</span>
+{% else %}{{ r.s.probe_version or '—' }}{% if r.health.outdated %} <span class="tag orange" title="the probe on the server differs from the one shipped with Sentinel">outdated</span>{% endif %}{% endif %}
+{%- endmacro %}
+
+{% macro health_line(r) -%}
+{%- set h = r.health %}
+{%- set late = [] %}
+{%- if h.audit_stale %}{% set _ = late.append('uploads late') %}{% endif %}
+{%- if h.inventory_stale %}{% set _ = late.append('inventory late') %}{% endif %}
+{%- if h.poll_stale %}{% set _ = late.append('not polling') %}{% endif %}
+{%- if h.outdated %}{% set _ = late.append('probe outdated') %}{% endif %}
+{%- if not r.s.enabled %}<div class="health small"><span class="dot bad"></span> disabled</div>
+{%- elif r.s.last_error %}<div class="health small"><span class="dot bad"></span> error{% if late %} · {{ late|join(' · ') }}{% endif %}</div>
+{%- elif late %}<div class="health small"><span class="dot warn"></span> {{ late|join(' · ') }}</div>
+{%- else %}<div class="health small"><span class="dot ok"></span> {{ 'read directly' if r.collector else 'all on time' }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro allowed(r) -%}
+{% if r.collector %}<span class="muted small">Sentinel itself</span>{% else %}
+{% for a in r.actions %}<span class="tag blue">{{ a }}</span> {% else %}<span class="muted small">read only</span>{% endfor %}
+<div class="tiny muted">ban: {{ r.s.ban }}
+{%- set b = r.info.get('ban') %}
+{%- if b is mapping %} · probe: {{ b.get('method', '?') }}{% if 'active' in b %} ({{ 'active' if b.active else 'inactive' }}){% endif %}
+{%- elif b %} · probe: {{ b }}{% endif %}
+{%- if r.info.get('actions') is iterable and r.info.get('actions') is not string %} · probe allows {{ r.info.get('actions')|join(', ') or 'nothing' }}{% endif %}
+</div>{% if r.health.poll_stale %}<span class="tag orange">not polling</span>{% endif %}{% endif %}
+{%- endmacro %}
+
+{% macro blind(r) -%}
+{% for b in r.blind %}<div class="tiny muted">{{ b }}</div>{% else %}{% if not r.caps %}<span class="muted small">—</span>{% endif %}{% endfor %}
+{%- if r.caps %}{% set c = r.caps %}
+<div class="tiny capabilities" title="capability report of the latest bundle{{ ' (run as ' ~ c.user ~ ')' if c.user }}">
+{%- for k in ('ok', 'empty', 'denied', 'missing-tool', 'error', 'partial') if c.counts[k] %}<span class="tag {{ 'green' if k == 'ok' else ('orange' if k in ('denied', 'error', 'partial') else '') }}">{{ c.counts[k] }} {{ k }}</span> {% endfor %}
+{%- if c.needs_root %}<span class="tag needs-root">{{ c.needs_root|length }} not available without root</span> {% endif %}
+{%- if c.as_root == false %} <span class="muted">plain user{{ ' ' ~ c.user if c.user }}</span>{% endif %}</div>
+{%- if c.needs_root %}<div class="tiny muted needs-root">not available without root: {{ c.needs_root|join(', ') }}</div>{% endif %}
+{%- for g in c.gaps %}<div class="tiny muted" title="{{ g.reason }}">{{ g.name }}: {{ g.status }}{% if g.reason %} — {{ g.reason|truncate(60) }}{% endif %}</div>{% endfor %}
+{%- if c.skipped %}<div class="tiny muted">{{ c.skipped }} malformed or extra entries not shown</div>{% endif %}
+{%- endif %}
+{%- endmacro %}

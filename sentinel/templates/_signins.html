@@ -1,0 +1,15 @@
+{# login networks of one account (login-ips); needs signins, me_owner (Remove), who #}
+<div class="scroll-x"><table class="t">
+  <thead><tr><th>Address</th><th>Country</th><th>First (UTC)</th><th>Last (UTC)</th><th class="r">Logins</th><th class="r">Wrong codes</th><th>Status</th>{% if me_owner %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for x in signins %}
+  <tr><td class="mono nowrap">{% if me_owner %}<a href="/audit?ip={{ x.ip|urlencode }}">{{ x.ip }}</a>{% else %}{{ x.ip }}{% endif %}{{ x.ip|intel }}{% if x.net != x.ip %}<span class="sub">{{ x.net }}</span>{% endif %}</td>
+    <td class="small">{{ x.country }}</td>
+    <td class="small nowrap">{{ (x.first or '')[:16]|replace('T', ' ') }}</td><td class="small nowrap">{{ (x.last or '')[:16]|replace('T', ' ') }}</td>
+    <td class="r">{{ x.n or 0 }}</td><td class="r">{% if x.bad %}<span class="c-p2">{{ x.bad }}</span>{% else %}<span class="dim">0</span>{% endif %}</td>
+    <td>{% if x.status == 'disowned' %}<span class="tag kev">disowned</span>{% elif x.status == 'new' %}<span class="tag org" title="{{ x.mail_error or 'mailed' }}">new</span>{% elif x.status == 'failed' %}<span class="tag">wrong codes only</span>{% elif x.status == 'backfill' %}<span class="tag blu">from history</span>{% else %}<span class="tag ok">first login</span>{% endif %}</td>
+    {% if me_owner %}<td class="r">{% if x.id %}<form method="post" action="/admin/users/{{ who.id }}/login-ips/{{ x.id }}/remove" data-confirm="Forget {{ x.ip }} for {{ who.username }}?"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm danger-quiet" type="submit">Remove</button></form>{% endif %}</td>{% endif %}</tr>
+  {% else %}<tr><td colspan="8" class="muted small">No login yet.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+<div class="w-foot">{{ ic('info', 's') }}<span>The Redwood VPN is never listed. IP Geolocation by DB-IP.</span></div>

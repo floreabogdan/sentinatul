@@ -1,0 +1,27 @@
+<section class="slide" data-chapter="Acces" data-flow="colectare">
+  <div class="kicker">cine are acces</div>
+  <h2>Cine are cheile serverului</h2>
+  <p class="lead-sm">Fiecare <dfn data-term="ssh">cheie SSH</dfn>, al cui e și când a fost folosită ultima dată. Cine e <dfn data-term="root">root</dfn> și cine poate deveni root fără parolă (<dfn data-term="sudo">sudo</dfn>).</p>
+  <figure class="shot fill"><img data-shot="access" alt="Pagina Access: cheile SSH ale serverului"></figure>
+  <p class="foot frag">Sentinel doar citește. Poate <b>scoate</b> o cheie, la cererea unui manager, dar <span class="accent">nu poate adăuga niciuna</span>.</p>
+  <aside class="details">
+    <h3>Ce adună auditul (rulat ca root, la fiecare oră)</h3>
+    <ul>
+      <li>Utilizatorii, fiecare cheie din authorized_keys, regulile sudo (inclusiv NOPASSWD), membrii grupurilor sudo/admin/wheel/docker.</li>
+      <li>Setările SSH efective: login cu parolă, login direct ca root.</li>
+      <li>90 de zile de jurnal SSH: pentru fiecare cheie, câte login-uri, prima și ultima folosire, de unde.</li>
+    </ul>
+    <cite>collector/sentinel-audit.py:102-304, :320-328</cite>
+    <h3>Ce semnalează</h3>
+    <ul>
+      <li>Login cu parolă sau ca root, chei slabe sau fără comentariu, chei de root fără restricții, chei nefolosite de 90 de zile, un al doilea cont cu drepturi de root, sudo fără parolă, grupul docker (echivalent cu root).</li>
+      <li>Eveniment la fiecare schimbare: cheie adăugată sau scoasă, utilizator nou, sudo nou, login root, login de pe o adresă nouă.</li>
+      <li>Chei compromise cunoscute (listă locală „badkeys”): eveniment critic; cheia nu e scoasă automat.</li>
+      <li>Fiecare cheie poate fi legată de un om (owner) și primește o notă.</li>
+    </ul>
+    <cite>sentinel/hostaudit.py:19, :390-396, :421-423 · sentinel/badkeys.py · sentinel/keyowners.py</cite>
+    <h3>Doar scoate, nu adaugă</h3>
+    <p>„Key requests can only take keys away, never add one.” Fișierul vechi e salvat înainte de modificare.</p>
+    <cite>collector/sentinel-audit.py:7-8, :1392-1393, :1420</cite>
+  </aside>
+</section>

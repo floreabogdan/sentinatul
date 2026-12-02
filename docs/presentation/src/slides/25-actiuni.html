@@ -1,0 +1,37 @@
+<section class="slide" data-chapter="Acțiuni" data-flow="actiune">
+  <div class="kicker">acțiuni cu aprobare</div>
+  <h2>Nimic nu se schimbă pe un server fără un om</h2>
+  <div class="swap grow">
+    <ol class="steps">
+      <li class="frag" data-step="1"><span class="n">1</span><b>Cineva propune</b><span>un om, AI-ul sau o regulă: „blochează adresa X”</span></li>
+      <li class="frag" data-step="1"><span class="n">2</span><b>Un om cu drept aprobă</b><span>cu un cod <dfn data-term="2fa">2FA</dfn> nou de pe telefon</span></li>
+      <li class="frag" data-step="2"><span class="n">3</span><b>Serverul reverifică</b><span>agentul de pe server controlează din nou și execută o comandă fixă</span></li>
+      <li class="frag" data-step="2"><span class="n">4</span><b>Rezultatul rămâne</b><span>în jurnal: cine a propus, cine a aprobat, ce a ieșit</span></li>
+    </ol>
+    <figure class="shot fill frag" data-step="3"><img data-shot="actions" alt="Pagina de acțiuni: propuneri, aprobări, rezultate"></figure>
+  </div>
+  <p class="foot">Prin aprobare trec blocările de IP și tot ce atinge un container sau un proiect. <span class="muted">Scoaterea unei chei SSH o face direct un manager. Propunerea expiră în 24 de ore.</span></p>
+  <aside class="details">
+    <h3>Pașii, exact</h3>
+    <ul>
+      <li>Propunere → verificarea AI de siguranță pornește în fundal (aprobarea nu o așteaptă) → aprobarea cere aceeași permisiune ca propunerea și un cod 2FA proaspăt → aplicația reverifică („the world may have changed since”) → cerere pentru agentul root (local) sau pentru sondă (la următorul poll) → agentul reverifică → rezultatul (max. 1500 de caractere) apare în pagină.</li>
+      <li>Un cod 2FA corect acoperă toate pașii 2FA din sesiune timp de 5 minute; 5 coduri greșite în 15 minute blochează.</li>
+      <li>Aprobă cine are același drept ca pentru propunere: managerul; pentru repornirea / actualizarea containerelor din proiectele lui, și developerul. Codul nu cere ca aprobatorul să fie altul decât cel care a propus. <cite>sentinel/actions.py:260-261 · sentinel/access.py:203-207</cite></li><li>Scoaterea unei chei SSH nu trece prin aprobare și 2FA: un manager o cere, agentul de pe server o aplică în cel mult un minut. <cite>sentinel/web.py:1424-1443</cite></li><li>O regulă automată propune blocări de 7 zile (reînnoire 30 de zile), niciodată permanente. <cite>sentinel/rules.py:29</cite></li>
+      <li>Propunerile expiră după 24 de ore; sonda refuză aprobări mai vechi de 24 de ore. La 4 ore fără răspuns pleacă doar un mail de reamintire.</li>
+      <li>Durate de blocare: 24 de ore, 7 zile, 30 de zile sau permanent. Blocare pe mai multe servere: totul sau nimic.</li>
+      <li>Din sonda 2.0 sunt 13 feluri de acțiuni (slide-ul următor). Repornire: <code>docker restart --time 30</code>; actualizare doar pentru proiecte docker compose v2; containerul trebuie să existe în ultima captură.</li>
+    </ul>
+    <cite>sentinel/actions.py:1-36, :154-158, :161-196, :242-281 · sentinel/auth.py:123-166 · sentinel/config.py:56-57 · probe/probe.py:2775 · collector/sentinel-audit.py:1263-1286</cite>
+    <h3>Ce nu poate fi blocat niciodată</h3>
+    <ul>
+      <li>Adrese private, loopback, CGNAT, rezervate.</li>
+      <li>Rețelele de încredere (VPN-ul Redwood), adresele protejate (biroul, redwood-staging), adresa serverului și a oricărui server urmărit.</li>
+      <li>Googlebot, Bingbot, Stripe.</li>
+      <li>Intervale mai mari de /24 (IPv4) sau /48 (IPv6).</li>
+    </ul>
+    <cite>sentinel/actions.py:60-99 · sentinel/servers.py:24 · collector/sentinel-audit.py:1148-1170</cite>
+    <h3>Regula automată</h3>
+    <p>Cel puțin 3 alerte medium sau 1 high de la aceeași adresă în 24 de ore → <b>propune</b> o blocare. „Nothing runs until someone approves it.” Max. 10 propuneri pe regulă, server și oră; o propunere respinsă tace 30 de zile.</p>
+    <cite>sentinel/rules.py:27-44, :107-110, :162-164</cite>
+  </aside>
+</section>

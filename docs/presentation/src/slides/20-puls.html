@@ -1,0 +1,24 @@
+<section class="slide" data-chapter="Proiecte" data-flow="colectare">
+  <div class="kicker">un semn de viață la 4 minute</div>
+  <h2>Pulsul fiecărui container</h2>
+  <p class="lead-sm">La fiecare 4 minute sonda trimite: <b>procesor și memorie</b> pe fiecare container, ce a pornit sau s-a oprit, dacă fiecare site răspunde. Un container căzut sau un site care tace <b>devine eveniment</b>.</p>
+  <figure class="shot fill"><img data-shot="project-live" alt="Tabul Containers: starea, procesorul și memoria fiecărui container în ultimele 24 de ore"></figure>
+  <aside class="details">
+    <h3>Ce aduce un puls</h3>
+    <ul>
+      <li>Procesor și memorie pe container, evenimentele Docker, o verificare a fiecărui site (cel mult 60, câte 5 secunde) și memoria folosită de sonda însăși. Așa deosebim o sondă care a tăcut de un server liniștit.</li>
+      <li>Pleacă din același timer care întreabă de acțiuni. O sondă fără root nu trimite puls decât dacă config.json spune <code>"beat": true</code>.</li>
+      <li>Sentinel nu se încrede în ceasul sondei: ora unei măsurători e ora la care a primit-o. Cel mult un puls la 2 minute de la un server.</li>
+    </ul>
+    <cite>probe/CHANGELOG.md:15 · sentinel/live.py:1-7, :22</cite>
+    <h3>Evenimente</h3>
+    <ul>
+      <li>Container rămas fără memorie: high. Buclă de reporniri: high. Oprit cu cod de eroare: medium.</li>
+      <li>Site care nu mai răspunde: high; „răspunde din nou”: low. Certificat care expiră curând.</li>
+    </ul>
+    <cite>sentinel/live.py:296-308, :324, :390-396</cite>
+    <h3>Cât se păstrează</h3>
+    <p>Măsurătorile brute 7 zile, mediile pe oră 90 de zile, evenimentele Docker 30 de zile.</p>
+    <cite>sentinel/live.py:414-415</cite>
+  </aside>
+</section>

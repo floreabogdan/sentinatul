@@ -1,0 +1,49 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, stat, empty, sec with context %}
+{% from "_ai.html" import aibox with context %}
+{#- Weekly / monthly report of the project (plan 08, sentinel/projreports.py). Context: periods {"W", "M"},
+    period, r (stored data or None), tiles, ai (view or None), labels, period_labels, has_project. -#}
+{% macro cell(v) -%}
+{%- if v is none %}–{% elif v is mapping %}{% for k2, v2 in v|dictsort %}{{ k2 }}: {{ v2 }}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}
+{%- elif v is string or v is number %}{{ v }}{% else %}{{ v|length }}{% endif -%}
+{%- endmacro %}
+{% block tab %}
+{% if not has_project %}
+{{ empty('file-text', 'No project reports yet', "Each report needs project discovery (probe 2.0, part discovery). This server's probe does not send it yet.") }}
+{% elif not r %}
+{{ empty('file-text', 'No project reports yet', 'The first weekly report is built on Monday at 02:00.') }}
+{% else %}
+<div class="card" data-test="periods"><div class="card-h"><span class="tile sm">{{ ic('file-text', 's') }}</span><h2>{{ r.label }}</h2><span class="sub">built {{ (r.built_at or '')[:16]|replace('T', ' ') }} UTC</span><span class="sp"></span><a class="btn ghost sm" href="{{ L.project(slug, key, 'reports') }}/print?period={{ r.period|urlencode }}">{{ ic('download', 's') }} Printable version</a></div>
+  <div class="kv">
+    <span class="k">Weekly</span><span>{% for p in periods.W %}{% if p == period %}<b>{{ period_labels[p] }}</b>{% else %}<a href="{{ L.report(slug, key, p) }}">{{ period_labels[p] }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none yet</span>{% endfor %}</span>
+    <span class="k">Monthly</span><span>{% for p in periods.M %}{% if p == period %}<b>{{ period_labels[p] }}</b>{% else %}<a href="{{ L.report(slug, key, p) }}">{{ period_labels[p] }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% else %}<span class="muted">none yet</span>{% endfor %}</span>
+  </div>
+</div>
+{% if tiles %}
+<div class="grid g4 sec">
+{% for t in tiles %}{{ stat(t.label, t.value, "vs previous period", delta=t.delta, delta_dir=t.dir) }}{% endfor %}
+</div>
+{% endif %}
+{% if ai %}{{ aibox(ai, title="AI summary", what="Write the summary") }}{% endif %}
+{% for name, b in r.blocks|dictsort %}
+<div class="card flush sec" data-test="block-{{ name }}"><div class="card-h"><h2>{{ labels.get(name, name) }}</h2>{% if name in ('eol', 'config') %}<span class="sub">state today, compared with the previous report</span>{% endif %}</div>
+  <div class="scroll-x"><table class="tbl">
+    <thead><tr><th>Measure</th><th class="r">Now</th><th class="r">Previous</th><th class="r">Change</th></tr></thead>
+    <tbody>
+    {% for k, v in b.now|dictsort %}{% if not (v is sequence and v is not string and v is not mapping) %}
+      <tr><td>{{ k|replace('_', ' ')|capitalize }}</td><td class="r">{{ cell(v) }}</td><td class="r">{{ cell((b.prev or {}).get(k)) }}</td><td class="r">{% set d = (b.delta or {}).get(k) %}{% if d is number and d != 0 %}{{ '%+g'|format(d) }}{% else %}–{% endif %}</td></tr>
+    {% endif %}{% endfor %}
+    </tbody>
+  </table></div>
+  {% for k, v in b.now|dictsort %}{% if v is sequence and v is not string and v is not mapping and v %}
+  <h3 class="small rep-h">{{ k|replace('_', ' ')|capitalize }}</h3>
+  <div class="scroll-x"><table class="tbl">
+    {% set cols = v[0].keys()|list if v[0] is mapping else [] %}
+    {% if cols %}<thead><tr>{% for c in cols %}<th>{{ c|replace('_', ' ')|capitalize }}</th>{% endfor %}</tr></thead>{% endif %}
+    <tbody>{% for x in v %}<tr>{% if x is mapping %}{% for c in cols %}<td class="small">{{ x.get(c) if x.get(c) is not none else '–' }}</td>{% endfor %}{% else %}<td class="small">{{ x }}</td>{% endif %}</tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}{% endfor %}
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

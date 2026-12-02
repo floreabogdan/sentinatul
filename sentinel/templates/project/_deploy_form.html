@@ -1,0 +1,14 @@
+{% from "_m2.html" import ic with context %}
+{#- The deploy proposal form (plan 06): the project hub Actions tab; later the Git tab. Import `with context`. -#}
+{% macro deploy_form(srv, project, commit="", recipes=[], csrf="") %}
+<form method="post" action="{{ u('/actions/propose') }}" class="form deploy-f">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="deploy_commit">
+  <input type="hidden" name="project" value="{{ project }}">
+  <label class="field"><span>Commit <span class="dim">· the full 40-character id</span></span>
+    <input class="inp mono" type="text" name="commit" value="{{ commit }}" maxlength="40" pattern="[0-9a-fA-F]{40}" required autocomplete="off"></label>
+  <label class="field"><span>Then run</span><select class="inp" name="recipe"><option value="">no recipe</option>{% for r in recipes %}<option value="{{ r.name }}">{{ r.label }}</option>{% endfor %}</select></label>
+  <button type="submit" class="btn">{{ ic('bolt') }} Propose the deploy</button>
+  <p class="muted small">After an approval with a 2FA code the probe fast-forwards the checkout to this commit. It refuses a
+    dirty tree, a commit that is not on the current branch and a checkout owned by root.</p>
+</form>
+{% endmacro %}

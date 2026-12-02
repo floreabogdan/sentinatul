@@ -1,0 +1,10 @@
+# Copyright (c) 2014-2026 Maltrail developers (https://github.com/stamparm/maltrail/)
+# See the file 'LICENSE' for copying permission
+# Reference: https://hackforums.net/printthread.php?tid=5655422
+# Reference: https://twitter.com/r3dbU7z/status/1347527548977242116
+# Reference: https://www.virustotal.com/gui/file/6cd557cb2582ab5cf8d0e77131479ab91c00bfdf9c775c170809d5265bf0477a/detection
+107.191.47.239:3333
+176.31.105.53:3333
+45.32.233.191:3333
+pool.example.com
+192.0.2.77:3333

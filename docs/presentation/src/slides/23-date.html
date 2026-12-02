@@ -1,0 +1,46 @@
+<section class="slide" data-chapter="Proiecte" data-flow="colectare">
+  <div class="kicker">în baza de date, doar cu întrebări fixe</div>
+  <h2>Verificări în MySQL și Redis</h2>
+  <div class="swap grow">
+    <div class="cards twin" style="--cols:2">
+      <div class="card" style="--card-accent: var(--p4)">
+        <h3>MySQL / MariaDB</h3>
+        <ul class="yes">
+          <li>conturi anonime sau fără parolă, deschise de oriunde</li>
+          <li>admini Magento noi, pe care nu i-a creat nimeni</li>
+          <li>scripturi lipite în setări și în paginile CMS</li>
+          <li>adresa magazinului sau setările de plată schimbate</li>
+        </ul>
+      </div>
+      <div class="card" style="--card-accent: var(--p1)">
+        <h3>Redis</h3>
+        <ul class="yes">
+          <li>cere parolă? e deschis în rețea?</li>
+          <li>ce îi umple memoria: cache, sesiuni, cozi</li>
+          <li>chei lăsate de un atacator: o linie de cron, o cheie SSH, o comandă de download</li>
+        </ul>
+      </div>
+    </div>
+    <figure class="shot fill frag" data-step="2"><img data-shot="project-data" alt="Tabul Data: verificările fixe pentru MySQL, bifate de un om"></figure>
+  </div>
+  <p class="foot frag" data-step="1">Sentinel trimite doar <b>numele verificării</b>, niciodată SQL. <span class="accent">Nicio parolă nu pleacă de pe server.</span></p>
+  <aside class="details">
+    <h3>Catalogul</h3>
+    <ul>
+      <li>MySQL: versiunea, cele mai mari 25 de tabele, conturile, setările și încărcarea serverului, adminii Magento, scripturile din setări și din blocurile CMS, base URL-urile, setările de plată schimbate în ultimele 30 de zile.</li>
+      <li>Redis: starea, setările, cele mai dese 30 de prefixe dintr-un eșantion de până la 20.000 de chei, chei cu nume sau conținut de atac.</li>
+      <li>Catalogul vine odată cu sonda. „Sentinel never sends SQL or Redis commands: a read names catalogue ids only; the probe holds the same catalogue.”</li>
+    </ul>
+    <cite>sentinel/datastore.py:1-4, :16-19 · probe/CHANGELOG.md:17</cite>
+    <h3>Cum rulează</h3>
+    <ul>
+      <li>Cu contul aplicației (din env.php), într-o sesiune doar în citire. Un om bifează verificările și salvează planul; opțional, în fiecare luni la 03:00.</li>
+      <li>Cel mult 20 de verificări pe plan, 10 secunde fiecare; se păstrează ultimele 20 de rezultate pe verificare.</li>
+      <li>Rularea clientului bazei de date în containerul ei cere <code>"datastore": {"exec": true}</code> în config.json. Cât rulează (cel mult 10 secunde), parola e vizibilă în mediul procesului, în interiorul acelui container.</li>
+    </ul>
+    <cite>sentinel/datastore.py:17-19 · probe/CHANGELOG.md:17 · docs/superpowers/specs/2026-11-27-probe-2.0-design.md:1519-1520</cite>
+    <h3>Ce devine alarmă</h3>
+    <p>Un admin nou, un script în setări, un dump Redis îndreptat spre cron sau spre cheile SSH. Scripturile găsite se compară și cu domeniile de skimmer din dicționar.</p>
+    <cite>sentinel/datastore.py:1-4, :20 · sentinel/iocmatch.py:1-4, :17</cite>
+  </aside>
+</section>

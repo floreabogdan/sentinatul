@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the Sentinel audit as soon as the web UI hands over an approved request (key removal, IP block, container action)
+
+[Path]
+PathExistsGlob=/var/www/utils/sentinel/data/host/requests/*.json
+Unit=sentinel-audit.service
+
+[Install]
+WantedBy=multi-user.target

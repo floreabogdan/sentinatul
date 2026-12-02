@@ -1,0 +1,5 @@
+{# A project only meta/projects.json knows (ruling S11): nothing in it is scanned. #}
+<div class="note" data-test="meta-only"><div>
+  <p>This directory is outside the probe's project roots, so nothing in it is scanned.</p>
+  <p class="muted">Add its parent to project_roots in the probe's config.json: <code>"{{ a.path.rsplit('/', 1)[0] or '/' }}"</code></p>
+</div></div>

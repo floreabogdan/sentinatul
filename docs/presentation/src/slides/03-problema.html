@@ -1,0 +1,31 @@
+<section class="slide" data-chapter="Problema">
+  <div class="kicker">problema</div>
+  <h2>Ce avem de păzit</h2>
+  <div class="guard">
+    <div class="col frag" data-step="1">
+      <div class="servers" data-dots="{{servers_total}}"></div>
+      <p class="what"><b>{{servers_total}}</b> servere conectate până acum</p>
+    </div>
+    <div class="col frag" data-step="2">
+      <figure class="projects" data-dots="{{projects_fleet}}" data-hot="3" aria-label="{{projects_fleet}} de proiecte, unul marcat cu roșu: managerul de parole"><span class="hot-tag"><b>managerul de parole</b>cine intră aici are parolele<br>pentru tot restul</span></figure>
+      <p class="what"><b>{{projects_fleet}}</b> proiecte și servicii</p>
+    </div>
+    <div class="col frag" data-step="3">
+      <div class="packages"></div>
+      <p class="what"><b>{{packages_fleet}}</b> <dfn data-term="pachet">pachete</dfn> de software</p>
+    </div>
+  </div>
+  <p class="punch frag" data-step="3">Oricare dintre ele poate primi mâine o <dfn data-term="cve">vulnerabilitate</dfn> nouă.<br><span class="accent">Nimeni nu are timp să le verifice zilnic, de mână.</span></p>
+  <aside class="details">
+    <h3>De unde vin cifrele</h3>
+    <ul>
+      <li><b>Servere:</b> doar serverele conectate la Sentinel până acum (Admin → Servers), nu toate serverele Redwood.</li>
+      <li><b>Proiecte și servicii:</b> suma cardurilor de pe paginile „Projects” ale fiecărui server: un proiect Docker, un site, un serviciu al serverului.</li>
+      <li><b>Pătratul roșu:</b> managerul de parole al echipei (Vaultwarden), un proiect ca oricare altul pe serverul de staging. O breșă acolo le deschide pe toate celelalte, de aceea nu toate pătratele cântăresc la fel.</li>
+      <li><b>Pachete:</b> ce a inventariat <dfn data-term="trivy">Trivy</dfn> la ultima scanare: pachetele sistemului de operare, din fiecare imagine Docker și din fiecare fișier de dependențe (composer.lock, package-lock.json…).</li>
+    </ul>
+    <cite>sentinel/insights.py:222 (Snapshot) · tabela targets, coloana pkg_count</cite>
+    <h3>Date</h3>
+    <p>Copie a bazei de date reale, {{snapshot_date}}.</p>
+  </aside>
+</section>

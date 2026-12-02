@@ -1,0 +1,20 @@
+[Unit]
+Description=Sentinel probe: fetch the actions approved in Sentinel, check them again and run them
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/sentinel-probe/python3 /opt/sentinel-probe/current/sentinel-probe.py poll
+# update_container (docker compose pull + up) can take long
+TimeoutStartSec=45min
+Nice=10
+MemoryMax=256M
+# Writes: the state dir (/opt), the users' authorized_keys (key removal, so no ProtectHome),
+# iptables (netlink, /run/xtables.lock) and the docker socket. Nothing under /etc: the nginx deny
+# file lives in the state dir and /etc/nginx/conf.d/sentinel-deny.conf only includes it.
+# Not confined to those: under full /opt, /var, /srv, /run and /home stay writable.
+ProtectSystem=full
+PrivateTmp=yes
+# the user drop is setgroups/setgid/setuid from root (allowed); nothing runs a setuid binary
+NoNewPrivileges=yes

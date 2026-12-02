@@ -1,0 +1,6 @@
+# Alert context: which server and file the events came from (fallback when an alert carries no events).
+context:
+  sentinel_server:
+    - evt.Meta.sentinel_server
+  log_file:
+    - evt.Line.Src

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic with context %}
+{% block title %}Status{% endblock %}
+{% macro line(i) -%}
+<tr>
+  <td class="full"><span class="adm-st-dot dot {{ 'bad' if i.failed else ('warn' if i.stale else ('ok' if i.applies else 'off')) }}"></span>{{ i.label }}{% if i.failed %} <span class="tag kev">error</span>{% endif %}</td>
+  <td class="small nowrap mono" data-l="Last">{{ (i.ts or '–')[:16]|replace('T', ' ') }}</td>
+  <td class="r nowrap" data-l="Age">{% if i.stale %}<span class="tag org">{{ i.age }}</span>{% elif not i.applies %}<span class="dim">–</span>{% else %}{{ i.age }}{% endif %}</td>
+  <td class="small muted nowrap">{% if i.limit and i.applies %}late after {{ i.limit }}{% endif %}</td>
+  <td class="small muted full">{{ i.note }}</td>
+</tr>
+{%- endmacro %}
+{% block content %}
+{% set n_late = rows|selectattr('stale')|list|length %}
+{% set n_err = rows|selectattr('error')|list|length %}
+{% set f_bad = feeds|selectattr('failed')|list|length + feeds|selectattr('stale')|list|length %}
+<div class="sv adm">
+<div class="head">
+  <div><div class="eyebrow">Administration · System</div><h1>Sentinel status</h1>
+    <p class="lead">Is Sentinel itself working: scans, probe uploads, polls, feeds and queues. Checked {{ checked[:16]|replace('T', ' ') }} UTC.</p></div>
+</div>
+
+<div class="grid g3 sec-s">
+  <div class="stat"><div class="k">{{ ic('server', 's') }} Servers</div><div class="v{{ ' c-p2' if n_late }}">{% if n_late %}{{ n_late }} late{% else %}<span class="c-ok">all on time</span>{% endif %}</div><div class="d">{{ rows|length }} watched{% if n_err %} · {{ n_err }} with an error{% endif %}</div></div>
+  <div class="stat"><div class="k">{{ ic('refresh', 's') }} Feeds and queues</div><div class="v{{ ' c-p2' if f_bad }}">{% if f_bad %}{{ f_bad }} late{% else %}<span class="c-ok">ok</span>{% endif %}</div><div class="d">{{ feeds|length }} checked</div></div>
+  <div class="stat"><div class="k">{{ ic('clock', 's') }} Checked</div><div class="v sm mono">{{ checked[11:16] }} UTC</div><div class="d">{{ checked[:10] }}</div></div>
+</div>
+
+<div class="sec" data-tabs>
+  <div class="tabs chips" role="tablist">
+    {% for r in rows %}<button type="button" data-tab="s{{ loop.index }}" role="tab"{% if loop.first %} class="on" aria-selected="true"{% endif %}><span class="dot {{ 'bad' if r.error else ('warn' if r.stale else 'ok') }}"></span> {{ r.s|srvlabel }}</button>{% endfor %}
+    <button type="button" data-tab="feeds" role="tab"{% if not rows %} class="on" aria-selected="true"{% endif %}>{{ ic('refresh', 's') }} Feeds and queues</button>
+    <button type="button" data-tab="ai" role="tab"><span class="dot {{ 'off' if not aih.on else ('bad' if aih.reachable == false or aih.alarm else ('warn' if aih.last_error and not aih.last_ok else 'ok')) }}"></span> Local AI</button>
+  </div>
+  {% for r in rows %}
+  <div class="panel{{ ' on' if loop.first }}" data-panel="s{{ loop.index }}">
+    <section class="card flush">
+      <div class="card-h"><h2>{{ r.s|srvlabel }}</h2>
+        <span class="sub">{{ r.s.slug }} · {{ r.version }}{% if r.outdated %} <span class="tag org">outdated probe</span>{% endif %}</span>
+        <span class="ml-auto">{% if r.stale %}<span class="tag org">{{ r.stale }} late</span>{% else %}<span class="tag ok">ok</span>{% endif %}</span></div>
+      {% if r.error %}<div class="note bad pad-x">{{ ic('alert') }}<div>Last error: {{ r.error }}</div></div>{% endif %}
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>What</th><th>Last (UTC)</th><th class="r">Age</th><th>Limit</th><th>Note</th></tr></thead>
+        <tbody>{% for i in r.checks %}{{ line(i) }}{% endfor %}</tbody>
+      </table></div>
+    </section>
+  </div>
+  {% endfor %}
+  <div class="panel{{ ' on' if not rows }}" data-panel="feeds">
+    <section class="card flush">
+      <div class="card-h"><h2>Feeds and queues</h2><span class="sub">shared by all servers</span></div>
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>What</th><th>Last (UTC)</th><th class="r">Age</th><th>Limit</th><th>Note</th></tr></thead>
+        <tbody>{% for i in feeds %}{{ line(i) }}{% endfor %}</tbody>
+      </table></div>
+    </section>
+    <section class="card flush sec-s" id="mail">
+      <div class="card-h"><h2>Mail</h2><span class="sub">{{ mail.day }}{% if mail.day_max %} of {{ mail.day_max }}{% endif %} event mails and reminders today · {{ mail.month }}{% if mail.month_max %} of {{ mail.month_max }}{% endif %} mails this month{% for k, n in mail.kinds.items() %} · {{ k }} {{ n }}{% endfor %}</span></div>
+      {% if mail.held %}<div class="note pad-x"><div><span class="tag kev">held</span> Event mails without a critical event wait: {{ mail.held }}.</div></div>{% endif %}
+      {% if mail.digests_held and not mail.held %}<div class="note pad-x"><div><span class="tag kev">held</span> Digests and monthly reports wait, so event mails keep the rest of the month: {{ mail.digests_held }}.</div></div>{% endif %}
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>When (UTC)</th><th>Kind</th><th>To</th><th>Subject</th><th></th></tr></thead>
+        <tbody>{% for m in mail.last %}<tr><td class="small mono nowrap" data-l="When">{{ m.ts[:16]|replace('T', ' ') }}</td><td class="small" data-l="Kind">{{ m.kind }}</td><td class="small" data-l="To">{{ m.addr }}</td><td class="small main">{{ m.subject }}</td><td>{% if not m.ok %}<span class="tag kev">failed</span>{% endif %}</td></tr>
+        {% else %}<tr><td colspan="5" class="small muted">No mail sent yet.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </section>
+  </div>
+  <div class="panel" data-panel="ai" id="ai">
+    <section class="card">
+      <div class="card-h"><h2>Local AI queue</h2><span class="sub">{{ aih.model }}{% if aih.url %} · {{ aih.url }}{% endif %}</span></div>
+      {% if not aih.on %}<p class="muted">SENTINEL_AI_URL is not set: no AI text is written.</p>{% else %}
+      <dl class="kv">
+        <dt>Model reachable</dt><dd>{% if aih.reachable %}<span class="tag ok">yes</span>{% elif aih.reachable == false %}<span class="tag kev">no</span> {{ aih.ping_error or '' }}{% else %}<span class="dim">not checked yet</span>{% endif %}{% if aih.ping_at %} <span class="muted small">· checked {{ aih.ping_at[:16]|replace('T', ' ') }} UTC</span>{% endif %}</dd>
+        <dt>Backlog</dt><dd>{{ aih.backlog }} waiting{% if aih.oldest_min is not none %}, oldest {{ aih.oldest_min }} min{% endif %}{% if aih.alarm %} <span class="tag org">late: over an hour</span>{% endif %}</dd>
+        <dt>This hour</dt><dd>{{ aih.hour }} of {{ aih.budget }} texts (the budget; someone waiting on a page always goes first){% if aih.night %} · night window: bulk work runs now{% endif %}</dd>
+        <dt>Last text</dt><dd class="mono small">{{ (aih.last_ok or '–')[:16]|replace('T', ' ') }}</dd>
+        <dt>Last error</dt><dd>{% if aih.last_error %}<span class="mono small">{{ aih.last_error.at[:16]|replace('T', ' ') }}</span> {{ aih.last_error.key }}: {{ aih.last_error.error }}{% else %}<span class="dim">none</span>{% endif %}</dd>
+      </dl>
+      {% endif %}
+    </section>
+    <section class="card flush sec-s">
+      <div class="card-h"><h2>Uses</h2><span class="sub">switch one off: its texts are neither written nor queued, the last one stays with an "off" note</span></div>
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>Use</th><th>Prompt</th><th class="r">Last 24 h</th><th></th></tr></thead>
+        <tbody>{% for g in aih.uses %}
+        <tr><td class="full"><span class="dot {{ 'ok' if g.on else 'off' }}"></span> {{ g.label }}</td>
+          <td class="mono small" data-l="Prompt">{{ g.version }}</td>
+          <td class="r small" data-l="Last 24 h">{{ g.today.ok or 0 }} written{% if g.today.failed %}, <span class="c-p2">{{ g.today.failed }} failed</span>{% endif %}</td>
+          <td class="r nowrap full adm-acts2">
+            <form method="post" action="/admin/ai/use" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="{{ g.kind }}"><input type="hidden" name="on" value="{{ 0 if g.on else 1 }}"><button class="btn sm ghost" type="submit">{{ 'Switch off' if g.on else 'Switch on' }}</button></form>
+            {% if g.on and aih.on %}<form method="post" action="/admin/ai/regenerate" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="{{ g.kind }}"><button class="btn sm ghost" type="submit">Regenerate all</button></form>{% endif %}
+          </td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </section>
+  </div>
+</div>
+</div>
+{% endblock %}

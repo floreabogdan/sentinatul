@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% set css = ['server'] %}
+{% from "_m2.html" import ic, stat, vtable, pager, sorth, fv, xpill_list, prio, empty, save_view with context %}
+{% macro th(label, key, cls='') %}{{ sorth(label, key, f, request, cls) }}{% endmacro %}
+{% block title %}Vulnerabilities{% endblock %}
+{% block crumbs %}{% if ar %}<a href="{{ u('/projects') }}">Projects</a><a href="{{ L.project(here, ar.key) }}">{{ ar.name }}</a><b>Vulnerabilities</b>{% elif tgt_home %}<a href="{{ u('/projects') }}">Projects</a><a href="{{ L.project(here, tgt_home[0]) }}">{{ tgt_home[0] }}</a><a href="{{ L.project(here, tgt_home[0], 'containers') }}">Containers</a><a href="{{ L.container(here, tgt_home[0], tgt_home[1]) }}">{{ tgt_home[1] }}</a><b>Vulnerabilities</b>{% else %}<b>{{ self.title() }}</b>{% endif %}{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Fix · {{ shell.server|srvlabel }}{% if ar %} · project <a href="{{ L.project(here, ar.key) }}">{{ ar.name }}</a>{% elif tgt_home %} · <a href="{{ L.container(here, tgt_home[0], tgt_home[1]) }}">{{ tgt.name }}</a>{% elif tgt %} · {{ tgt.kind }}{% endif %}</div>
+    <h1>{% if tgt %}{{ tgt.name }}{% else %}Vulnerabilities{% endif %}{% if f.pkg %} <span class="muted">· {{ f.pkg }}</span>{% endif %}</h1>
+    <p class="lead">{% if tgt %}{% if tgt.os %}OS {{ tgt.os }}{% if tgt.eosl %} <span class="tag eol">EOL</span>{% endif %} · {% endif %}{{ tgt.pkg_count or 0 }} packages. {% endif %}Every weakness the last scan found, the worst first. To close many of them with one update, use the fix plan.</p>
+  </div>
+  <div class="head-acts">
+    {{ save_view() }}
+    {% if f.pkg %}<a class="btn" href="{{ u('/update?pkg=' ~ (f.pkg|urlencode) ~ ('&target=' ~ f.target if f.target else '')) }}">{{ ic('fix') }} Update page for {{ f.pkg }}</a>{% endif %}
+    <a class="btn primary" href="{{ u('/fixplan') }}">{{ ic('fix') }} Open the fix plan</a>
+  </div>
+</div>
+
+<nav class="tabs" aria-label="Vulnerability lists">
+  <a class="on" href="{{ u('/findings?p=4') }}" aria-current="page">{{ ic('vulns') }} Open <span class="n hot">{{ '{:,}'.format((pc[1] or 0) + (pc[2] or 0) + (pc[3] or 0) + (pc[4] or 0)) }}</span></a>
+  <a href="{{ u('/accepted') }}">{{ ic('accepted') }} Accepted risks{% if n_acc %} <span class="n">{{ n_acc }}</span>{% endif %}</a>
+</nav>
+
+<div class="grid g4">
+  {% set descs = {1: 'exploited in the wild, or critical and likely', 2: 'critical or high, with a fix and an exploit', 3: 'worth an update when you touch the project', 4: 'low risk · most have no fix yet'} %}
+  {% for p in [1, 2, 3, 4] %}{{ stat('P' ~ p ~ ' · ' ~ {1: 'act now', 2: 'this week', 3: 'plan it', 4: 'no rush'}[p], '{:,}'.format(pc[p] or 0), descs[p], 's' ~ p ~ (' sel' if f.p == p and f.p < 4 else ''), 'vulns', qs(request, p=p, page=None)) }}
+  {% endfor %}
+</div>
+
+<section class="card flush mt20">
+  <form class="fbar" method="get" action="{{ u('/findings') }}" data-autosubmit>
+    <span class="rel grow-s"><input class="inp" type="search" name="q" value="{{ f.q }}" placeholder="CVE, package or words in the title" aria-label="Search"></span>
+    <select class="inp sel" name="p" aria-label="Priority">{% for v, l in [(1, 'P1 only'), (2, 'P1–P2'), (3, 'P1–P3'), (4, 'All priorities')] %}<option value="{{ v }}"{{ ' selected' if f.p == v }}>{{ l }}</option>{% endfor %}</select>
+    <select class="inp sel" name="kind" aria-label="Layer"><option value="">All layers</option>{% for k in kinds %}<option value="{{ k }}"{{ ' selected' if f.kind == k }}>{{ k }}</option>{% endfor %}</select>
+    <select class="inp sel" name="area" aria-label="Project"><option value="">All projects</option>{% for k, n in areas %}<option value="{{ k }}"{{ ' selected' if f.area == k }}>{{ n }}</option>{% endfor %}</select>
+    <label class="chip ck{{ ' on' if f.fix }}"><input type="checkbox" name="fix" value="1"{{ ' checked' if f.fix }}> {{ ic('fix', 's') }} Has a fix</label>
+    <label class="chip ck{{ ' on' if f.kev }}"><input type="checkbox" name="kev" value="1"{{ ' checked' if f.kev }}> {{ ic('f-flame', 's') }} Exploited (KEV)</label>
+    {% if n_acc %}<label class="chip ck{{ ' on' if f.acc }}"><input type="checkbox" name="acc" value="1"{{ ' checked' if f.acc }}> {{ ic('accepted', 's') }} Show accepted</label>{% endif %}
+    {% if f.target %}<input type="hidden" name="target" value="{{ f.target }}">{% endif %}
+    {% if f.project %}<input type="hidden" name="project" value="{{ f.project }}">{% endif %}
+    {% if f.pkg %}<input type="hidden" name="pkg" value="{{ f.pkg }}">{% endif %}
+    {% if f.new %}<input type="hidden" name="new" value="{{ f.new }}">{% endif %}
+    {% if f.sev %}<input type="hidden" name="sev" value="{{ f.sev }}">{% endif %}
+    {% if group %}<input type="hidden" name="group" value="{{ group }}">{% endif %}
+    {% for k, v in xpairs(request, 'findings') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    {% if f.sort != 'prio' %}<input type="hidden" name="sort" value="{{ f.sort }}"><input type="hidden" name="dir" value="{{ f.dir }}">{% endif %}
+    {% if pg.per != 50 %}<input type="hidden" name="per" value="{{ pg.per }}">{% endif %}
+    <button type="submit" class="btn sm">{{ ic('filter', 's') }} Filter</button>
+    {% if f.target or f.project or f.pkg or f.q or f.area or f.kind or f.fix or f.kev or f.acc or f.sev or xp %}<a class="btn sm ghost" href="{{ u('/findings?p=' ~ f.p) }}">{{ ic('x', 's') }} Reset</a>{% endif %}
+    <span class="seg" aria-label="Rows">
+      <a class="{{ 'on' if not group }}" href="{{ qs(request, group=None) }}">By CVE</a>
+      <a class="{{ 'on' if group == 'pkg' }}" href="{{ qs(request, group='pkg') }}">By package</a>
+    </span>
+    <span class="right muted small">{{ '{:,}'.format(pg.total) }} distinct{% if hidden and not f.acc %} · <a href="{{ qs(request, acc=1, page=None) }}">{{ hidden }} accepted</a> not shown{% endif %}</span>
+  </form>
+  {% if tgt or f.pkg or f.project or f.new or f.sev or xp %}<div class="fbar fact" aria-label="Active filters"><span class="fact-l">{{ ic('filter', 's') }} Active filters</span>
+    {% if tgt %}<span class="fpill">{{ tgt.kind }}: {% if tgt_home %}<a href="{{ L.container(here, tgt_home[0], tgt_home[1]) }}">{{ tgt.name }}</a>{% else %}{{ tgt.name }}{% endif %} <a href="{{ qs(request, target=None, page=None) }}" aria-label="Remove filter">{{ ic('x', 's') }}</a></span>{% endif %}
+    {% if f.new %}<span class="fpill">First seen in the last {{ f.new }} days <a href="{{ qs(request, new=None, page=None) }}" aria-label="Remove filter">{{ ic('x', 's') }}</a></span>{% endif %}
+    {% if f.pkg %}<span class="fpill">Package: <a href="{{ L.pkg(here, f.pkg, f.target or None) }}">{{ f.pkg }}</a> <a href="{{ qs(request, pkg=None, page=None) }}" aria-label="Remove filter">{{ ic('x', 's') }}</a></span>{% endif %}
+    {% if f.project %}<span class="fpill">Compose project: {{ f.project }} <a href="{{ qs(request, project=None, page=None) }}" aria-label="Remove filter">{{ ic('x', 's') }}</a></span>{% endif %}
+    {% if f.sev %}<span class="fpill">Severity: {{ f.sev|lower }} <a href="{{ qs(request, sev=None, page=None) }}" aria-label="Remove filter">{{ ic('x', 's') }}</a></span>{% endif %}
+    {{ xpill_list(xp) }}
+  </div>{% endif %}
+  {% if group == 'pkg' %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th class="main">Package</th><th class="hide-m">Installed</th><th class="r">CVEs</th><th class="r">P1</th><th class="r">P2</th><th class="r hide-m">P3</th><th class="r hide-m">P4</th><th class="r hide-m">Targets</th><th>Fixed in</th><th></th></tr></thead>
+    <tbody>{% for g in by_pkg %}
+      <tr>
+        <td class="mono main">{{ fv('pkg', g.pkg) }}{% if g.kev %} <span class="tag kev">KEV {{ g.kev }}</span>{% endif %}</td>
+        <td class="mono small hide-m clip">{{ g.versions[:3]|join(', ') }}{% if g.versions|length > 3 %} <span class="muted">+{{ g.versions|length - 3 }}</span>{% endif %}</td>
+        <td class="r num" data-l="CVEs"><a href="{{ qs(request, pkg=g.pkg, group=None) }}"><b>{{ g.cves }}</b></a></td>
+        <td class="r num" data-l="P1">{% if g.by_prio[1] %}<span class="c-p1">{{ g.by_prio[1] }}</span>{% else %}<span class="dim">0</span>{% endif %}</td>
+        <td class="r num" data-l="P2">{% if g.by_prio[2] %}<span class="c-p2">{{ g.by_prio[2] }}</span>{% else %}<span class="dim">0</span>{% endif %}</td>
+        <td class="r num hide-m">{{ g.by_prio[3] }}</td>
+        <td class="r num hide-m">{{ g.by_prio[4] }}</td>
+        <td class="r num hide-m tgt-w">{{ g.targets }}{% if g.worst_tid %}<div class="small muted">{{ fv('target', g.worst_tid, g.worst_target) }}</div>{% endif %}</td>
+        <td class="mono small" data-l="Fixed in">{% if g.to %}≥ {{ g.to }}{% elif g.options %}{{ g.options[:2]|join(', ') }}{% else %}<span class="dim">none yet</span>{% endif %}{% if g.partial_fix %} <span class="muted">(some CVEs without fix)</span>{% endif %}</td>
+        <td class="nowrap end">{% if g.rid %}<a class="btn sm ghost" href="{{ u('/fixplan/' ~ g.rid) }}">{{ ic('fix', 's') }} Fix plan</a>{% endif %}</td>
+      </tr>
+    {% else %}<tr><td colspan="10">{{ empty('check', 'No package matches these filters', '') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {{ pager(pkg_pg, request, 'packages') }}
+  {% else %}
+  {{ vtable(rows, empty='No vulnerabilities match these filters.', acc=acc_map, th=th, clickf=true, esc=esc) }}
+  {{ pager(pg, request, 'vulnerabilities') }}
+  {% endif %}
+</section>
+</div>
+{% endblock %}

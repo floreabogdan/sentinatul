@@ -1,0 +1,86 @@
+{
+  "cve": {
+    "label": "Vulnerabilitate (CVE)",
+    "text": "O greșeală cunoscută într-un program, prin care un atacator poate face ceva ce nu ar trebui. Fiecare primește un număr oficial, de forma CVE-2025-38352: ca un număr de dosar, toată lumea vorbește despre aceeași problemă."
+  },
+  "ip": {
+    "label": "Adresă IP",
+    "text": "Adresa unui calculator pe internet, de forma 203.0.113.9. Un atacator poate folosi multe adrese, dar fiecare lasă urme în jurnalele noastre."
+  },
+  "pachet": {
+    "label": "Pachet",
+    "text": "O bucată de software gata făcută pe care o folosim: o bibliotecă PHP, un modul Node, un program din sistemul de operare. Un site Magento folosește sute de pachete."
+  },
+  "crowdsec": {
+    "label": "CrowdSec",
+    "text": "Un program gratuit care citește jurnalele serverului (cine a cerut ce pagină, cine a încercat să se logheze) și recunoaște tiparele de atac: scanări, ghicit de parole, sonde Magento."
+  },
+  "trivy": {
+    "label": "Trivy",
+    "text": "Un scanner gratuit care face lista tuturor pachetelor de pe server și din containere și o compară cu bazele publice de vulnerabilități."
+  },
+  "self-hosted": {
+    "label": "Self-hosted",
+    "text": "Rulează pe serverele noastre, nu la un furnizor extern. Nu plătim abonament, iar datele despre servere și vulnerabilități rămân la noi."
+  },
+  "2fa": {
+    "label": "2FA",
+    "text": "Autentificare în doi pași: pe lângă parolă, un cod de 6 cifre din aplicația de pe telefon, care se schimbă la 30 de secunde."
+  },
+  "kev": {
+    "label": "CISA KEV",
+    "text": "Lista agenției americane de securitate cibernetică (CISA) cu vulnerabilitățile pe care le-a văzut folosite în atacuri reale. Dacă un CVE e pe listă, nu mai e teorie: cineva chiar îl folosește."
+  },
+  "epss": {
+    "label": "EPSS",
+    "text": "Un procent calculat zilnic de FIRST.org: cât de probabil e ca o vulnerabilitate să fie atacată în următoarele 30 de zile. 0,7% = puțin probabil, 30% = foarte probabil."
+  },
+  "ssvc": {
+    "label": "SSVC",
+    "text": "Fișa CISA pentru multe CVE-uri: dacă exploatarea e „activă” (se întâmplă acum), „poc” (există o demonstrație) sau „none”, și dacă atacul se poate automatiza."
+  },
+  "exploit": {
+    "label": "Exploit public",
+    "text": "Cod de atac publicat pe internet, gata de folosit (Metasploit, Exploit-DB, Nuclei, GitHub). Sentinel reține doar că există, nu și codul."
+  },
+  "kernel": {
+    "label": "Kernel",
+    "text": "Nucleul sistemului de operare Linux: partea care controlează tot serverul. Toate containerele de pe un server folosesc același kernel."
+  },
+  "container": {
+    "label": "Container / imagine Docker",
+    "text": "Un proiect împachetat cu tot ce îi trebuie (PHP, nginx, MySQL). Imaginea e rețeta; containerul e imaginea pornită. Fiecare imagine are propriile pachete și deci propriile vulnerabilități."
+  },
+  "eol": {
+    "label": "End of life (EOL)",
+    "text": "Data după care producătorul nu mai repară un program, de exemplu MySQL 5.7 din octombrie 2023. Orice gaură nouă rămâne deschisă pentru totdeauna."
+  },
+  "ssh": {
+    "label": "Cheie SSH",
+    "text": "„Cheia” cu care un om sau un program intră pe server fără parolă. Cine are o cheie trecută pe server poate intra oricând, până o scoatem."
+  },
+  "root": {
+    "label": "Root",
+    "text": "Administratorul suprem al unui server Linux: poate face orice. De aceea contează cine e root și cine poate deveni root."
+  },
+  "sudo": {
+    "label": "Sudo",
+    "text": "Comanda prin care un utilizator obișnuit execută ceva ca root. „Fără parolă” (NOPASSWD) înseamnă că oricine îi fură contul devine imediat root."
+  },
+  "log": {
+    "label": "Log (jurnal)",
+    "text": "Fișierul în care serverul notează tot ce se întâmplă: fiecare pagină cerută, fiecare login reușit sau ratat."
+  },
+  "sonda": {
+    "label": "Sonda (probe)",
+    "text": "Un program mic, instalat pe fiecare server urmărit, care adună date și le trimite la Sentinel. Nu execută nimic din proprie inițiativă: doar acțiuni aprobate, dacă are root și sunt permise local."
+  },
+  "hardening": {
+    "label": "Hardening",
+    "text": "„Întărirea” unui server: setări sigure, porturi închise, actualizări la zi, parole interzise pe SSH. Ca încuietorile și alarma unei case."
+  },
+  "bruteforce": {
+    "label": "Brute force",
+    "text": "Ghicitul parolelor prin încercări repetate, mii pe oră, de obicei de un program automat."
+  }
+}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}{% set js = ['server'] %}
+{% from "_m2.html" import ic, role, empty with context %}
+{% block title %}Users{% endblock %}
+{% import "_roles.html" as R with context %}
+{% block content %}
+{% set unpaired = users|rejectattr('totp_secret')|list|length %}
+<div class="sv adm">
+<div class="head">
+  <div>
+    <div class="eyebrow">Administration{% if on_srv %} · {{ on_srv|srvlabel }}{% endif %}</div>
+    <h1>Users</h1>
+    <p class="lead">Everyone who can open Sentinel. Click a person to see their servers, projects and mail, or to reset their access.</p>
+  </div>
+  <div class="head-acts">
+    <a class="btn" href="/admin/roles" data-drawer="roles-drawer">{{ ic('help') }} Roles &amp; permissions</a>
+    <a class="btn primary" href="/admin/users/invite">{{ ic('user-plus') }} Invite someone</a>
+  </div>
+</div>
+{% if flash %}
+<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('alert' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}
+  {% if flash.link %}<div class="adm-linkbox"><input class="inp mono" id="invite-link" value="{{ flash.link }}" readonly aria-label="Invitation link"><button type="button" class="btn sm" data-copy="{{ flash.link }}">{{ ic('copy', 's') }} Copy link</button></div>{% endif %}
+</div></div>
+{% endif %}
+{% if waiting %}
+<a class="note sec-s adm-req-note" href="/requests">{{ ic('inbox') }}<div><b>{{ waiting }} access request{{ 's' if waiting != 1 }} waiting</b> for your decision. <span class="c-link">Decide {{ ic('chev-right', 's') }}</span></div></a>
+{% endif %}
+
+<div class="sec" data-tabs>
+  <div class="tabs" role="tablist">
+    <button type="button" class="on" data-tab="accounts" role="tab" aria-selected="true">{{ ic('users', 's') }} Accounts <span class="n">{{ users|length }}</span></button>
+    <button type="button" data-tab="pending" role="tab" aria-selected="false">{{ ic('mail', 's') }} Pending invitations <span class="n{{ ' hot' if invites }}">{{ invites|length }}</span></button>
+  </div>
+
+  <div class="panel on" data-panel="accounts" id="accounts">
+    <section class="card flush" data-list>
+      <div class="card-h"><h2>Accounts</h2><span class="sub">{{ users|length }}{% if on_srv %} · members of <b>{{ on_srv|srvlabel }}</b> · <a href="/admin/users">show everyone</a>{% endif %}</span></div>
+      <div class="fbar">
+        <label class="search grow-s"><span class="hidden">Search people</span>{{ ic('search') }}<input class="inp" data-q placeholder="Search name, e-mail or server" aria-label="Search people"></label>
+        <button type="button" class="fchip on" data-chip="">All</button>
+        {% if unpaired %}<button type="button" class="fchip" data-chip="nopair"><i class="dot warn"></i>2FA not set up <span class="n">{{ unpaired }}</span></button>{% endif %}
+        <span class="grow-s"></span><span class="cnt-t"><b data-count>{{ users|length }}</b> people</span>
+      </div>
+      <div class="scroll-x"><table class="t">
+        <thead><tr><th>Person</th><th>2FA</th><th class="hide-m">Servers</th><th class="hide-m">Last login</th><th></th></tr></thead>
+        <tbody>{% for u in users %}
+        <tr class="link" data-href="/admin/users/{{ u.id }}" data-item data-tags="{{ '' if u.totp_secret else 'nopair' }}">
+          <td><span class="who-cell"><span class="avatar{% if not is_superadmin(u) %} {{ ['b', 'g', 'y'][loop.index0 % 3] }}{% endif %}">{{ u.username[:2]|upper }}</span>
+            <span><a href="/admin/users/{{ u.id }}"><b>{{ u.username }}</b></a>{% if u.id == user.id %} <span class="tag">you</span>{% endif %}
+              <span class="sub">{% if u.email %}{{ u.email }}{% else %}no e-mail: no mail{% endif %}</span></span></span></td>
+          <td class="nowrap">{% if u.totp_secret %}<span class="chip good">{{ ic('lock') }} on</span>{% else %}<span class="chip warn">{{ ic('alert') }} not set up</span>{% endif %}
+            {% if u.locked_until and u.locked_until > now_iso %}<span class="tag kev">locked</span>{% endif %}</td>
+          <td class="hide-m"><span class="row wrap g6">{% if is_superadmin(u) %}<a class="tag kev" href="/admin/users/{{ u.id }}#servers">every server: owner</a>
+            {% else %}{% for name, r in roles_of[u.id] %}<a class="tag" href="/admin/users/{{ u.id }}#servers">{{ name }}: {{ r }}</a>{% else %}<span class="dim small">no server</span>{% endfor %}{% endif %}</span></td>
+          <td class="hide-m small nowrap">{% if u.last_login %}{{ u.last_login[:16]|replace('T', ' ') }}<span class="sub">UTC</span>{% else %}<span class="dim">never</span>{% endif %}</td>
+          <td class="go">{{ ic('chev-right', 's') }}</td>
+        </tr>
+        {% endfor %}</tbody>
+      </table></div>
+      <div class="pad small muted" data-empty>Nobody matches.</div>
+    </section>
+  </div>
+
+  <div class="panel" data-panel="pending" id="pending">
+    <section class="card flush">
+      <div class="card-h"><h2>Pending invitations</h2><span class="sub">a link works once and for {{ hours }} hours</span>
+        <a class="btn sm ml-auto" href="/admin/users/invite">{{ ic('user-plus', 's') }} Invite someone</a></div>
+      {% for i in invites %}
+      <div class="q-item">
+        <span class="tile blu">{{ ic('mail') }}</span>
+        <div class="grow"><div class="t"><b>{{ i.username }}</b> <span class="muted">{{ i.email or 'link shared by hand' }}</span></div>
+          <div class="s">{% for name, r, n in invite_access[i.id] %}{{ name }} · {{ r }}{% if n %} ({{ n }} project{{ 's' if n != 1 }}){% endif %}{% if not loop.last %}, {% endif %}{% else %}no server{% endfor %}
+            <span class="sepd">invited by {{ i.created_by }}</span><span class="sepd">expires {{ i.expires[:16]|replace('T', ' ') }} UTC</span></div></div>
+        <div class="acts"><form class="inline" method="post" action="/admin/invites/{{ i.id }}/revoke" data-confirm="Revoke the invitation for {{ i.username }}? The link stops working at once.">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm danger-quiet" type="submit">Revoke</button></form></div>
+      </div>
+      {% else %}
+      {{ empty('mail', 'No pending invitations', 'Invitations you send wait here until the person opens the link.') }}
+      {% endfor %}
+    </section>
+  </div>
+</div>
+</div>
+{{ R.drawer() }}
+{% endblock %}

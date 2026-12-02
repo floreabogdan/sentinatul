@@ -1,0 +1,38 @@
+{% from "_m2.html" import ic with context %}
+{# AI text box. Import `with context` (needs csrf). The text is escaped server-side (ai.render_md); so is
+   meta_html (ai.meta_html: "AI text" label, written-at, model, prompt version, Based on, previous version).
+   v2/app.js asks for the text and polls until it is written (data-ai-*). data-ai-reload="done": the page
+   renders more from the answer (a verdict chip), so it reloads once the text is written. #}
+{% macro aibox(v, title="AI explanation", what="Explain", reload=False) %}
+{% if v %}
+<section class="card aibox" data-ai-key="{{ v.key }}" data-ai-status="{{ v.status }}"{% if reload %} data-ai-reload="done"{% endif %}>
+  <div class="card-h"><span class="tile sm vio">{{ ic('ai', 's') }}</span><h2>{{ title }}</h2><span class="sub">local model on the server · nothing leaves it · may be wrong, check before acting</span></div>
+  <div class="ai-in">
+  {% if not v.on %}
+  <p class="muted">{% if v.html %}{% else %}The local AI is off for this text (switched off on the status page, or SENTINEL_AI_URL is not set). The facts on this page do not depend on it.{% endif %}</p>
+  {% if v.html %}<div class="aitext">{{ v.html|safe }}</div><p class="aimeta muted small">{{ v.meta_html|safe }}</p>{% endif %}
+  {% else %}
+  <div class="aitext" data-ai-body>{% if v.html %}{{ v.html|safe }}{% elif v.status in ('pending', 'running') %}<div class="aiwait"><i></i><i></i><i></i></div>{% endif %}</div>
+  <div class="aimeta muted small" data-ai-meta>{{ v.meta_html|safe }}</div>
+  {% if flash and flash.ai == v.key %}<div class="note warn">{{ flash.msg }}</div>{% endif %}
+  <div class="aifoot">
+    <p class="aistate muted small" data-ai-state>
+      {%- if v.status == 'none' %}Not written yet.
+      {%- elif v.status in ('pending', 'running') %}{{ 'Updating' if v.html else 'Being written' }} automatically, it shows up here by itself
+        {%- if v.status == 'running' %} (about a minute){% elif v.queue %} (about {{ v.queue }} min, {{ v.queue }} in line){% endif %}…
+      {%- elif v.status == 'error' %}Failed: {{ v.error }}
+      {%- else %}Written {{ v.done_at[:16]|replace('T', ' ') }} UTC{% if v.seconds %} in {{ v.seconds|round|int }} s{% endif %}{% if v.stale %} · <b>the data changed since, a new text is due</b>{% endif %}{% endif %}
+    </p>
+    <form method="post" action="{{ u('/ai/request') }}" data-ai-form>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="key" value="{{ v.key }}">
+      <input type="hidden" name="force" value="{{ 1 if v.status in ('done', 'error') else 0 }}">
+      <button class="btn sm" type="submit" {% if v.status in ('pending', 'running') %}hidden{% endif %}>
+        {%- if v.status == 'done' %}Write again{% elif v.status == 'error' %}Try again{% else %}{{ what }}{% endif %}</button>
+    </form>
+  </div>
+  {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endmacro %}

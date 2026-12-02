@@ -1,0 +1,27 @@
+[Unit]
+Description=Sentinel probe: one inventory snapshot now (started by hand, e.g. the first one after install)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Same limits and sandbox as sentinel-probe.service (keep them in sync), only the kind differs.
+# No timer: `systemctl start sentinel-probe-inventory.service`. The probe's collect lock keeps it
+# from overlapping with the hourly run (while that one runs, this exits 0 without collecting).
+ExecStart=/opt/sentinel-probe/python3 /opt/sentinel-probe/current/sentinel-probe.py collect --kind inventory
+# root to read root-only things (other users' keys, sudoers, sshd journal); low priority, capped
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=25%
+MemoryMax=256M
+TimeoutStartSec=30min
+# full (not strict: needs systemd 232, birch has 229): /usr, /boot, /etc read-only, /home and
+# /root read-only. The probe writes only its state dir (lock, outbox, last-inventory), but the
+# sandbox does not enforce that: /opt, /var, /srv and /run stay writable. ReadWritePaths is a
+# no-op here (the state dir is never read-only under full) and documents intent; it needs
+# systemd 231, 229 ignores it with a warning.
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/opt/sentinel-probe/state
+PrivateTmp=yes
+NoNewPrivileges=yes

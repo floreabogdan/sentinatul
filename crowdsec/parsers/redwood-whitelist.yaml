@@ -1,0 +1,11 @@
+# Our own traffic is not an attack: the server itself (health checks, cron jobs calling its own URLs) and
+# private/loopback networks. Add the server's public address (and your office/VPN) under ip: before deploying.
+name: sentinel/whitelist
+description: "Sentinel host's own traffic"
+whitelist:
+  reason: "own infrastructure"
+  # ip:
+  #   - "203.0.113.7"      # the server's public address
+  cidr:
+    - "172.16.0.0/12"
+    - "127.0.0.0/8"

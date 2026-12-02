@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% set css = ['server', 'pages'] %}
+{% from "_m2.html" import ic, empty with context %}
+{#- How the probe found each project (plan 03). Context: d = projectview.discovery(). Every value is autoescaped. -#}
+{% block title %}Discovery{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Server · {{ shell.server|srvlabel }}</div>
+    <h1>Discovery</h1>
+    <p class="lead">How the probe found each project on this server, and what it found that belongs to no project.</p>
+  </div>
+</div>
+{% if not d.has_model %}
+{{ empty('search', 'Nothing discovered yet', 'This page fills when the probe sends part discovery (probe 2.0).') }}
+{% else %}
+<section class="card flush sec" data-test="found">
+  <div class="card-h"><span class="tile sm">{{ ic('projects', 's') }}</span><h2>How each project was found</h2><span class="sub">{{ d.projects|length }} projects</span></div>
+  {% if d.projects or d.pseudo %}
+  <div class="scroll-x"><table class="tbl stack">
+    <thead><tr><th>Project</th><th>Kind</th><th>Path</th><th>Found by</th></tr></thead>
+    <tbody>
+    {% for p in d.projects %}
+      <tr>
+        <td class="main"><a href="{{ L.project(slug, p.key) }}"><b>{{ p.name }}</b></a>{% if p.meta_only %} <span class="tag" title="Outside the probe's project roots: nothing in it is scanned">not scanned</span>{% endif %}</td>
+        <td><span class="tag">{{ p.kind }}</span></td>
+        <td class="mono small dc-path">{{ p.path }}</td>
+        <td class="small dc-by" data-l="Found by">{{ p.found_by|join(', ') or '–' }}</td>
+      </tr>
+    {% endfor %}
+    {% for p in d.pseudo %}
+      <tr>
+        <td class="main"><a href="{{ L.project(slug, p.key) }}">{{ p.name }}</a></td>
+        <td><span class="tag">containers</span></td>
+        <td class="muted small dc-path">no project directory</td>
+        <td class="small dc-by" data-l="Containers">{{ p.containers|join(', ') or '–' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty('projects', 'No project you can see', 'The probe found no project that your role may open on this server.') }}{% endif %}
+</section>
+{% if d.unassigned is not none %}
+{% set u_ = d.unassigned %}
+<section class="card sec" data-test="unassigned">
+  <div class="card-h"><span class="tile sm">{{ ic('box', 's') }}</span><h2>Not in any project</h2></div>
+  {% if not (u_.containers or u_.sites or u_.marker_dirs or u_.folders or u_.mounts) %}<p class="muted">Everything the probe found belongs to a project.</p>{% endif %}
+  <dl class="kv dc-kv">
+    {% if u_.containers %}<dt>Containers</dt><dd class="dc-chips">{% for n in u_.containers %}<code>{{ n }}</code>{{ ' ' if not loop.last }}{% endfor %}</dd>{% endif %}
+    {% if u_.sites %}<dt>Sites</dt><dd>{% for st in u_.sites %}{% if st in d.site_links %}<a href="{{ L.site(slug, st) }}">{{ st }}</a>{% else %}{{ st }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
+    {% if u_.marker_dirs %}<dt>Directories</dt><dd>{% for m in u_.marker_dirs %}<div><code>{{ m.path }}</code> <span class="muted small">{{ m.markers|join(', ') }}</span></div>{% endfor %}</dd>{% endif %}
+    {% if u_.folders %}<dt>Plain folders</dt><dd class="dc-chips" data-test="folders" title="Folders of a project root with nothing of a project in them (no marker, git, container, web root or site): not listed as projects">{% for f in u_.folders %}<code>{{ f }}</code>{{ ' ' if not loop.last }}{% endfor %}</dd>{% endif %}
+    {% if u_.mounts %}<dt>Container data</dt><dd data-test="mounts" title="Folders found only because a container mounts them: the container's data, not a project">{% for m in u_.mounts %}<div><code>{{ m.path }}</code> <span class="muted small">{{ m.containers|join(', ') }}</span></div>{% endfor %}</dd>{% endif %}
+  </dl>
+</section>
+{% endif %}
+{% if d.stale is not none %}
+<section class="card sec" data-test="stale">
+  <div class="card-h"><span class="tile sm">{{ ic('user-check', 's') }}</span><h2>Assignments to projects that no longer exist</h2></div>
+  {% if d.stale %}
+  <ul class="plain">{% for r in d.stale %}<li><b>{{ r.user }}</b> → <code>{{ r.item }}</code></li>{% endfor %}</ul>
+  {% else %}<p class="muted">Every assigned project exists.</p>{% endif %}
+</section>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

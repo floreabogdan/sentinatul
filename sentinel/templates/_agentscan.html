@@ -1,0 +1,29 @@
+{# Automated scans (sentinel/agentscan.py): the Threats tab and the IP dossier. Never bans by itself:
+   "Propose a ban" goes through the usual proposal, approved with an authenticator code. #}
+{% from "_m2.html" import ic, empty_row with context %}
+{% macro table(scans, show_ip=True) %}
+{% if scans %}
+<div class="scroll-x"><table class="t" data-test="agent-scans">
+  <thead><tr><th>Day (UTC)</th>{% if show_ip %}<th>Source</th>{% endif %}<th>Level</th><th>Tool</th><th>Why</th><th class="r hide-m">Requests</th><th></th></tr></thead>
+  <tbody>
+  {% for x in scans %}
+  <tr>
+    <td class="nowrap small mono">{{ x.day }}<div class="muted">{{ x.first_ts[11:16] }}–{{ x.last_ts[11:16] }}</div></td>
+    {% if show_ip %}<td class="nowrap"><a class="mono" href="{{ u('/ip/' ~ (x.ip|string|urlencode)) }}">{{ x.ip|ip }}</a>{{ x.ip|intel }}</td>{% endif %}
+    <td><span class="sev {{ x.level }}">{{ x.level }}</span><div class="small muted">score {{ x.score }}</div></td>
+    <td class="small">{{ x.tool or 'unknown agent' }}</td>
+    <td class="small">{% for c in x.cves %}<div><a class="c-p1" href="{{ u('/vuln/' ~ c) }}"><b>{{ c }}</b></a> <span class="tag kev" title="Open finding of this server">attacked &amp; vulnerable</span></div>{% endfor %}
+      {% for r in x.reasons[:6] %}<div>{{ r }}</div>{% endfor %}</td>
+    <td class="r small hide-m">{{ x.requests }}<div class="muted">{{ x.misses }} misses · {{ x.paths }} paths</div></td>
+    <td>{% if shell.perms.host_act %}
+      <form method="post" action="{{ u('/actions/propose') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="ban_ip"><input type="hidden" name="ip" value="{{ x.ip }}">
+        <input type="hidden" name="hours" value="168"><input type="hidden" name="reason" value="Automated scan ({{ x.tool or 'unknown agent' }}), score {{ x.score }}, {{ x.day }}">
+        <button class="btn sm danger" type="submit" title="7 days; you approve it on the next page with your authenticator code">{{ ic('ban', 's') }} Propose a ban</button>
+      </form>{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}{{ empty_row('No automated scan seen' ~ ('' if show_ip else ' from this IP') ~ '.') }}{% endif %}
+{% endmacro %}

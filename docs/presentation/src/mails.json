@@ -1,0 +1,7 @@
+[
+  {"id": "p1-alert", "message_id": "<179575119540.1.2335532502496126044@sentinel.preview.example>", "folder": "Redwood"},
+  {"id": "ai-digest", "message_id": "<179575116988.4199.14415003975513416249@sentinel.preview.example>", "folder": "Redwood"},
+  {"id": "ev-mysql", "message_id": "<179574699356.1.11338366928548281415@sentinel.preview.example>", "folder": "Redwood"},
+  {"id": "ev-root-ssh", "message_id": "<179573421176.1.9423624604706896843@sentinel.preview.example>", "folder": "Redwood"},
+  {"id": "ev-container", "message_id": "<179575229811.1.5455816815549330456@sentinel.preview.example>", "folder": "Redwood"}
+]

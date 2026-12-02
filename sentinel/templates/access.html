@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, stat, empty, checks as hchecks, no_audit, events_feed, account, login_key with context %}
+{% block title %}Access{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Attacks · host audit, every hour</div>
+    <h1>Access</h1>
+    <p class="lead">Who can get in to this server: the SSH keys, the accounts they open, sudo rights and failed tries.</p>
+  </div>
+  {% if data %}<div class="head-acts"><span class="chip">{{ ic('clock') }} {{ data.hostname }} · audited {{ data.collected_at[:16]|replace('T', ' ') }} UTC{% if not data.as_root %} · without root, partial{% endif %}</span></div>{% endif %}
+</div>
+{% if not data %}{{ no_audit() }}{% else %}
+{% set review = keys|selectattr('level', 'ne', 'good')|list %}
+{% set nopw = data.sudo.rules|selectattr('nopasswd')|list if data.sudo else [] %}
+{% set fl = lg.failed or {} %}
+{% set admin = shell.perms.host_act %}
+
+<div class="grid g4" data-test="access-stats">
+  {{ stat('Keys to review', review|length, 'unused, weak or anonymous · ' ~ keys|selectattr('fingerprint')|list|length ~ ' keys in all', 's2' if review else 'sok', 'key', '#keys') }}
+  {{ stat('Root without a password', nopw|length, 'sudo rules with NOPASSWD', 's2' if nopw else 'sok', 'user', '#privileges') }}
+  {{ stat('Failed SSH · 24 h', '{:,}'.format(fl.total_24h or 0), (fl.ips_24h or 0) ~ ' IPs · ' ~ '{:,}'.format(fl.total_7d or 0) ~ ' in 7 days', 's1' if fl.total_24h else 'sok', 'lock', '#failed') }}
+  {% set nb = namespace(f=0, s=0) %}{% for b in bans %}{% if b.sources|selectattr('kind', 'eq', 'fail2ban')|list %}{% set nb.f = nb.f + 1 %}{% endif %}{% if b.sources|selectattr('kind', 'eq', 'sentinel')|list %}{% set nb.s = nb.s + 1 %}{% endif %}{% endfor %}
+  {% set f2b_now = data.fail2ban.jails|sum(attribute='banned_now') if data.fail2ban else 0 %}
+  {{ stat('Banned now', [bans|length, f2b_now]|max, (([nb.f, f2b_now]|max) ~ ' by fail2ban · ' ~ nb.s ~ ' by Sentinel') if data.fail2ban else (nb.s ~ ' by Sentinel · fail2ban not running'), 's4', 'ban', '#bans') }}
+</div>
+
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec">{{ flash.msg }}</div>{% endif %}
+
+<div class="sec" data-tabs>
+  <div class="tabs" role="tablist">
+    <button type="button" class="on" data-tab="keys" role="tab" aria-selected="true">{{ ic('key') }} SSH keys <span class="n{{ ' hot' if review }}">{{ keys|length }}</span></button>
+    <button type="button" data-tab="privileges" role="tab">{{ ic('user') }} Accounts &amp; sudo</button>
+    <button type="button" data-tab="logins" role="tab">{{ ic('timeline') }} Recent logins</button>
+    <button type="button" data-tab="failed" role="tab">{{ ic('lock') }} Failed SSH{% if fl.total_24h %} <span class="n hot">{{ '{:,}'.format(fl.total_24h) }}</span>{% endif %}</button>
+    <button type="button" data-tab="bans" role="tab">{{ ic('ban') }} Bans{% if bans %} <span class="n">{{ bans|length }}</span>{% endif %}</button>
+    <button type="button" data-tab="checks" role="tab">{{ ic('shield') }} Checks <span class="n">{{ checks|length }}</span></button>
+    <button type="button" data-tab="changes" role="tab">{{ ic('activity') }} Changes</button>
+  </div>
+
+  <div class="panel on" data-panel="keys" id="keys">
+    <div class="card flush">
+      <div class="card-h"><h2>SSH keys on this server</h2><span class="sub">every authorized_keys entry; last use from the sshd journal ({{ lg.days or 90 }} days)</span></div>
+      <div class="scroll-x"><table class="t stack keys">
+        <thead><tr><th class="main">Key</th><th>Account</th><th>Whose / what for</th><th class="hide-m">Added</th><th>Last used (UTC)</th><th>Review</th><th></th></tr></thead>
+        <tbody>
+        {% for k in keys %}
+        <tr>
+          <td class="main">{% if k.fingerprint %}<a class="tt" href="{{ u('/access/key?fp=' ~ (k.fingerprint|urlencode)) }}">{% endif %}{% if k.comment %}<b>{{ k.comment }}</b>{% else %}<span class="dim">no comment</span>{% endif %}{% if k.fingerprint %}</a>{% endif %}{% if k.restricted %} <span class="tag ok" title="{{ k.options }}">restricted</span>{% endif %}
+            <span class="sub mono" title="{{ k.fingerprint or '' }}">{% if k.fingerprint %}{{ k.type or '' }} {{ k.bits or '' }} · {{ k.fingerprint[7:23] }}…{% else %}{{ k.problem }}{% endif %}</span></td>
+          <td data-l="Account"><span class="tag mono">{{ k.user }}</span></td>
+          <td class="full whose">{% if kowners.get(k.fingerprint) %}<a class="tag ok mb4" href="{{ u('/access/key?fp=' ~ (k.fingerprint|urlencode)) }}#whose">{{ ic('user', 's') }} {{ kowners[k.fingerprint] }}</a>{% endif %}
+            {% if admin and k.fingerprint %}<form class="keyform" method="post" action="{{ u('/access/keys/note') }}">
+              <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="fingerprint" value="{{ k.fingerprint }}">
+              <input class="inp" name="note" maxlength="300" value="{{ k.note.note if k.note else '' }}" placeholder="e.g. Marco – deploys from his laptop" aria-label="Note for {{ k.comment or k.fingerprint }}">
+              <button class="btn sm" type="submit">Save</button></form>
+            {% elif k.note %}{{ k.note.note }}{% else %}<span class="chip warn">{{ ic('help', 's') }} nobody said</span>{% endif %}
+            {% if k.note %}<span class="sub">{{ k.note.updated_by }} · {{ k.note.updated_at[:10] }}</span>{% endif %}</td>
+          <td class="nowrap small hide-m">{{ (k.first_seen or k.mtime or '')[:10] }}</td>
+          <td class="nowrap small" data-l="Last used">{% if k.last_used %}{{ k.last_used[:16]|replace('T', ' ') }}<span class="sub mono">{{ k.last_ip|ip }}{% if k.uses %} · {{ k.uses }}×{% endif %}</span>{% elif data.as_root %}<span class="muted">never ({{ lg.days or 90 }} d)</span>{% else %}<span class="dim">needs root</span>{% endif %}</td>
+          <td class="rev">{% if k.pending %}<span class="tag blu">removal pending</span> {% endif %}{% for lvl, f in k.flags %}<span class="tag {{ 'kev' if lvl == 'bad' else 'org' }}">{{ f }}</span> {% else %}{% if not k.pending %}<span class="tag ok">ok</span>{% endif %}{% endfor %}</td>
+          <td class="go">{% if k.fingerprint %}<a href="{{ u('/access/key?fp=' ~ (k.fingerprint|urlencode)) }}" aria-label="Open the key">{{ ic('chev-right', 's') }}</a>{% endif %}</td>
+        </tr>
+        {% else %}<tr><td colspan="7">{{ empty('key', 'No keys found', 'No authorized_keys entries on this server.') }}</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+      <div class="w-foot">{{ ic('scan', 's') }}<span>Keys are read from every <span class="mono">authorized_keys</span> file. Sentinel never sees the private half.</span></div>
+    </div>
+    {% if requests %}
+    <div class="card flush mt14">
+      <div class="card-h"><h2>Removals asked in Sentinel</h2></div>
+      <table class="t stack"><tbody>{% for r in requests %}<tr>
+        <td class="small nowrap" data-l="Asked">{{ r.requested_at[:16]|replace('T', ' ') }}</td><td data-l="Account"><span class="tag mono">{{ r.user }}</span></td><td class="main small">{{ r.comment or r.fingerprint[7:27] }}</td>
+        <td class="small muted">by {{ r.requested_by }}</td>
+        <td class="end">{% if r.status == 'pending' %}<span class="tag blu">pending</span>{% elif r.status == 'done' %}<span class="tag ok">removed</span>{% else %}<span class="tag kev" title="{{ r.detail }}">failed</span> <span class="small muted">{{ r.detail }}</span>{% endif %}</td>
+      </tr>{% endfor %}</tbody></table>
+    </div>
+    {% endif %}
+    {% if removed %}<p class="small muted mt14">Removed recently: {% for r in removed %}<span class="tag">{{ r.user }} · {{ r.comment or r.fingerprint[7:20] }} · {{ r.removed_at[:10] }}</span> {% endfor %}</p>{% endif %}
+  </div>
+
+  <div class="panel" data-panel="privileges" id="privileges">
+    <div class="grid g-main">
+      <section class="card">
+        <div class="card-h"><span class="tile sm">{{ ic('user', 's') }}</span><h2>Accounts and sudo</h2></div>
+        <dl class="kv">
+          <dt>Login users</dt><dd>{% for u in data.users if u.login_shell %}{{ account(u.name, 'kev' if u.uid == 0 else '') }}{% endfor %}</dd>
+          {% for g, members in (data.sudo.groups or {}).items() %}<dt>group {{ g }}</dt><dd>{{ members|join(', ') or '–' }}</dd>{% endfor %}
+          <dt>sudo rules</dt><dd>{% for r in data.sudo.rules %}<div class="mono small">{% if r.rule %}{{ r.rule }}{% if r.nopasswd %} <span class="tag org">NOPASSWD</span>{% endif %}{% else %}<span class="dim">{{ r.file }}: {{ r.problem }}</span>{% endif %}</div>{% else %}–{% endfor %}</dd>
+        </dl>
+      </section>
+      <aside class="stack">
+        {% if data.sshd %}
+        <section class="card">
+          <div class="card-h"><span class="tile sm">{{ ic('terminal', 's') }}</span><h2>SSH rules</h2><span class="sub">sshd settings</span></div>
+          <dl class="kv">
+            {% for k, label in [('port', 'Port'), ('permitrootlogin', 'Root login'), ('passwordauthentication', 'Passwords'), ('kbdinteractiveauthentication', 'Keyboard-int.'), ('pubkeyauthentication', 'Public keys'), ('maxauthtries', 'Max tries'), ('allowusers', 'Allow users'), ('allowgroups', 'Allow groups'), ('x11forwarding', 'X11 fwd'), ('allowtcpforwarding', 'TCP fwd')] %}
+            {% if data.sshd[k] %}<dt title="{{ k }}">{{ label }}</dt><dd class="mono small">{{ data.sshd[k] }}</dd>{% endif %}
+            {% endfor %}
+            {% for m in data.sshd.match or [] %}<dt title="{{ m.file }}">Match {{ m.match|iptext }}</dt><dd class="mono small">{% for k, v in m.settings.items() %}{{ k }} {{ v }}{% if not loop.last %}<br>{% endif %}{% endfor %}</dd>{% endfor %}
+          </dl>
+        </section>
+        {% endif %}
+        {% if data.fail2ban %}
+        <section class="card">
+          <div class="card-h"><span class="tile sm">{{ ic('ban', 's') }}</span><h2>fail2ban</h2><span class="chip good right">on</span></div>
+          <div class="checklist">{% for j in data.fail2ban.jails %}<div>{{ ic('ban', 's') }} <b>{{ j.jail }}</b><span class="w">{{ j.banned_now }} banned now · {{ j.banned_total }} total</span></div>{% endfor %}</div>
+        </section>
+        {% endif %}
+      </aside>
+    </div>
+  </div>
+
+  <div class="panel" data-panel="logins" id="logins">
+    <div class="card flush">
+      <div class="card-h"><h2>Logins that worked</h2><span class="sub">accepted SSH sessions, newest first</span></div>
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>When (UTC)</th><th>Account</th><th>From</th><th>With</th></tr></thead>
+        <tbody>
+        {% for a in accepted[:30] %}
+        <tr><td class="nowrap small" data-l="When">{{ a.ts[:16]|replace('T', ' ') }}</td><td class="lead">{{ account(a.user) }}</td>
+          <td class="mono small main beside">{% if a.ip %}<a href="{{ u('/ip/' ~ (a.ip|string|urlencode)) }}">{{ a.ip|ip }}</a>{{ a.ip|intel }}{% endif %}</td>
+          <td class="small" data-l="With">{{ login_key(a.key, a.method) }}</td></tr>
+        {% else %}<tr><td colspan="4" class="muted small">{% if data.as_root %}No logins in the window.{% else %}The sshd journal needs root.{% endif %}</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <div class="panel" data-panel="failed" id="failed">
+    <div class="grid g-main">
+      <section class="card flush">
+        <div class="card-h"><span class="tile sm red">{{ ic('lock', 's') }}</span><h2>Failed SSH logins</h2><span class="sub">{% if recent_fails %}every try of the last 7 days, newest first{% else %}per address, last 7 days{% endif %}</span></div>
+        <div class="scroll-x"><table class="t stack" data-test="failed-rows">
+        {% if recent_fails %}
+          <thead><tr><th>When (UTC)</th><th>Account tried</th><th>From</th><th class="r">Tries from it · 7 d</th></tr></thead>
+          <tbody>
+          {% set per_ip = dict(fl.top_ips_7d or []) %}
+          {% for f in recent_fails %}
+          <tr><td class="nowrap small" data-l="When">{{ f.ts[:16]|replace('T', ' ') }}</td><td class="lead"><span class="tag mono">{{ f.user }}</span></td>
+            <td class="mono small main beside"><a href="{{ u('/ip/' ~ (f.ip|string|urlencode)) }}">{{ f.ip|ip }}</a>{{ f.ip|intel }}</td>
+            <td class="r small" data-l="Tries · 7 d">{{ per_ip.get(f.ip, '') }}</td></tr>
+          {% endfor %}
+          </tbody>
+        {% else %}
+          <thead><tr><th>From</th><th class="r">Tries · 7 days</th><th>Banned</th></tr></thead>
+          <tbody>
+          {% set banned = bans|map(attribute='ip')|list %}
+          {% for ip, n in fl.top_ips_7d or [] %}
+          <tr><td class="mono main"><a href="{{ u('/ip/' ~ (ip|string|urlencode)) }}"><b>{{ ip|ip }}</b></a>{{ ip|intel }}</td><td class="r" data-l="Tries · 7 d">{{ '{:,}'.format(n) }}</td>
+            <td data-l="Banned">{% if ip in banned %}<a class="tag kev" href="#bans">banned</a>{% else %}<span class="dim small">no</span>{% endif %}</td></tr>
+          {% else %}<tr><td colspan="3" class="muted small">{% if data.as_root %}No failed logins in 7 days.{% else %}The sshd journal needs root.{% endif %}</td></tr>{% endfor %}
+          </tbody>
+        {% endif %}
+        </table></div>
+        {% if not recent_fails and fl.top_ips_7d %}<div class="w-foot">{{ ic('info', 's') }}<span>This server's audit only sends counts per address. Each try (time and account) shows up after the next probe update.</span></div>{% endif %}
+      </section>
+      <aside class="stack">
+        <section class="card">
+          <div class="card-h"><h2>Accounts tried</h2><span class="sub">7 days</span></div>
+          <div class="feed ev">{% for un, n in fl.top_users_7d or [] %}{% if loop.index <= 10 %}<div class="feed-i un"><span class="tag mono">{{ un }}</span><span class="w">{{ n }}</span></div>{% endif %}{% else %}<p class="dim small">none</p>{% endfor %}</div>
+        </section>
+        <section class="card">
+          <div class="card-h"><h2>Per hour</h2><span class="sub">last 24 h · {{ '{:,}'.format(fl.total_24h or 0) }} tries</span></div>
+          <div class="chart-x latest">{{ svg.bars(fail_vals, hours, 'Failed SSH logins per hour', ()) }}</div>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <div class="panel" data-panel="bans" id="bans">
+    <div class="card flush">
+      <div class="card-h"><span class="tile sm red">{{ ic('ban', 's') }}</span><h2>Banned addresses</h2><span class="sub">fail2ban on the server and bans approved in Sentinel</span></div>
+      <div class="scroll-x"><table class="t stack bans" data-test="ban-rows">
+        <thead><tr><th>Address</th><th>Banned by</th><th>Why</th><th class="r">Failed SSH · 7 d</th><th class="r">Alerts</th></tr></thead>
+        <tbody>
+        {% for b in bans %}
+        <tr><td class="mono top"><a class="nowrap" href="{{ u('/ip/' ~ (b.ip|string|urlencode)) }}"><b>{{ b.ip|ip }}</b></a>{{ b.ip|intel }}
+              {% if b.elsewhere %}<span class="sub">also banned on {{ b.elsewhere|join(', ') }}</span>{% endif %}</td>
+          <td class="full by">{% for x in b.sources %}<div class="ban-src"><span class="tag {{ 'vio' if x.kind == 'sentinel' else 'blu' }}">{{ x.label }}</span>{% if x.url %} <a class="small" href="{{ x.url }}">the action</a> · <a class="small" href="{{ x.url }}#spread">block on my other servers too</a>{% endif %}<span class="sub">{{ x.detail }}</span></div>{% endfor %}</td>
+          <td class="small wrap full why" data-l="Why">{% if b.ai %}<span class="tag vio">AI</span> {{ b.ai }}{% elif b.label %}{{ b.label }}{% else %}<span class="dim">no alert or review; open the address to ask the AI</span>{% endif %}</td>
+          <td class="r" data-l="Failed SSH · 7 d">{{ b.failed_7d or '–' }}</td>
+          <td class="r" data-l="Alerts">{% if b.alerts %}<a href="{{ u('/threats?ip=' ~ (b.ip|string|urlencode)) }}#alerts">{{ b.alerts }}</a>{% else %}–{% endif %}</td></tr>
+        {% else %}
+        <tr><td colspan="5">{{ empty('ban', 'Nobody is banned', 'fail2ban lists no banned address' ~ (' (or its list is not readable)' if not data.fail2ban else '') ~ ' and Sentinel has no active ban here.') }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% if data.fail2ban and not data.fail2ban.jails|selectattr('banned_ips')|list and data.fail2ban.jails|sum(attribute='banned_now') %}
+      <div class="w-foot">{{ ic('info', 's') }}<span>fail2ban says {{ data.fail2ban.jails|sum(attribute='banned_now') }} address(es) are banned but this audit did not list them; the next probe update sends the list.</span></div>{% endif %}
+    </div>
+    {% if data.fail2ban %}
+    <div class="card mt14">
+      <div class="card-h"><span class="tile sm">{{ ic('shield', 's') }}</span><h2>fail2ban jails</h2><span class="sub">the server bans by itself after repeated failures</span></div>
+      <table class="t stack"><thead><tr><th>Jail</th><th class="r">Banned now</th><th class="r">Banned in all</th><th class="r">Failing now</th></tr></thead><tbody>
+      {% for j in data.fail2ban.jails %}<tr><td class="main"><b>{{ j.jail }}</b></td><td class="r" data-l="Banned now">{{ j.banned_now }}</td><td class="r" data-l="In all">{{ j.banned_total }}</td><td class="r" data-l="Failing now">{{ j.failed_now if j.failed_now is defined else '–' }}</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="panel" data-panel="checks" id="checks">
+    <div class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('shield', 's') }}</span><h2>Checks</h2><span class="sub">SSH, sudo and logins from the host audit</span></div>
+      {{ hchecks(checks) }}
+    </div>
+  </div>
+
+  <div class="panel" data-panel="changes" id="changes">
+    <div class="card">
+      <div class="card-h"><h2>Changes</h2><span class="sub">what the hourly audit noticed</span></div>
+      {{ events_feed(events) }}
+    </div>
+  </div>
+</div>
+{% endif %}
+</div>
+{% endblock %}

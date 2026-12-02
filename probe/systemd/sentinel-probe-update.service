@@ -1,0 +1,17 @@
+[Unit]
+Description=Sentinel probe updater: install a signed release the probe handed over, roll back when it does not check in
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/sentinel-probe/python3 /opt/sentinel-probe/sentinel-probe-updater.py tick
+# verify + selftest (one dry-run audit bundle, at most 5 min) + swap
+TimeoutStartSec=10min
+Nice=10
+MemoryMax=256M
+# Writes only under /opt/sentinel-probe (releases/, current, state/), writable under ProtectSystem=full;
+# strict (with ReadWritePaths=/opt/sentinel-probe) needs systemd 232, birch has 229.
+ProtectSystem=full
+PrivateTmp=yes
+NoNewPrivileges=yes

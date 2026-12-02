@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, pager, empty with context %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+{% set chips = [] %}
+{% if who %}{% set _ = chips.append(('User ' ~ who, 'user')) %}{% endif %}
+{% if ip %}{% set _ = chips.append(('IP ' ~ ip, 'ip')) %}{% endif %}
+{% if action %}{% set _ = chips.append(('Action ' ~ action, 'action')) %}{% endif %}
+{% if on %}{% set _ = chips.append(('Server ' ~ (srv_names[on|int] if on != 'none' else 'none'), 'on')) %}{% endif %}
+{% if q %}{% set _ = chips.append(('“' ~ q ~ '”', 'q')) %}{% endif %}
+<div class="sv adm">
+<div class="head">
+  <div><div class="eyebrow">Administration · System</div><h1>Audit log</h1>
+    <p class="lead">Logins, failed attempts and every admin action, newest first. Click a user, IP or action to see only those.</p></div>
+</div>
+
+<section class="card flush sec-s">
+  <form class="fbar" method="get" action="/audit">
+    <span class="rel grow-s"><input class="inp" type="search" name="q" value="{{ q }}" placeholder="user, IP or words in the detail" aria-label="Search"></span>
+    <select class="inp" name="on" aria-label="Server" data-autosubmit><option value="">any server</option>{% for sid, name in srv_names|dictsort(by='value') %}<option value="{{ sid }}" {% if on == sid|string %}selected{% endif %}>{{ name }}</option>{% endfor %}<option value="none" {% if on == 'none' %}selected{% endif %}>no server</option></select>
+    <select class="inp" name="action" aria-label="Action" data-autosubmit><option value="">any action</option>{% for a in acts %}<option {% if a == action %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+    {% if who %}<input type="hidden" name="user" value="{{ who }}">{% endif %}
+    {% if ip %}<input type="hidden" name="ip" value="{{ ip }}">{% endif %}
+    {% if pg.per != 50 %}<input type="hidden" name="per" value="{{ pg.per }}">{% endif %}
+    <button type="submit" class="btn">{{ ic('filter', 's') }} Filter</button>
+    {% if q or action or who or ip or on %}<a class="btn ghost" href="/audit">Reset</a>{% endif %}
+  </form>
+  {% if chips %}<div class="fbar fact" aria-label="Active filters"><span class="fact-l">{{ ic('filter', 's') }} Active filters</span>
+    {% for label, param in chips %}<span class="fpill">{{ label }} <a href="{{ qs(request, **{param: None, 'page': None}) }}" aria-label="Remove this filter">{{ ic('x', 's') }}</a></span>{% endfor %}
+    {% if chips|length > 1 %}<a class="fact-clear" href="/audit">Clear all</a>{% endif %}
+  </div>{% endif %}
+  <div class="scroll-x"><table class="t stack adm-aud-t" data-server>
+    <thead><tr><th>When (UTC)</th><th>Who</th><th>What happened</th><th>Server</th></tr></thead>
+    <tbody>{% for a in rows %}
+      <tr><td class="nw" data-l="When"><span class="mono">{{ a.ts[11:19] }}</span><span class="sub mono">{{ a.ts[:10] }}</span></td>
+        <td class="nw" data-l="Who">{% if a.username %}<a href="{{ qs(request, user=a.username, page=None) }}"><b>{{ a.username }}</b></a>{% set ul = L.user(viewer, a.username) %}{% if ul %} <a class="sm" href="{{ ul }}" title="Open {{ a.username }}" aria-label="Open {{ a.username }}">{{ ic('user', 's') }}</a>{% endif %}{% else %}<span class="dim">—</span>{% endif %}
+          {% if a.ip %}<span class="sub mono"><a href="{{ qs(request, ip=a.ip, page=None) }}">{{ a.ip|ip }}</a>{% if a.server_id in srv_slugs %} <a class="sm" href="{{ L.ip(srv_slugs[a.server_id], a.ip) }}" aria-label="IP page">{{ ic('arrow', 's') }}</a>{% endif %}</span>{% endif %}</td>
+        <td class="adm-detail main"><a href="{{ qs(request, action=a.action, page=None) }}">{% if 'failed' in a.action or 'refused' in a.action %}<span class="tag kev">{{ a.action }}</span>{% elif a.action in ('login', 'logout') %}<span class="tag">{{ a.action }}</span>{% else %}<span class="tag blu">{{ a.action }}</span>{% endif %}</a>
+          {% if a.detail %}<span class="sub">{{ a.detail|labels }}</span>{% endif %}</td>
+        <td class="small nw" data-l="Server">{% if a.server_id is not none %}<a href="{{ qs(request, on=a.server_id, page=None) }}">{{ srv_names.get(a.server_id, 'server ' ~ a.server_id) }}</a>{% if a.server_id in srv_slugs %} <a class="sm" href="{{ L.server(srv_slugs[a.server_id]) }}" aria-label="Open the server">{{ ic('server', 's') }}</a>{% endif %}{% else %}<span class="dim">—</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="4"><div class="pad">{{ empty('audit', 'Nothing' ~ (' for this filter' if q or action or who or ip or on else ' yet') ~ '.', '') }}</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{{ pager(pg, request, 'entries') }}
+</div>
+{% endblock %}

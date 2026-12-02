@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% set css = ['server', 'pages'] %}
+{% from "_m2.html" import ic, empty, person with context %}
+{% block title %}Accepted risks{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Fix · {{ shell.server|srvlabel }}</div>
+    <h1>Accepted risks</h1>
+    <p class="lead">Vulnerabilities someone decided not to fix for now. They stay out of the urgent counts, the mails and the fix plan until they expire or are revoked; then they count again. Accept one from its vulnerability page.</p>
+  </div>
+  <div class="head-acts">
+    {% if show_old %}<a class="btn" href="{{ qs(request, old=None) }}">Only those in force</a>{% else %}<a class="btn" href="{{ qs(request, old=1) }}">{{ ic('clock') }} Show expired and revoked too</a>{% endif %}
+  </div>
+</div>
+
+<nav class="tabs" aria-label="Vulnerability lists">
+  <a href="{{ u('/findings?p=4') }}">{{ ic('vulns') }} Open</a>
+  <a class="on" href="{{ u('/accepted') }}" aria-current="page">{{ ic('accepted') }} Accepted risks <span class="n">{{ items|selectattr('state', 'eq', 'active')|list|length }}</span></a>
+</nav>
+
+<section class="card flush">
+  {% if items %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>Vulnerability</th><th>Scope</th><th class="main">Reason</th><th>By</th><th>Until</th><th class="r">Open findings</th><th></th></tr></thead>
+    <tbody>
+    {% for a in items %}
+    <tr>
+      <td class="mono first nowrap"><a href="{{ u('/vuln/' ~ (a.vuln_id|urlencode)) }}"><b>{{ a.vuln_id }}</b></a></td>
+      <td class="small ac-scope" data-l="Scope">{% if a.target_id %}{{ a.target or 'target #' ~ a.target_id }}{% else %}all targets{% endif %}</td>
+      <td class="small main">{{ a.reason }}</td>
+      <td class="small nowrap" data-l="By"><span class="nowrap">{{ person(a.created_by, 'teammate') }}</span><span class="sub">{{ a.created_at[:10] }}</span></td>
+      <td class="small nowrap" data-l="Until"><span class="nowrap">{{ a.expires }}</span>
+        {% if a.state == 'expired' %} <span class="tag org">expired</span>{% elif a.state == 'revoked' %} <span class="tag">revoked</span><span class="sub">{{ person(a.revoked_by, 'teammate') }} · {{ a.revoked_at[:10] }}</span>{% elif show_old %} <span class="tag ok">in force</span>{% endif %}</td>
+      <td class="r mono" data-l="Open findings">{{ a.open }}</td>
+      <td class="r end">{% if a.state == 'active' and shell.may_accept(a.target_id) %}<form class="inline" method="post" action="{{ u('/accepted/' ~ (a.id) ~ '/revoke') }}" data-confirm="Revoke this accepted risk? {{ a.vuln_id }} counts again in the urgent numbers, the mails and the fix plan.">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="btn sm danger-quiet" type="submit">Revoke</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {{ empty('accepted', 'No accepted risks', 'No accepted risks' ~ ('' if show_old else ' in force') ~ ' on this server.', none if show_old else qs(request, old=1), none if show_old else 'Show expired and revoked too') }}
+  {% endif %}
+</section>
+</div>
+{% endblock %}

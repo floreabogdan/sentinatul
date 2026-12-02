@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "_mailkinds.html" import kinds_row %}
+{% block title %}{{ me.username }}{% endblock %}
+{% block crumbs %}<b>My account</b>{% endblock %}
+{% block content %}
+<div class="sv adm">
+<div class="head adm-uhead">
+  <div class="row g16"><span class="avatar l">{{ me.username[:2]|upper }}</span>
+    <div><div class="eyebrow">My account</div><h1>{{ me.username }}</h1>
+      <p class="lead">{{ me.email or 'no e-mail address' }}</p></div></div>
+  <div class="row">{% if can_request %}<a class="btn" href="/requests">{{ ic('inbox', 's') }} Ask for access</a>{% endif %}<a class="btn" href="/mine">{{ ic('layers', 's') }} My projects</a></div>
+</div>
+
+<div class="grid g4 sec-s" data-test="user-facts">
+  <div class="stat"><div class="k">{{ ic('key', 's') }} Two-factor</div><div class="v sm">{% if totp %}<span class="c-ok">active</span>{% else %}<span class="c-p1">not paired</span>{% endif %}</div><div class="d">authenticator app</div></div>
+  <div class="stat"><div class="k">{{ ic('clock', 's') }} Last login</div><div class="v sm mono">{{ (me.last_login or 'never')[:10] }}</div><div class="d">{{ (me.last_login or '')[11:16] }}{% if me.last_login %} UTC{% endif %}</div></div>
+  <div class="stat"><div class="k">{{ ic('server', 's') }} Servers</div><div class="v">{{ rows|length }}</div><div class="d">where you have a role</div></div>
+  <div class="stat"><div class="k">{{ ic('users', 's') }} Member since</div><div class="v sm mono">{{ (me.created or '–')[:10] }}</div><div class="d">e-mail and resets: ask the owner</div></div>
+</div>
+
+<div data-tabs class="sec">
+  <div class="tabs" role="tablist">
+    <button type="button" data-tab="servers" role="tab"{% if not request.query_params.get('on') %} class="on" aria-selected="true"{% endif %}>{{ ic('server', 's') }} Servers &amp; projects <span class="n">{{ rows|length }}</span></button>
+    {% if cur %}<button type="button" data-tab="mail" role="tab"{% if request.query_params.get('on') %} class="on" aria-selected="true"{% endif %}>{{ ic('mail', 's') }} My mail</button>{% endif %}
+    <button type="button" data-tab="signins" role="tab">{{ ic('globe', 's') }} My sign-ins <span class="n">{{ signins|length }}</span></button>
+    <button type="button" data-tab="agent" role="tab">{{ ic('key', 's') }} AI agent tokens <span class="n">{{ agent.tokens|length }}</span></button>
+  </div>
+
+  <div class="panel{{ ' on' if not request.query_params.get('on') }}" data-panel="servers" id="servers">
+    <section class="card flush">
+      <div class="card-h"><h2>Your servers and projects</h2><span class="sub">read-only · a manager of a server sets your role and projects there</span></div>
+      <div class="scroll-x"><table class="t">
+        <thead><tr><th>Server</th><th>Role</th><th>Projects</th><th>Gets mail about</th></tr></thead>
+        <tbody>{% for r in rows %}
+          <tr class="link" data-href="{{ su(r.s, '/') }}">
+            <td><a href="{{ su(r.s, '/') }}"><b>{{ r.s.name or r.s.slug }}</b></a>{% if not r.s.enabled %} <span class="tag">disabled</span>{% endif %}</td>
+            <td><span class="tag {{ 'blu' if r.role == 'developer' else ('org' if r.role == 'manager' else '') }}">{{ r.role or 'no access' }}</span></td>
+            <td class="small">{% if r.role in ('owner', 'manager') %}all{% elif r.all %}<b>all projects</b>{% if r.host %}, host{% endif %}
+              {% else %}{% for k, name in r.projects %}<a href="{{ su(r.s, '/project/' ~ (k|urlencode)) }}">{{ name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+              {%- if r.host %}{% if r.projects %}; {% endif %}host{% endif %}
+              {%- if not r.projects and not r.host %}<span class="dim">{% if r.role == 'developer' %}none assigned: sees all{% else %}none{% endif %}</span>{% endif %}{% endif %}</td>
+            <td class="small">{% if r.mail_all %}everything you see{% else %}{% for k, name in r.mail_projects %}{{ name }}{% if not loop.last %}, {% endif %}{% endfor %}
+              {%- if r.mail_host %}{% if r.mail_projects %}; {% endif %}host{% endif %}
+              {%- if not r.mail_projects and not r.mail_host %}<span class="dim">none</span>{% endif %}{% endif %}</td>
+          </tr>
+        {% else %}<tr><td colspan="4"><div class="pad">{{ empty('server', 'No servers yet', 'Ask the owner or a manager to add you to a server.') }}</div></td></tr>{% endfor %}</tbody>
+      </table></div>
+      <p class="small muted pad-x">A viewer sees only his projects; a developer sees everything and acts on his projects.</p>
+    </section>
+  </div>
+
+  {% if cur %}
+  <div class="panel{{ ' on' if request.query_params.get('on') }}" data-panel="mail" id="mail">
+    <form class="card st" method="post" action="/me/mail">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="server_id" value="{{ cur.s.id }}">
+      <div class="card-h"><h2>Your mail from {{ cur.s|srvlabel }}</h2><span class="sub">new urgent vulnerabilities, attacks and server changes</span></div>
+      {% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }}">{{ ic('alert' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+      {% if rows|length > 1 %}<nav class="fbar plain" aria-label="Server">{% for r in rows %}{% if r.s.id == cur.s.id %}<span class="chip on">{{ r.s|srvlabel }}</span>{% else %}<a class="chip" href="/me?on={{ r.s.id }}#mail">{{ r.s|srvlabel }}</a>{% endif %}{% endfor %}</nav>{% endif %}
+      {% if not me.email %}<div class="note bad">{{ ic('alert') }}<div>No e-mail address on your account: nothing is sent. Ask the owner to add one.</div></div>{% endif %}
+      {% if not mail_ok %}<div class="note bad">{{ ic('alert') }}<div>SMTP is not configured on this Sentinel, no mail goes out.</div></div>{% endif %}
+      {{ kinds_row(kinds, KINDS) }}
+      <div class="adm-ticks col">
+      {% if mail_everything %}<label class="check-l"><input type="checkbox" name="scope" value="*" {% if cur.mail_all %}checked{% endif %}> <b>Everything you see</b></label>{% endif %}
+      {% if mail_host %}<label class="check-l"><input type="checkbox" name="scope" value="server" {% if cur.mail_host or (cur.mail_all and not mail_everything) %}checked{% endif %}> Server: kernel, host packages, SSH, logins, ports, attacks outside a project</label>{% endif %}
+      {% for a in mail_areas %}
+      <label class="check-l"><input type="checkbox" name="scope" value="{{ a.key }}" {% if a.key in cur.mail or (cur.mail_all and not mail_everything) %}checked{% endif %}> {{ a.name }}</label>
+      {% else %}{% if not mail_host and not mail_everything %}<p class="muted small">No project is assigned to you on {{ cur.s|srvlabel }}, so there is nothing to pick.</p>{% endif %}
+      {% endfor %}
+      </div>
+      <p class="small muted">{% if mail_everything %}"Everything" overrides the list. {% endif %}Nothing ticked = no mail from this server.</p>
+      <div class="f-foot"><button type="submit" class="btn primary">Save my mail on {{ cur.s|srvlabel }}</button></div>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="panel" data-panel="signins" id="login-ips">
+    <section class="card flush">
+      <div class="card-h"><span class="tile sm">{{ ic('globe', 's') }}</span><h2>Where you log in from</h2><span class="sub">a login from a new network mails you, with a "This wasn't me" button</span></div>
+      {% set me_owner = false %}{% set who = user %}{% include "_signins.html" %}
+    </section>
+  </div>
+  <div class="panel" data-panel="agent" id="agent">{% include "_agent_tokens.html" %}</div>
+</div>
+</div>
+{% endblock %}

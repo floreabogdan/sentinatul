@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% set css = ['server', 'home'] %}{% set js = ['server'] %}
+{% from "_m2.html" import ic, empty, stat with context %}
+{% block title %}Where do we run…{% endblock %}
+{% macro life(e) -%}
+{%- if e and e.status in ('eol', 'ending', 'supported') -%}
+<span class="tag {{ {'eol': 'kev', 'ending': 'org', 'supported': 'ok'}[e.status] }}" title="{{ e.item }}{% if e.branch %} {{ e.branch }}{% endif %}{% if e.eol %}: end of life {{ e.eol }}{% endif %}">{{ {'eol': 'EOL', 'ending': 'EOL soon', 'supported': 'ok'}[e.status] }}</span>
+{%- endif -%}
+{%- endmacro %}
+{% macro vlink(p, ver) -%}
+/software?product={{ p|urlencode }}&amp;v={{ ver|urlencode }}{% if on %}&amp;on={{ on.slug|urlencode }}{% endif %}
+{%- endmacro %}
+{% set home_url = '/software' ~ ('?on=' ~ (on.slug|urlencode) if on else '') %}
+{% set gicons = {'Operating systems': 'host', 'Kernels': 'kernel', 'Runtimes': 'code', 'Web servers': 'globe', 'Databases': 'database', 'Applications': 'box', 'Other container images': 'layers'} %}
+{% block content %}
+<div class="sv sw">
+<div class="head">
+  <div>
+    <div class="eyebrow">Across servers · {% if on %}{{ on|srvlabel }}{% elif every %}all your servers{% else %}software{% endif %}</div>
+    <h1>Where do we run…</h1>
+    <p class="lead">What runs on your servers: host OS and kernel, running containers, Magento projects. The search also finds packages with findings and end-of-life rows.</p>
+  </div>
+</div>
+
+<section class="card flush sec-s">
+  <form class="fbar sw-search" method="get" action="/software" role="search">
+    <label class="search grow-s"><span class="hidden">Name</span>{{ ic('search') }}<input class="inp" type="search" name="q" value="{{ res.q }}" minlength="{{ min_len }}" maxlength="100" placeholder="openssl, nginx, php 8.1, magento…" required aria-label="Name"></label>
+    {% if on %}<input type="hidden" name="on" value="{{ on.slug }}">{% endif %}
+    <button class="btn sm primary" type="submit">Search</button>
+  </form>
+  {% if visible|length > 1 %}
+  <nav class="fbar plain sw-srv" aria-label="Servers">
+    <span class="small muted">Servers</span>
+    <a class="chip{% if not on %} on{% endif %}" href="/software{% if res.q %}?q={{ res.q|urlencode }}{% endif %}"{% if not on %} aria-current="true"{% endif %}>all</a>
+    {% for s in visible %}<a class="chip{% if on and on.id == s.id %} on{% endif %}" href="/software?on={{ s.slug|urlencode }}{% if res.q %}&amp;q={{ res.q|urlencode }}{% endif %}"{% if on and on.id == s.id %} aria-current="true"{% endif %}>{{ ic('server', 's') }} {{ s|srvlabel }}</a>{% endfor %}
+  </nav>
+  {% endif %}
+</section>
+
+{% if res.q and res.q|length < min_len %}
+<div class="note warn sec">{{ ic('info') }} Type at least {{ min_len }} characters.</div>
+{% elif res.q %}
+<section class="card flush sec">
+  <div class="card-h"><span class="tile sm">{{ ic('search', 's') }}</span><h2>“{{ res.q }}”</h2><span class="sub">{{ res.rows|length }} result{{ '' if res.rows|length == 1 else 's' }}{% if on %} on {{ on|srvlabel }}{% endif %}</span>
+    <a class="more" href="{{ home_url }}">{{ ic('chev-left', 's') }} All software</a></div>
+  <div class="scroll-x"><table class="t stack sw-res">
+    <thead><tr><th>Type</th><th>Package / image</th><th>Version(s)</th><th>Where</th><th class="r">Open vulns</th></tr></thead>
+    <tbody>{% for r in res.rows %}
+      <tr>
+        <td class="nowrap lead"><span class="tag {{ {'package': '', 'image': 'blu', 'lifecycle': 'org'}[r.type] }}">{{ r.type }}</span></td>
+        <td class="mono main">{% if r.type == 'package' %}<a href="{{ L.pkg(r.srv.slug, r.name, r.tid) }}">{{ r.name }}</a>{% elif r.type == 'image' %}<a href="{{ L.image(r.srv.slug, r.name) }}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}{% if r.type == 'lifecycle' and r.eol %}<span class="sub">{{ r.eol.status }}{% if r.eol.eol %} · EOL {{ r.eol.eol }}{% endif %}{% if r.eol.note %} · {{ r.eol.note }}{% endif %}</span>{% endif %}</td>
+        <td class="mono small wrap" data-l="Version">{{ r.versions|join(', ') or '–' }}</td>
+        <td class="small wrap full">{% if every %}<b>{{ r.srv|srvlabel }}</b> · {% endif %}{% if r.tid %}{% set h = homes.get(r.srv.slug, {}).get(r.tid) %}<a href="{{ L.container(r.srv.slug, h[0], h[1]) if h else L.target(r.srv.slug, r.tid) }}">{{ r.where }}</a>{% else %}{{ r.where }}{% endif %} <span class="dim">{{ r.kind }}</span>
+          {% set paths = r.get("paths") or [] %}{% for pth in paths[:3] %}<span class="sub mono" title="path inside the image">{{ pth }}</span>{% endfor %}{% if paths|length > 3 %}<span class="sub dim">and {{ paths|length - 3 }} more paths</span>{% endif %}
+          {% if r.area %}<span class="sub"><a href="{{ L.project(r.srv.slug, r.area.key) }}">{{ ic('projects', 's') }} {{ r.area.name }}</a></span>{% endif %}</td>
+        <td class="r num" data-l="Open vulns">{% if r.pkg %}<a href="{{ su(r.srv, '/findings?pkg=' ~ (r.pkg|urlencode) ~ '&target=' ~ r.tid ~ '&acc=1') }}">{{ r.vulns }}</a>
+          {%- elif r.vulns is not none %}<a href="{{ su(r.srv, '/findings?target=' ~ r.tid ~ '&p=4&acc=1') }}">{{ r.vulns }}</a>
+          {%- else %}<span class="dim">–</span>{% endif %}</td>
+      </tr>
+    {% else %}<tr><td colspan="5">{{ empty('search', 'Nothing matches “' ~ res.q ~ '”' ~ (' on ' ~ (on|srvlabel) if on else ''), 'Try a shorter name, or the image name without its registry.') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if res.more %}<p class="small muted pad">Only the first 200 packages are shown; narrow the search.</p>{% endif %}
+</section>
+
+{% elif drill and not drill.rows %}
+<section class="card sec">{{ empty('search', 'Not found', 'Nothing runs this product version on the servers you can see.') }}
+  <p class="small center"><a href="{{ home_url }}">{{ ic('chev-left', 's') }} All software</a></p></section>
+{% elif drill %}
+{% set first = drill.rows|selectattr('eol')|selectattr('eol.status', 'in', ['eol', 'ending', 'supported'])|first %}
+<section class="card flush sec">
+  <div class="card-h"><span class="tile sm">{{ ic('box', 's') }}</span><h2>{{ drill.product }} {{ drill.v }}</h2>
+    <span class="sub">{{ drill.rows|length }} place{{ '' if drill.rows|length == 1 else 's' }}{% if first %} · {{ life(first.eol) }}{% if first.eol.eol %} end of life {{ first.eol.eol }}{% endif %}{% endif %}</span>
+    <a class="more" href="{{ home_url }}">{{ ic('chev-left', 's') }} All software</a></div>
+  <div class="scroll-x"><table class="t stack sw-drill">
+    <thead><tr><th>Server</th><th>Project</th><th>Where</th><th class="r">Open vulns</th></tr></thead>
+    <tbody>{% for p in drill.rows %}
+      <tr>
+        <td class="main"><a href="{{ su(p.srv, '/') }}"><b>{{ p.srv|srvlabel }}</b></a></td>
+        <td data-l="Project">{% if p.area %}<a href="{{ L.project(p.srv.slug, p.area.key) }}">{{ p.area.name }}</a>{% else %}<span class="dim">–</span>{% endif %}</td>
+        <td class="small wrap full">{% if p.image %}image <span class="mono">{{ p.image }}</span>{% if p.where != p.image %}{% set h = homes.get(p.srv.slug, {}).get(p.tid) if p.tid else none %} <span class="muted">· container {% if h %}<a href="{{ L.container(p.srv.slug, h[0], h[1]) }}">{{ p.where }}</a>{% else %}{{ p.where }}{% endif %}</span>{% endif %}{% else %}{{ p.kind }} <span class="mono">{{ p.where }}</span>{% endif %}</td>
+        <td class="r num" data-l="Open vulns">{% if p.vulns is not none %}<a href="{{ su(p.srv, '/findings?target=' ~ p.tid ~ '&p=4&acc=1') }}">{{ p.vulns }}</a>{% else %}<span class="dim">–</span>{% endif %}</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+
+{% elif cat %}
+<p class="small muted sec">Packages are known only when they had a finding (search for them by name); full package lists come with a later probe.
+{%- if cat.partial %} Not scanned yet: {% for s in cat.partial %}{{ s|srvlabel }}{% if not loop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
+{% if cat.groups %}
+{% set ns = namespace(eol=0, soon=0) %}
+{% for g in cat.groups %}{% for p in g.products %}{% for ver in p.versions %}{% if ver.eol and ver.eol.status == 'eol' %}{% set ns.eol = ns.eol + 1 %}{% elif ver.eol and ver.eol.status == 'ending' %}{% set ns.soon = ns.soon + 1 %}{% endif %}{% endfor %}{% endfor %}{% endfor %}
+<div class="grid g4 sec-s" data-test="sw-stats">
+  {% set nprod = cat.groups|sum(attribute='products', start=[])|length %}
+  {% set nver = namespace(n=0, places=0) %}{% for g in cat.groups %}{% for p in g.products %}{% set nver.n = nver.n + p.versions|length %}{% set nver.places = nver.places + p.count %}{% endfor %}{% endfor %}
+  {% set imgs = cat.groups|selectattr('title', 'eq', 'Other container images')|first %}
+  {{ stat('Products', nprod, 'in ' ~ cat.groups|length ~ ' groups', 's4', 'box', '#g-1' if cat.groups else none) }}
+  {{ stat('Versions in use', nver.n, nver.places ~ ' places in all', 's4', 'layers', '#g-1' if cat.groups else none) }}
+  {{ stat('Container images', imgs.products|length if imgs else 0, 'not recognised as a product', 's4', 'layers', ('#g-' ~ cat.groups|length) if imgs else none) }}
+  {{ stat('End of life', ns.eol, (ns.soon ~ ' more end within 6 months') if ns.soon else 'versions no longer patched', 's1' if ns.eol else 'sok', 'eol', (su(on, '/eol') if on else none)) }}
+</div>
+<div class="sec" data-tabs>
+  <div class="tabs" role="tablist">
+  {% for g in cat.groups %}<button type="button" data-tab="g-{{ loop.index }}" role="tab"{% if loop.first %} class="on" aria-selected="true"{% endif %}>{{ ic(gicons.get(g.title, 'box'), 's') }} {{ g.title }} <span class="n">{{ g.products|length }}</span></button>{% endfor %}
+  </div>
+  {% for g in cat.groups %}
+  <div class="panel{{ ' on' if loop.first }}" data-panel="g-{{ loop.index }}" id="g-{{ loop.index }}">
+    <section class="card flush" data-list>
+      {% if g.products|length > 8 %}<div class="fbar"><label class="search grow-s"><span class="hidden">Filter {{ g.title }}</span>{{ ic('search') }}<input class="inp" data-q placeholder="Filter {{ g.title|lower }}" aria-label="Filter {{ g.title }}"></label><span class="small muted"><span data-count>{{ g.products|length }}</span> shown</span></div>{% endif %}
+      <div class="scroll-x"><table class="t sw-cat">
+        <thead><tr><th>Product</th><th>Versions in use <span class="dim hide-m">· click one to see where it runs</span></th><th class="r">Places</th></tr></thead>
+        <tbody>
+        {% for p in g.products|sort(attribute='count', reverse=true) %}
+        <tr data-item>
+          <td class="sw-pn"><span class="who-cell"><span class="tile sm">{{ ic(gicons.get(g.title, 'box'), 's') }}</span><b>{{ p.product }}</b></span></td>
+          <td><div class="sw-vers">{% for ver in p.versions %}<a class="sw-ver{{ ' bad' if ver.eol and ver.eol.status == 'eol' else ' warn' if ver.eol and ver.eol.status == 'ending' }}" href="{{ vlink(p.product, ver.version) }}"><span class="mono">{{ ver.version }}</span>{{ life(ver.eol) }}<span class="n">{{ ver.count }}</span></a>{% endfor %}</div></td>
+          <td class="r num">{{ p.count }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">{{ empty('box', 'Nothing known yet', 'No server you can see has been scanned' ~ (' (' ~ (on|srvlabel) ~ ')' if on else '') ~ '.') }}</div>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

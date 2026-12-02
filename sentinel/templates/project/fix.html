@@ -1,0 +1,33 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, cnts, score, empty, vtable with context %}
+{% from "_ai.html" import aibox with context %}
+{% from "project/_macros.html" import no_scan %}
+{% block tab %}
+{% include "project/_fix_order.html" %}
+{% if a.meta_only %}{% include "project/_meta_only.html" %}{% endif %}
+{% if not a.tids %}
+{{ no_scan(a, hub.project) }}
+{% else %}
+<div class="grid g-main">
+  <div class="card flush" id="fix-prompt">
+    <div class="card-h"><span class="tile sm">{{ ic('terminal', 's') }}</span><h2>Fix prompt</h2><span class="sub">copy it into your local coding agent · built from the scan data, no AI · accepted risks left out</span>
+      <button type="button" class="btn sm right" data-copy="fixprompt-text">{{ ic('copy', 's') }} Copy</button></div>
+    <div class="pad"><textarea class="fixprompt inp mono" id="fixprompt-text" readonly rows="{{ [fix_text.count('\n') + 2, 24]|min }}" aria-label="Fix prompt for {{ a.name }}">{{ fix_text }}</textarea></div>
+  </div>
+  <div class="stack">
+    <div class="card"><div class="card-h"><h2>Packages to update</h2><span class="sub">{{ upd_pkgs|length }} with a known fix</span><a class="more" href="{{ L.findings(slug, area=key, fix=1, p=4) }}">Versions {{ ic('arrow', 's') }}</a></div>
+      {#- the first FIRST names; the rest open with "Show all" (no script) -#}
+      {% set FIRST = 12 %}
+      {% if upd_pkgs %}<div class="feed pk-feed">
+        {% for p in upd_pkgs[:FIRST] %}<a class="feed-i" href="{{ L.pkg(slug, p.pkg, p.tid) }}"><span class="tile sm">{{ ic('fix', 's') }}</span><div class="t mono">{{ p.pkg }}</div><span class="dim">{{ ic('chev-right', 's') }}</span></a>{% endfor %}
+      </div>
+      {% if upd_pkgs|length > FIRST %}<details class="pk-more"><summary class="btn sm">{{ ic('chev-down', 's') }} <span class="pk-open">Show all {{ upd_pkgs|length }}</span><span class="pk-close">Show the first {{ FIRST }} only</span></summary>
+        <div class="feed pk-feed">{% for p in upd_pkgs[FIRST:] %}<a class="feed-i" href="{{ L.pkg(slug, p.pkg, p.tid) }}"><span class="tile sm">{{ ic('fix', 's') }}</span><div class="t mono">{{ p.pkg }}</div><span class="dim">{{ ic('chev-right', 's') }}</span></a>{% endfor %}</div>
+      </details>{% endif %}
+      {% else %}<p class="muted small">Nothing to update with a known fix.</p>{% endif %}
+    </div>
+    {% if ai_v and ai_v.on %}{{ aibox(ai_v, title="AI summary of this project", what="Generate AI summary") }}{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic with context %}
+{% block title %}Look up an IP{% endblock %}
+{% block crumbs %}<a href="{{ u('/threats') }}">Threats</a><b>Look up an IP</b>{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">IP dossier{% if shell.server %} · {{ shell.server|srvlabel }}{% endif %}</div>
+    <h1>Look up an IP</h1>
+    <p class="lead">What Sentinel knows about an address: alerts, logins, blocks, public lists and where your servers saw it. Nothing is looked up outside.</p>
+    {% if q %}<p class="lead" data-test="ip-bad">{{ ic('alert', 's') }} <b class="mono">{{ q }}</b> is not an IP address.</p>{% endif %}
+  </div>
+</div>
+<section class="card look-card">
+  <div class="card-h"><span class="tile sm">{{ ic('search', 's') }}</span><h2>Address</h2><span class="sub">IPv4 or IPv6, one address</span></div>
+  {% set look_pri = true %}{% include "_iplookup.html" %}
+</section>
+</div>
+{% endblock %}

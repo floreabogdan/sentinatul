@@ -1,0 +1,18 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, cnts, score, empty, vtable, person with context %}
+{% block tab %}
+<div class="grid g2">
+  {% if handled is not none %}
+  <div class="card"><div class="card-h"><h2>Handled by</h2><span class="sub">who you can ask about {{ a.name }}</span>{% if shell.settings_url %}<a class="btn sm right" href="{{ shell.settings_url }}">{{ ic('users', 's') }} Members</a>{% endif %}</div>
+    <div class="kv">
+      <span class="k">Developers</span><span>{% for n in handled.developers %}<b>{{ person(n, 'developer') }}</b>{% if not loop.last %}, {% endif %}{% else %}<span class="dim">nobody assigned</span>{% endfor %}</span>
+      <span class="k">Managers</span><span>{% for n in handled.managers %}<b>{{ person(n, 'manager') }}</b>{% if not loop.last %}, {% endif %}{% else %}<span class="dim">none</span>{% endfor %}</span>
+    </div>
+    {% if not viewer.staff %}<p class="small muted mt8">{{ handled.developers|length }} developer(s) · {{ handled.managers|length }} manager(s)</p>{% endif %}</div>
+  {% endif %}
+  <div class="card"><div class="card-h"><h2>Mails go to</h2></div>
+    {% if mails %}<ul class="mails">{% for m in mails %}<li>{{ m }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted small">Nobody gets mails for this project.</p>{% endif %}
+    {% if viewer.may %}<p class="small muted mt8">Set per user in <a href="/admin/users">Users</a>.</p>{% endif %}</div>
+</div>
+{% endblock %}

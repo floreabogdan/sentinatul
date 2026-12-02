@@ -1,0 +1,10 @@
+# Logs shipped by the probes of other servers (logs-part5), written by Sentinel to
+# data/remote-logs/<server slug>/syslog/<source>-<day>.log. The archive/ subfolder (gzip) does not match.
+# The time machine makes CrowdSec use the line's own time: batches arrive up to a few minutes late.
+source: file
+filenames:
+  - /remote-logs/*/syslog/*.log
+poll_without_inotify: false
+use_time_machine: true
+labels:
+  type: syslog

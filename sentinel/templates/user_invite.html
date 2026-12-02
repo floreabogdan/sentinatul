@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, role with context %}
+{% block title %}Invite someone{% endblock %}
+{% import "_roles.html" as R with context %}
+{% from "_ptable.html" import ptable with context %}
+{% block content %}
+<div class="sv adm">
+<div class="head">
+  <div><div class="eyebrow">Administration · Users</div><h1>Invite someone</h1>
+    <p class="lead">Three short steps. Nothing is created until you press Send.</p></div>
+  <div class="head-acts"><a class="btn ghost" href="/admin/users">{{ ic('x') }} Cancel</a></div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('alert' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+
+<form method="post" action="/admin/users/invite" class="wiz adm-end-4 sec" data-wizard>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <ol class="stepper card">
+    <li class="on"><span class="n">1</span><div><b>Who</b><span>username and e-mail</span></div></li>
+    <li><span class="n">2</span><div><b>Access</b><span>servers, role, projects</span></div></li>
+    <li><span class="n">3</span><div><b>Review &amp; send</b><span>one link, valid {{ hours }} hours</span></div></li>
+  </ol>
+
+  <div class="card">
+    <div class="step-panel on">
+      <div class="step-h"><h2>Who are you inviting?</h2><p>They choose their own password and pair an authenticator app when they open the link.</p></div>
+      <div class="form-grid">
+        <label class="field"><span>Username</span><input class="inp" name="username" required pattern="[a-z0-9][a-z0-9._\-]{1,31}" placeholder="e.g. adrian.p" autocomplete="off"><small>Shown next to what they do. Lowercase, no spaces.</small></label>
+        <label class="field"><span>E-mail</span><input class="inp" name="email" type="email" placeholder="name@redwood.example" autocomplete="off"><small>{% if mail_ok %}We mail the link here; their alerts go here too.{% else %}The mail server is not configured: you get the link to send yourself.{% endif %}</small></label>
+      </div>
+    </div>
+
+    <div class="step-panel">
+      <div class="step-h"><h2>What may they see?</h2><p>Pick a role on each server they need. A viewer sees only the projects ticked; a developer acts only on them. You can change both later on the person's page.</p></div>
+      <p class="row between small sec-s"><span class="muted">Leave a server on "no access" to skip it.</span><a class="adm-th-help" href="/admin/roles" data-drawer="roles-drawer">{{ ic('help', 's') }} <span>what can each role do?</span></a></p>
+      <div class="stack">
+      {% for x in invite_servers %}
+      <section class="card flush adm-scard">
+        <div class="adm-srow-h">
+          <span class="who-cell"><span class="tile sm">{{ ic('server', 's') }}</span><span><b>{{ x.s.name or x.s.slug }}</b><span class="sub">{{ x.s.slug }} · {{ projects[x.s.id]|length }} projects</span></span></span>
+          <span class="row g6"><label class="small muted" for="inv-role-{{ x.s.id }}">Role</label>
+          <select class="inp sm" id="inv-role-{{ x.s.id }}" name="roles" aria-label="role on {{ x.s|srvlabel }}">
+            <option value="{{ x.s.id }}:none">no access</option>{% for r in roles %}<option value="{{ x.s.id }}:{{ r }}">{{ r }}</option>{% endfor %}</select></span>
+        </div>
+        <details class="adm-pdet"><summary class="small">Projects on {{ x.s|srvlabel }} <span class="dim">· a viewer sees only these; a developer's own projects</span></summary>
+          <div class="adm-ticks pad-x">
+            <label class="check-l"><input type="checkbox" name="proj" value="{{ x.s.id }}:*"> <b>All projects</b> <span class="dim small">and the new ones</span></label>
+            <label class="check-l"><input type="checkbox" name="proj" value="{{ x.s.id }}:server"> Host: SSH, attacks, host checks</label>
+          </div>
+          {{ ptable(x.s.id, [], 'proj', 'Projects on ' ~ (x.s|srvlabel), x.s.id ~ ':') }}
+        </details>
+      </section>
+      {% endfor %}
+      </div>
+    </div>
+
+    <div class="step-panel">
+      <div class="step-h"><h2>Review and send</h2><p>Go back to change anything. When you press Send:</p></div>
+      <div class="adm-plain">
+        <div>{{ ic('mail', 'yes') }}<div>{% if mail_ok %}The link is mailed to the address you gave, and shown to you{% else %}You get the link on the next page, to copy and send yourself{% endif %}<span class="s">It works once, for {{ hours }} hours. Unused links wait under Users → Pending invitations.</span></div></div>
+        <div>{{ ic('lock', 'yes') }}<div>They pick their own password and pair an authenticator app<span class="s">You never see either of them.</span></div></div>
+        <div>{{ ic('server', 'yes') }}<div>They see only the servers you gave them a role on<span class="s">Nothing exists for them until they open the link.</span></div></div>
+      </div>
+    </div>
+
+    <div class="wiz-foot">
+      <button type="button" class="btn" data-back>{{ ic('arrow-left', 's') }} Back</button>
+      <span class="hint">Nothing is saved until you press Send.</span>
+      <button type="button" class="btn primary right adm-not-last" data-next>Continue {{ ic('arrow', 's') }}</button>
+      <button type="submit" class="btn primary right adm-when-last">{{ ic('send', 's') }} Send invitation</button>
+    </div>
+  </div>
+</form>
+</div>
+{{ R.drawer() }}
+{% endblock %}

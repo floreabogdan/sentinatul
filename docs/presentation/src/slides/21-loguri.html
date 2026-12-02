@@ -1,0 +1,32 @@
+<section class="slide" data-chapter="Proiecte" data-flow="colectare">
+  <div class="kicker">citiri la cerere</div>
+  <h2>Logul unui container, fără SSH</h2>
+  <div class="swap grow">
+    <ol class="steps">
+      <li class="frag" data-step="1"><span class="n">1</span><b>Ceri ultimele linii</b><span>între 100 și 1000, dintr-un container al proiectului</span></li>
+      <li class="frag" data-step="1"><span class="n">2</span><b>Sonda le citește</b><span>la următorul ei apel către Sentinel, în cel mult un minut</span></li>
+      <li class="frag" data-step="2"><span class="n">3</span><b>Secretele sunt mascate</b><span>pe server, înainte să plece: parole, cookie-uri, token-uri</span></li>
+      <li class="frag" data-step="2"><span class="n">4</span><b>AI-ul explică eroarea</b><span>din cel mult 40 de linii alese de tine</span></li>
+    </ol>
+    <figure class="shot fill frag" data-step="3"><img data-shot="project-logs" alt="Tabul Logs: ultimele linii din logul unui container, cu parolele mascate"></figure>
+  </div>
+  <p class="foot">Doar citire, și doar dacă serverul o permite în configul lui local. <span class="muted">Fiecare citire rămâne în jurnalul de audit.</span></p>
+  <aside class="details">
+    <h3>Cele trei citiri</h3>
+    <ul>
+      <li><b>tail</b>: ultimele linii din logul unui container. <b>collect</b>: „trimite acum un audit sau un inventar proaspăt”. <b>datastore</b>: verificările din baza de date (slide-ul „Verificări în MySQL și Redis”).</li>
+      <li>Fiecare merge doar dacă e trecută în <code>"reads"</code> în config.json-ul de pe server. O sondă fără root răspunde doar la collect, în 5 minute, și nu poate citi logurile containerelor.</li>
+      <li>Cât timp cineva se uită la pagină, sonda întreabă din nou la câteva secunde.</li>
+    </ul>
+    <cite>probe/CHANGELOG.md:16 · sentinel/reads.py:1-5, :19-22 · sentinel/readkinds.py:1-3, :13, :64 · sentinel/logsview.py:12-14</cite>
+    <h3>Limite</h3>
+    <ul>
+      <li>Răspunsul sondei e tratat ca nesigur: fiecare cheie, tip și lungime e verificată, fiecare linie e curățată încă o dată la Sentinel.</li>
+      <li>O citire nepreluată în 10 minute expiră; rândurile se șterg după o oră. Citirea unui log intră în audit cel mult o dată la 5 minute pe om, server și container.</li>
+    </ul>
+    <cite>sentinel/readkinds.py:1-3 · sentinel/reads.py:20-21 · sentinel/logsview.py:1-4, :15</cite>
+    <h3>Erorile aplicației</h3>
+    <p>Sonda grupează erorile din logurile aplicației în „semnături”. O semnătură apărută după prima captură, ajunsă la 3 apariții, devine o singură dată eveniment „eroare nouă”.</p>
+    <cite>sentinel/liveerrors.py:1-2, :16</cite>
+  </aside>
+</section>

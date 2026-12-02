@@ -1,0 +1,9 @@
+[Unit]
+Description=Sentinel probe updater: start when the probe hands over a verified release
+
+[Path]
+PathExists=/opt/sentinel-probe/state/update/ready
+Unit=sentinel-probe-update.service
+
+[Install]
+WantedBy=paths.target

@@ -1,0 +1,12 @@
+{% extends "project/_base.html" %}
+{% from "_ai.html" import aibox with context %}
+{% from "project/_logpre.html" import logpre %}
+{#- One log error explained by the local model (plan 08, kind why): the text and the lines it was asked about.
+    Context: routes/aiproj.py why_page. -#}
+{% block tab %}
+{{ aibox(v, title="Error explanation", what="Explain") }}
+<div class="card mt20">
+  <div class="card-h"><h2>The lines</h2>{% if why_container %}<span class="sub">{{ why_container }}</span>{% endif %}<a class="more" href="{{ L.project(slug, key, 'logs') }}">Back to Logs</a></div>
+  {{ logpre(why_lines) }}
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, role with context %}
+{% import "_roles.html" as R with context %}
+{% block title %}Roles & permissions{% endblock %}
+
+
+{% block content %}
+<div class="sv adm">
+<div class="head">
+  <div><div class="eyebrow">Administration · People</div><h1>Roles &amp; permissions</h1>
+    <p class="lead">A role is given per server: the same person can be a manager on one server and a viewer on another.</p></div>
+  <div class="head-acts"><a class="btn" href="/admin/users">{{ ic('users') }} Users</a></div>
+</div>
+
+{{ R.body() }}</div>
+{% endblock %}

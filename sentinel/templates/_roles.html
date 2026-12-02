@@ -1,0 +1,51 @@
+{# What each role can do: the Roles & permissions page and the side panel opened from Users, Invite and a user. #}
+{% from "_m2.html" import ic, role with context %}
+{% macro cell(v) -%}
+{%- if v == 'no' %}<span class="adm-no">{{ ic('x', 's') }} no</span>
+{%- elif v == 'yes' %}<span class="adm-yes">{{ ic('check', 's') }} yes</span>
+{%- else %}<span class="adm-part">{{ v }}</span>{% endif -%}
+{%- endmacro %}
+{% macro body(compact=false) %}
+{% set rows = [
+  ('vulns', 'See findings, projects, map and inventory', 'his projects', 'all (toggle: only mine)', 'all'),
+  ('host', 'See host pages: threats, access, hardening', 'only with "Host"', 'read-only', 'yes'),
+  ('accepted', 'Accept a risk', 'no', 'on his projects', 'yes'),
+  ('box', 'Restart or update a container', 'no', "his projects' containers", 'yes'),
+  ('ban', 'Ban an IP, remove an SSH key, other host actions', 'no', 'no', 'yes'),
+  ('ai', 'Ask the AI for a note', '5 per hour', '5 per hour', 'no limit'),
+  ('mail', 'Get mail alerts', 'within his projects', 'what is ticked', 'what is ticked'),
+  ('users', 'Add people to the server, set roles, projects and mail', 'no', 'no', 'yes'),
+  ('user-plus', 'Invite people', 'no', 'no', 'to this server, any role'),
+  ('inbox', 'Ask for access to another server', 'no', 'yes', 'yes'),
+  ('key', 'Probe key and server settings', 'no', 'no', 'read, new key with 2FA code'),
+  ('audit', 'Read the audit log', 'his own rows', 'his own rows', 'this server and his own'),
+] %}
+<div class="grid {{ 'g1' if compact else 'g3' }} sec-s">
+  <div class="card adm-rcard"><div class="row g8">{{ role('viewer') }}</div><p class="small muted">Reads. Sees only the projects ticked for them; the host only with "Host". A client is always a viewer.</p></div>
+  <div class="card adm-rcard"><div class="row g8">{{ role('developer') }}</div><p class="small muted">Works on projects: sees every project (with an "only mine" toggle), accepts risks and updates containers on his own.</p></div>
+  <div class="card adm-rcard"><div class="row g8">{{ role('manager') }}</div><p class="small muted">Runs the server: people, roles and mail, host actions, approving requests, pausing the probe with 2FA.</p></div>
+</div>
+
+<section class="card flush sec">
+  <div class="card-h"><span class="tile sm">{{ ic('help', 's') }}</span><h2>What each role can do on a server</h2></div>
+  <div class="scroll-x"><table class="t adm-rmx">
+    <thead><tr><th></th><th>viewer</th><th>developer</th><th>manager</th></tr></thead>
+    <tbody>{% for icon, what, v, d, m in rows %}
+      <tr><td><span class="who-cell"><span class="tile sm">{{ ic(icon, 's') }}</span>{{ what }}</span></td><td>{{ cell(v) }}</td><td>{{ cell(d) }}</td><td>{{ cell(m) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <p class="small muted pad">The owner account ({{ owner_email }}) sees every server, adds servers, and alone changes e-mails, resets passwords or 2FA and deletes users.</p>
+</section>
+{% endmacro %}
+
+{% macro drawer() %}
+<aside class="drawer" id="roles-drawer" role="dialog" aria-modal="true" aria-labelledby="roles-drawer-h" hidden>
+  <div class="drawer-back" data-drawer-close></div>
+  <div class="drawer-in">
+    <div class="drawer-h"><span class="tile sm">{{ ic('help', 's') }}</span><div><h2 id="roles-drawer-h">Roles &amp; permissions</h2><span class="sub">a role is given per server; what you typed stays as it is</span></div>
+      <a class="small ml-auto" href="/admin/roles">open as a page</a>
+      <button class="btn sm ghost" type="button" data-drawer-close aria-label="Close">{{ ic('x', 's') }}</button></div>
+    <div class="drawer-b">{{ body(true) }}</div>
+  </div>
+</aside>
+{% endmacro %}

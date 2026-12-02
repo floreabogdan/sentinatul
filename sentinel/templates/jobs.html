@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% set css = ['home', 'server'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% set words = {'queued': 'Waiting', 'running': 'Running', 'done': 'Done', 'failed': 'Failed'} %}
+{% set tones = {'queued': '', 'running': ' info', 'done': ' good', 'failed': ' bad'} %}
+{% block title %}Jobs{% endblock %}
+{% block crumbs %}<b>Jobs</b>{% endblock %}
+{% block content %}
+<div class="sv" data-jobs-page data-last="{{ rows[0].id if rows else 0 }}">
+  <div class="head"><div><div class="eyebrow">Across servers</div><h1>Jobs</h1>
+    <p class="lead">Long work and how far it is: exposure checks, rescans and approved actions. Jobs are kept for 14 days.</p></div></div>
+  <section class="card{{ ' flush' if rows }}">
+  {% if not rows %}{{ empty('activity', 'No jobs yet', 'A job shows up here when an exposure check, a rescan or an approved action starts.') }}
+  {% else %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>Job</th><th>Server</th><th>Progress</th><th>State</th>{% if staff %}<th>Started by</th>{% endif %}<th class="r">Started</th></tr></thead>
+    <tbody>
+    {% for j in rows %}
+    <tr data-job-row="{{ j.id }}" data-state="{{ j.state }}">
+      <td class="main" data-l="Job">{{ j.label }}<span class="sub" data-job-step="{{ j.id }}">{{ j.step }}</span></td>
+      <td class="small nowrap" data-l="Server">{% if j.slug %}<a href="/s/{{ j.slug }}/">{{ j.server }}</a>{% else %}<span class="muted">All servers</span>{% endif %}</td>
+      <td class="nowrap" data-l="Progress">{% if j.total %}<progress class="job-bar" data-job="{{ j.id }}" value="{{ j.done }}" max="{{ j.total }}" aria-label="Progress of this job"></progress>
+        <span class="small muted" data-job-count="{{ j.id }}">{{ j.done }} of {{ j.total }}</span>{% else %}<span class="muted">No steps</span>{% endif %}</td>
+      <td data-l="State"><span class="chip{{ tones.get(j.state, '') }}" data-job-state="{{ j.id }}">{{ words.get(j.state, j.state) }}</span><span class="sub" data-job-msg="{{ j.id }}">{{ j.message }}</span></td>
+      {% if staff %}<td class="small" data-l="Started by">{{ j.by_user or 'Sentinel' }}</td>{% endif %}
+      <td class="r end small nowrap" data-l="Started">{{ j.started_at[:16] | replace('T', ' ') }} UTC</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+  </section>
+</div>
+{% endblock %}

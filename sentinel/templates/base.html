@@ -1,0 +1,148 @@
+{% from "_m2.html" import ic, navi with context %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark">
+  <title>{% block title %}Sentinel{% endblock %} · Sentinel</title>
+  <link rel="icon" href="/static/img/sentinel-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/v2/app.css?v={{ asset_v }}">
+  {% for f in (css or []) %}<link rel="stylesheet" href="/static/v2/{{ f }}.css?v={{ asset_v }}">
+  {% endfor %}<script src="/static/v2/app.js?v={{ asset_v }}"></script>
+  {% for f in (js or []) %}<script src="/static/v2/{{ f }}.js?v={{ asset_v }}" defer></script>
+  {% endfor %}
+  {% if user and user.session_token and shell.space %}<script src="/static/v2/live.js?v={{ asset_v }}" defer></script>{% endif %}
+  {% if reload_every %}<noscript><meta http-equiv="refresh" content="{{ reload_every }}"></noscript>{% endif %}
+</head>
+<body>
+{% if user and user.session_token and shell.space %}
+{% set sv = shell.server %}
+<div class="app">
+<aside class="side" aria-label="Main menu">
+  <a class="brand" href="/" data-test="brand"><img src="/static/img/sentinel-mark.svg" alt=""><span><b>sentinel</b><small>security</small></span></a>
+
+  {% if shell.space == 'admin' %}
+  <a class="ctx" href="/"><span class="tile sm">{{ ic('arrow-left', 's') }}</span><span class="ctx-t"><b>Administration</b><span>back to Sentinel</span></span></a>
+  {% else %}
+  <button type="button" class="ctx" data-pop="ctx-pop" aria-haspopup="true" aria-expanded="false" aria-label="Switch server">
+    {% if sv %}<span class="tile sm red">{{ ic('server', 's') }}</span><span class="ctx-t"><b>{{ sv.name or sv.slug }}</b><span>{{ sv.alias or sv.slug }} · you: {{ 'owner' if shell.superuser else (shell.role or 'viewer') }}</span></span>
+    {% else %}<span class="tile sm blu">{{ ic('fleet', 's') }}</span><span class="ctx-t"><b>{{ 'All servers' if (shell.servers|length) > 1 else 'Your work' }}</b><span>{{ shell.servers|length }} server{{ '' if (shell.servers|length) == 1 else 's' }}</span></span>{% endif %}
+    {{ ic('updown', 's') }}
+  </button>
+  <div class="pop left menu" id="ctx-pop">
+    <a href="/"{% if not sv %} class="on"{% endif %}>{{ ic('home') }} Home {% if not sv %}{{ ic('check', 's chk') }}{% endif %}</a>
+    {% if shell.servers %}<div class="pop-sec">Your servers</div>{% endif %}
+    {% for o in shell.servers %}<a href="{{ su(o, shell.section or '/') }}"{% if sv and o.id == sv.id %} class="on"{% endif %}>{{ ic('server', 's') }}<span class="ctx-n"><b title="{{ o.name or o.slug }}">{{ o.name or o.slug }}</b>{% if o.alias and o.alias != (o.name or o.slug) %}<small>{{ o.alias }}</small>{% endif %}</span>{% if sv and o.id == sv.id %} {{ ic('check', 's chk') }}{% endif %}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if shell.toggle %}
+  <div class="seg scope" role="group" aria-label="Projects shown">
+    <a href="{{ qs(request, scope='mine') }}"{% if not shell.show_all %} class="on" aria-current="true"{% endif %}>Only mine</a>
+    <a href="{{ qs(request, scope='all') }}"{% if shell.show_all %} class="on" aria-current="true"{% endif %}>All projects</a>
+  </div>
+  {% endif %}
+
+  <nav class="nav" aria-label="{{ shell.space|title }} menu">
+  {% for g in shell.menu %}
+    {% if g.label %}<div class="grp">{{ g.label }}</div>{% endif %}
+    {% for item in g.items %}
+      {% if item.key.startswith('srv:') %}<a href="{{ item.url }}" class="srv" data-nav="{{ item.key }}" data-tip="{{ item.label }}"><span class="dot {{ item.dot }}"></span><span class="lbl">{{ item.label }}</span>{% if item.badge %}<span class="cnt-pill {{ item.tone }}">{{ item.badge }}</span>{% endif %}</a>
+      {% else %}{{ navi(item, shell.active) }}{% endif %}
+    {% endfor %}
+  {% endfor %}
+  </nav>
+  {% if shell.views %}
+  <nav class="nav sviews" aria-label="Saved views" data-test="saved-views">
+    <div class="grp">Saved views</div>
+    {% for v in shell.views %}<a href="{{ v.url }}" data-tip="{{ v.name }}"{% if v.on %} class="on" aria-current="page"{% endif %}>{{ ic('pin') }}<span class="lbl">{{ v.name }}</span></a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+
+  <div class="side-foot">
+    {% if shell.settings_url %}<nav class="nav" aria-label="Server settings"><a href="{{ shell.settings_url }}" data-nav="settings" data-tip="Server settings"{% if shell.active == 'settings' %} class="on" aria-current="page"{% endif %}>{{ ic('gear') }}<span class="lbl">Server settings</span></a></nav>{% endif %}
+    <button type="button" class="collapse-btn" data-collapse data-tip="Expand menu">{{ ic('panel') }}<span class="lbl">Collapse menu</span></button>
+  </div>
+</aside>
+
+<div class="main">
+  <header class="top">
+    <button type="button" class="icon-btn burger" data-burger aria-label="Menu">{{ ic('menu') }}</button>
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="/" title="Home" aria-label="Home" data-test="crumb-home">{{ ic('home') }}</a>
+      {% for label, href in shell.crumbs or [] %}<a href="{{ href }}">{{ label }}</a>{% endfor %}
+      {%- block crumbs %}<b>{{ self.title() }}</b>{% endblock %}
+    </nav>
+    <span class="sp"></span>
+    <button type="button" class="kbar" data-palette aria-label="Search or jump to">{{ ic('search', 's') }}<span>Search or jump to…</span><kbd>Ctrl K</kbd></button>
+    {% if shell.scan %}<span class="chip scan{{ ' warn' if shell.stale else '' }}" title="Latest scan of this server">{{ ic('eol') }} Scanned {{ shell.scan }}</span>{% endif %}
+    <div class="rel">
+      <button type="button" class="icon-btn" data-pop="bell-pop" aria-haspopup="true" aria-expanded="false" aria-label="Waiting for you" data-test="bell">{{ ic('bell') }}{% if shell.bell %}<span class="badge">{{ shell.bell|length }}</span>{% endif %}</button>
+      <div class="pop" id="bell-pop">
+        <div class="pop-h"><b>Waiting for you</b><a href="/">Open Today</a></div>
+        {% for b in (shell.bell or [])[:8] %}
+        <div class="pop-item bell-i"><a class="bell-a" href="{{ b.url }}"><span class="tile sm {{ b.tone }}">{{ ic(b.icon, 's') }}</span><div><div class="t">{{ b.title }}</div><div class="s"><span class="why {{ b.why_c }}">{{ b.why }}</span>{% for x in b.bits if x %} · {{ x }}{% endfor %}</div></div></a>
+          {% if b.key %}<form method="post" action="/inbox/state" class="bell-f"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ b.key }}"><input type="hidden" name="next" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}"><button class="icon-btn xs" name="state" value="snoozed" title="Snooze for a day" aria-label="Snooze for a day">{{ ic('clock', 's') }}</button><button class="icon-btn xs" name="state" value="done" title="Done, hide it" aria-label="Done, hide it">{{ ic('check', 's') }}</button></form>{% endif %}</div>
+        {% else %}
+        <div class="pop-empty">{{ ic('check') }} Nothing is waiting for you.</div>
+        {% endfor %}
+        <div class="pop-f">{% if (shell.bell or [])|length > 8 %}<a href="/">{{ shell.bell|length - 8 }} more on Today</a> · {% endif %}<a href="/me#mail">Notification settings</a></div>
+      </div>
+    </div>
+    {% if shell.settings_url %}<a class="icon-btn{{ ' open' if shell.active == 'settings' }}" href="{{ shell.settings_url }}" title="Server settings" aria-label="Server settings" data-test="gear">{{ ic('gear') }}</a>{% endif %}
+    <div class="rel">
+      <button type="button" class="avatar-btn" data-pop="me-pop" aria-haspopup="true" aria-expanded="false" aria-label="Account" data-test="avatar"><span class="avatar">{{ user.username[:2]|upper }}</span></button>
+      <div class="pop narrow menu" id="me-pop">
+        <div class="who"><b>{{ user.username }}</b><span>{{ 'owner' if shell.superuser else (shell.role or 'member') }}{% if user.email %} · {{ user.email }}{% endif %}</span></div>
+        <a href="/me">{{ ic('user') }} My account</a>
+        <a href="/me#mail">{{ ic('mail') }} My mail alerts</a>
+        {% if shell.admin_url %}<hr><a href="{{ shell.admin_url }}" data-test="admin-link">{{ ic('sliders') }} Administration</a>{% endif %}
+        <hr>
+        <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">{{ ic('logout') }} Sign out</button></form>
+      </div>
+    </div>
+  </header>
+  <main class="content">
+    {% if shell.denied %}<div class="note bad">{{ shell.denied }}</div>{% endif %}
+    {% if running_now %}{% set rj = running_now.job %}
+    <section class="run-now" data-running aria-label="Unfinished jobs">
+      <span class="chip{{ ' info' if rj.state == 'running' else '' }}">{{ ic('activity', 's') }}<span>{{ 'Running now' if rj.state == 'running' else 'Waiting' }}</span></span>
+      <a href="/jobs">{{ rj.label }}</a>{% if rj.server %}<span class="sub">{{ rj.server }}</span>{% endif %}
+      <span class="sub" data-job-step="{{ rj.id }}">{{ rj.step }}</span>
+      {% if rj.total %}<progress class="job-bar" data-job="{{ rj.id }}" value="{{ rj.done }}" max="{{ rj.total }}" aria-label="Progress of this job"></progress>
+      <span class="small muted" data-job-count="{{ rj.id }}">{{ rj.done }} of {{ rj.total }}</span>{% endif %}
+      <span class="sub" data-job-msg="{{ rj.id }}">{{ rj.message }}</span>
+      {% if running_now.n > 1 %}<a href="/jobs">{{ running_now.n - 1 }} more</a>{% endif %}
+    </section>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</div>
+
+<div class="scrim nav"></div>
+<div class="scrim" id="palette">
+  <div class="palette" role="dialog" aria-label="Search or jump to">
+    <label class="q">{{ ic('search') }}<input type="search" placeholder="Jump to a page, server or project, or search CVE, package, IP…" aria-label="Search"><kbd>Esc</kbd></label>
+    {% for sec in shell.palette or [] %}
+    <div class="pop-sec">{{ sec.label }}</div>
+    {% for e in sec['items'] %}<a class="pop-item" href="{{ e.url }}" data-q="{{ e.title }} {{ e.sub }}"><span class="tile sm">{{ ic(e.icon, 's') }}</span><div><div class="t">{{ e.title }}</div><div class="s">{{ e.sub }}</div></div></a>
+    {% endfor %}{% endfor %}
+    <div data-palette-data></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+{% else %}
+<main class="auth2">
+  <div class="auth2-in">
+    <a class="auth2-brand" href="/login"><img src="/static/img/sentinel-mark.svg" alt=""><span><b>sentinel</b><small>security</small></span></a>
+    {% block auth %}{% endblock %}
+  </div>
+</main>
+{% endif %}
+</body>
+</html>

@@ -1,0 +1,14 @@
+[Unit]
+Description=Sentinel remote scan (Trivy over uploaded probe inventories, offline) + import
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=dev
+Group=redwood
+Nice=15
+IOSchedulingClass=idle
+ExecStart=/var/www/utils/sentinel/deploy/sentinel-remote-scan.sh
+# up to 1h waiting for the nightly scan's lock (deploy/sentinel-remote-scan.sh) + 1h scanning
+TimeoutStartSec=2h

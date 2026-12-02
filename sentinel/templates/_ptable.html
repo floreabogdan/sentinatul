@@ -1,0 +1,19 @@
+{# The projects of a server as a table to tick: role (viewer/developer projects), mail, invitation.
+   Needs `projects` {server id: members.project_rows(...)}; `prefix` goes before each value ("3:" in the invite). #}
+{% macro ptable(sid, picked, name, caption, prefix='') %}
+<div class="scroll-x"><table class="t adm-ptab">
+  <caption class="sr-only">{{ caption }}</caption>
+  <thead><tr><th class="adm-ck"></th><th>Project</th><th>Domains</th><th>Risk</th><th>Who else sees it</th></tr></thead>
+  <tbody>
+  {% for p in projects[sid] %}
+  <tr>
+    <td class="adm-ck"><input type="checkbox" name="{{ name }}" value="{{ prefix }}{{ p.key }}" id="{{ name }}-{{ sid }}-{{ loop.index }}" {% if p.key in picked or (prefix ~ p.key) in picked %}checked{% endif %} aria-label="{{ p.name }}"></td>
+    <td><label for="{{ name }}-{{ sid }}-{{ loop.index }}"><b>{{ p.name }}</b></label><span class="sub mono">{{ p.path }}{% if p.containers %} · {{ p.containers }} container{{ 's' if p.containers != 1 }}{% endif %}</span></td>
+    <td class="small">{% for d in p.urls %}<span class="mono">{{ d }}</span>{% if not loop.last %}<br>{% endif %}{% else %}{% for d in p.internal %}<span class="mono dim" title="only inside the server">{{ d }}</span>{% if not loop.last %}<br>{% endif %}{% else %}<span class="dim">none found</span>{% endfor %}{% endfor %}{% if p.n_urls > 3 %} <span class="dim">+{{ p.n_urls - 3 }}</span>{% endif %}</td>
+    <td class="nowrap"><span class="rpill {{ p.level or '' }}">{{ '{:,}'.format(p.score|int) }}</span> <span class="dim small">P1 {{ p.counts[1] or 0 }} · P2 {{ p.counts[2] or 0 }}</span></td>
+    <td class="small">{% for x in p.people[:4] %}<span class="tag{{ ' mgr' if x.role == 'manager' else ' dev' if x.role == 'developer' }}">{{ x.name }}</span> {% endfor %}{% if p.people|length > 4 %}<span class="dim">+{{ p.people|length - 4 }}</span>{% endif %}{% if not p.people %}<span class="dim">only the owner</span>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="muted small">No projects found on this server yet.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}

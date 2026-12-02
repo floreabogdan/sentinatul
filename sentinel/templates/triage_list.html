@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% import "_triage.html" as tri_m with context %}
+{% block title %}Triage{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Follow up · {{ shell.server|srvlabel }}</div>
+    <h1>Triage</h1>
+    <p class="lead">What needs a look: the events of the last 14 days that were worth a mail and have no status yet (<b>New</b>), and everything someone took up. Give an event a status when you have looked at it.</p>
+  </div>
+  <div class="head-acts">
+    <nav class="seg" aria-label="Whose items"><a{% if not mine %} class="on" aria-current="page"{% endif %} href="{{ qs(request, mine=None) }}">Everyone</a><a{% if mine %} class="on" aria-current="page"{% endif %} href="{{ qs(request, mine=1) }}">Mine</a></nav>
+  </div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec">{{ flash.msg }}</div>{% endif %}
+{% set links = {} %}{% for s in ['new', 'investigating', 'resolved', 'false_positive'] %}{% set _ = links.update({s: qs(request, triage=s)}) %}{% endfor %}
+{{ tri_m.bar(counts, links, status, qs(request, triage=None), 'items') }}
+
+{% if can_set %}<form method="post" action="{{ u('/triage/bulk') }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">{% endif %}
+<section class="card flush">
+  {% if items %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr>{% if can_set %}<th></th>{% endif %}<th>Status</th><th class="main">What</th><th>Severity</th><th>Owner</th><th>Last change (UTC)</th></tr></thead>
+    <tbody>
+    {% for i in items %}
+    <tr>
+      {% if can_set %}<td class="lead pick"><input type="checkbox" name="ids" value="{{ i.object_kind }}:{{ i.object_ref }}" aria-label="Select {{ i.title }}"><input type="hidden" name="listed" value="{{ i.object_kind }}:{{ i.object_ref }}"></td>{% endif %}
+      <td class="nowrap">{{ tri_m.chip(i.status) }}</td>
+      <td class="main{{ ' beside' if can_set }}"><a class="tt" href="{{ u(i.href) }}"><b>{{ i.title }}</b></a><span class="sub">{{ 'Event' if i.object_kind == 'event' else 'Alert' }} · {{ i.when[:16]|replace('T', ' ') }} UTC</span></td>
+      <td class="small nowrap"{% if i.severity %} data-l="Severity"{% endif %}>{{ i.severity or '' }}</td>
+      <td class="small nowrap"{% if i.owner %} data-l="Owner"{% endif %}>{{ i.owner or '' }}</td>
+      <td class="small nowrap"{% if i.updated_at %} data-l="Changed"{% endif %}>{{ (i.updated_at or '')[:16]|replace('T', ' ') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {{ empty('flag', 'Nothing here', ('Nothing of yours waits for a look' if mine else 'Nothing waits for a look') ~ (' with this status' if status else '') ~ '.', qs(request, mine=None, triage=None) if (mine or status) else none, 'Show everything' if (mine or status) else none) }}
+  {% endif %}
+  {% if can_set and items %}
+  <div class="pad vu-acc">
+    <label class="field"><span>Set status</span><select class="inp" name="status">{% for s in statuses %}{% if s != 'new' %}<option value="{{ s }}">{{ labels[s] }}</option>{% endif %}{% endfor %}</select></label>
+    <button class="btn" type="submit">On the selected</button>
+    <button class="btn" type="submit" name="all" value="1">On all {{ items|length }} listed</button>
+  </div>
+  {% endif %}
+</section>
+{% if can_set %}</form>{% endif %}
+</div>
+{% endblock %}

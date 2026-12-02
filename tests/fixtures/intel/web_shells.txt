@@ -1,0 +1,10 @@
+# Copyright (c) 2014-2026 Maltrail developers (https://github.com/stamparm/maltrail/)
+# See the file 'LICENSE' for copying permission
+# Reference: https://github.com/emposha/PHP-Shell-Detector
+# Reference: https://github.com/ismailtasdelen/shell-backdoor-list/tree/master/shell/asp
+# Reference: https://twitter.com/killamjr/status/1191923979549921280
+/wso.php
+/webshell/shell.php
+/aspnet_client/0q1iS7mn.aspx
+r57.biz
+podathon.org/shell/

@@ -1,0 +1,24 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, cnts, score, empty, vtable, person with context %}
+{#- one line per port number: "0.0.0.0:80, :::80" (IPv4 and IPv6 of the same port) reads as "80" -#}
+{% macro ports(lst) %}{% set seen = [] %}{% for p in lst %}{% set n = (p|string).rsplit(':', 1)[-1] %}{% if n not in seen %}{% set _ = seen.append(n) %}{% endif %}{% endfor %}{% if seen %}<span title="{{ lst|join(', ') }}">{{ seen|join(', ') }}</span>{% else %}–{% endif %}{% endmacro %}
+{% block tab %}
+{% set lives = live_sites(hub) %}{% include "project/_live_sites.html" %}
+<div class="grid g2">
+  <div class="card"><div class="card-h"><h2>Exposure</h2>{% if a.exposed %}<span class="tag pub right">public</span>{% else %}<span class="tag right">internal</span>{% endif %}</div>
+    <div class="kv">
+      <span class="k">Sites</span><span>{% for h in a.vhosts %}{% if exp and h in exp.sites %}<a href="{{ L.site(slug, h) }}">{{ h }}</a>{% else %}{{ h }}{% endif %} <a href="https://{{ h }}" rel="noreferrer" target="_blank" title="Open the site" aria-label="Open {{ h }}">{{ ic('external', 's') }}</a>{% if not loop.last %}<br>{% endif %}{% else %}{% if not a.vhosts_internal %}<span class="dim">none</span>{% endif %}{% endfor %}
+        {% for h in a.vhosts_internal %}<div>{% if exp and h in exp.sites %}<a href="{{ L.site(slug, h) }}">{{ h }}</a>{% else %}{{ h }}{% endif %} <span class="tag" title="read from the container's web server config; no published port or host proxy leads to it">configured, not reachable from outside</span></div>{% endfor %}</span>
+      <span class="k">Public ports</span><span class="mono">{{ ports(a.public_ports) }}{% if a.public_ports %} <span class="muted small">open to every address</span>{% endif %}</span>
+      <span class="k">Local ports</span><span class="mono">{{ ports(a.local_ports) }}{% if a.local_ports %} <span class="muted small">this server only</span>{% endif %}</span>
+      <span class="k">Networks</span><span>{{ a.networks|join(', ') or '–' }}</span>
+      {% if a.magento %}<span class="k">Magento</span><span>{{ a.magento }}</span>{% endif %}
+    </div></div>
+  <div class="card flush"><div class="card-h"><h2>Certificates</h2><span class="sub">for the sites of this project</span></div>
+    {% if certs %}<div class="scroll-x"><table class="t" data-test="certs"><thead><tr><th>Name</th><th>Expires</th><th class="r">Days left</th></tr></thead>
+      <tbody>{% for c in certs %}<tr><td><b>{% if shell.perms.host_view %}<a href="{{ L.cert(slug) }}">{{ c.cn }}</a>{% else %}{{ c.cn }}{% endif %}</b></td><td class="mono small">{{ (c.expires or '')[:10] }}</td>
+        <td class="r num {{ 'c-p1' if c.days_left is not none and c.days_left < 14 }}">{{ c.days_left if c.days_left is not none else '–' }}</td></tr>{% endfor %}</tbody></table></div>
+    {% elif lives.on and lives.rows|selectattr('tls_days', 'number')|list %}{{ empty('lock', 'No certificate file on this server', 'The scan found no certificate file for these sites on the server, so a proxy or another machine holds it. The days left under "Live checks" are read from the site itself.') }}
+    {% else %}{{ empty('lock', 'No certificate', 'No certificate was found for the sites of this project.') }}{% endif %}</div>
+</div>
+{% endblock %}

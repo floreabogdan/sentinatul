@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set css = ['server'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% block title %}Map{% endblock %}
+{% from "_svgmap.html" import node, edge, defs with context %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    {% set srvname = shell.server|srvlabel %}<div class="eyebrow">{{ srvname }}{% if snap.meta.hostname and snap.meta.hostname|lower not in srvname|lower %} · {{ snap.meta.hostname }}{% endif %}</div>
+    <h1>Map</h1>
+    <p class="lead">How traffic gets in, which project serves it, what runs it, down to the host OS and the kernel every container shares. The number on each box is its risk score; click a box to open it.</p>
+  </div>
+  <div class="head-acts"><a class="btn" href="{{ u('/targets') }}">{{ ic('inventory') }} Inventory as a list</a></div>
+</div>
+{% if not m %}
+{{ empty('map', 'No data yet', 'The map is drawn from the first scan of this server.') }}
+{% else %}
+<div class="card mapcard">
+  <div class="mapbar">
+    <span class="lg"><span class="lnk"></span> open to the internet</span>
+    <span class="lg"><span class="lnk ssh"></span> admin access (SSH)</span>
+    <span class="lg"><span class="lnk run"></span> runs</span>
+    <span class="sep"></span>
+    {% for lv, name in [('p1', 'P1'), ('p2', 'P2'), ('p3', 'P3'), ('p4', 'only P4'), ('ok', 'clean'), ('none', 'no data')] %}
+    <span class="lg"><span class="sw bg-{{ lv }}"></span>{{ name }}</span>
+    {% endfor %}
+    <span class="sep"></span>
+    <span class="lg"><span class="sw dash"></span> dashed box = nothing reaches it from outside</span>
+  </div>
+  <svg class="map smap" viewBox="0 0 {{ m.w }} {{ m.h }}" role="img" aria-label="infrastructure map">
+    {{ defs() }}
+    {% for x, h, s in m.cols %}
+    <text class="colh" x="{{ x }}" y="26">{{ h }}</text>
+    <text class="colsub" x="{{ x }}" y="41">{{ s }}</text>
+    {% endfor %}
+    {% for b in m.bands %}
+    <line class="bandl" x1="{{ b.x1 }}" y1="{{ b.y + 22 }}" x2="{{ b.x2 }}" y2="{{ b.y + 22 }}"/>
+    <text class="bandh" x="{{ b.x1 }}" y="{{ b.y + 14 }}">{{ b.title }}</text>
+    <text class="bandsub" x="{{ b.x1 + 14 + b.title|length * 7.4 }}" y="{{ b.y + 14 }}">{{ b.sub }}</text>
+    {% endfor %}
+    {% for e in m.edges %}{{ edge(e) }}{% endfor %}
+    {% for n in m.nodes %}{{ node(n, true) }}{% endfor %}
+  </svg>
+</div>
+{% if m.idle %}
+<section class="card sec">
+  <div class="card-h"><span class="tile sm">{{ ic('folder', 's') }}</span><h2>Projects with nothing running</h2><span class="sub">code on disk, no running container and no lockfile scanned</span></div>
+  <div class="row wrap g8">{% for a in m.idle %}<a class="chip" href="{{ u('/project/' ~ (a.key)) }}">{{ ic('folder', 's') }} {{ a.name }}{% if m.stopped.get(a.key) %} <span class="dim">· {{ m.stopped[a.key] }} stopped</span>{% endif %}</a>{% endfor %}</div>
+</section>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

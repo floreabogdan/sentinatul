@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% set css = ['home', 'server'] %}
+{% from "_m2.html" import ic, cnts, score, empty with context %}
+{% from "_ai.html" import aibox with context %}
+{% block title %}Today{% endblock %}
+{% block crumbs %}<b>Today</b>{% endblock %}
+{% macro qstate(key) %}<form method="post" action="/inbox/state" class="q-f"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="next" value="/">
+  <button class="icon-btn xs" name="state" value="snoozed" title="Snooze for a day" aria-label="Snooze for a day">{{ ic('clock', 's') }}</button><button class="icon-btn xs" name="state" value="snoozed7" title="Snooze for a week" aria-label="Snooze for a week">7d</button><button class="icon-btn xs" name="state" value="done" title="Done, hide it" aria-label="Done, hide it">{{ ic('check', 's') }}</button>
+</form>{% endmacro %}
+{% block content %}
+{% set urgent = items|selectattr('rank', 'equalto', 0)|list %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">{{ now.strftime('%A %-d %b · %H:%M') }}</div>
+    <h1>{{ hello }}, {{ user.username }}</h1>
+    {% if items %}
+    <p class="lead"><b>{{ items|length }} thing{{ '' if items|length == 1 else 's' }}</b> {{ 'is' if items|length == 1 else 'are' }} waiting for you{% if urgent %}, <b class="c-p1">{{ urgent|length }}</b> of them now{% endif %}.{% if srows|length > 1 %} You see {{ srows|length }} servers.{% endif %}</p>
+    {% else %}
+    <p class="lead"><b>Nothing is waiting for you.</b>{% if srows|length > 1 %} {{ srows|length }} servers, none needs you today.{% endif %}</p>
+    {% endif %}
+  </div>
+  <div class="head-acts">
+    {% if visible|length > 1 %}<a class="btn" href="/fleet">{{ ic('fleet') }} Fleet</a>{% endif %}
+    <a class="btn" href="/mine">{{ ic('box') }} My projects</a>
+  </div>
+</div>
+{% if brief and brief.on %}<div class="sec">{{ aibox(brief, "AI: your morning brief", "Write my brief") }}</div>{% endif %}
+
+<div class="grid g-main">
+  <div class="stack">
+    {% if items %}
+    <section class="card flush" data-test="queue">
+      <div class="card-h"><span class="tile sm red">{{ ic('bell', 's') }}</span><h2>Waiting for you</h2><span class="sub">most urgent first</span></div>
+      {% for i in items[:12] %}
+      <div class="q-item link" data-href="{{ i.url }}">
+        <span class="tile {{ i.tone }}">{{ ic(i.icon) }}</span>
+        <div class="grow"><a class="t tt" href="{{ i.url }}">{{ i.title }}</a>
+          <div class="s"><span class="why {{ i.why_c }}">{{ i.why }}</span>{% for b in i.bits if b %}<span class="sepd">{{ b }}</span>{% endfor %}</div>
+          {% if i.held %}<div class="s">{% for h in i.held[:5] %}<span class="sepd">{% if h.url %}<a href="{{ h.url }}">{{ h.title }}</a>{% else %}{{ h.title }}{% endif %}</span>{% endfor %}</div>{% endif %}</div>
+        <div class="acts">
+          {% if i.key %}{{ qstate(i.key) }}{% endif %}
+          <a class="btn sm{{ ' primary' if i.rank == 0 }}" href="{{ i.url }}">{{ i.act }}</a>
+        </div>
+      </div>
+      {% endfor %}
+      {% if items|length > 12 %}<div class="list-foot"><span>{{ items|length - 12 }} more, less urgent.</span>{% if visible|length > 1 %}<a class="more" href="/fleet">Fleet {{ ic('arrow', 's') }}</a>{% endif %}</div>{% endif %}
+    </section>
+    {% else %}
+    <section class="hero calm">
+      <div class="row g14"><span class="tile grn">{{ ic('check') }}</span>
+        <div><h2>All clear</h2><p class="say">No exploited vulnerability, no P1, no attack in the last 24 hours and nothing to approve on what you see.</p></div></div>
+    </section>
+    {% endif %}
+
+    {% if hidden %}
+    <details class="card flush q-hidden" data-test="queue-hidden">
+      <summary class="card-h"><span class="tile sm">{{ ic('clock', 's') }}</span><h2>Snoozed and done</h2><span class="sub">{{ hidden|length }} hidden for you only</span></summary>
+      {% for i in hidden %}
+      <div class="q-item h-mute"><span class="tile sm">{{ ic(i.icon, 's') }}</span>
+        <div class="grow"><a class="t" href="{{ i.url }}">{{ i.title }}</a><div class="s"><span>{{ 'done' if i.state == 'done' else 'snoozed until ' ~ (i.until or '')[:16]|replace('T', ' ') }}</span></div></div>
+        <div class="acts"><form method="post" action="/inbox/state"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ i.key }}"><input type="hidden" name="next" value="/"><button class="btn sm ghost" name="state" value="undo">{{ ic('undo', 's') }} Bring back</button></form></div>
+      </div>
+      {% endfor %}
+    </details>
+    {% endif %}
+
+    <section>
+      <div class="sec-h"><h2>{{ 'Your projects' if assigned else 'Most exposed projects' }}</h2><span class="sub">{{ 'what you are responsible for, worst first' if assigned else 'on the servers you answer for, worst first' }}</span><a class="more" href="/mine">All my projects {{ ic('arrow', 's') }}</a></div>
+      {% if projs %}
+      <div class="grid g2">
+        {% for p in projs %}{% set a = p.a %}
+        <a class="card pcard" href="{{ nav.server_path(p.s.slug, '/project/' ~ (a.key|urlencode)) }}">
+          <div class="top-r"><span class="tile {{ 'red' if a.counts.get(1) else ('org' if a.counts.get(2) else '') }}">{{ ic('box') }}</span><div><div class="nm">{{ a.name }}</div><div class="pth">{{ p.s.name or p.s.slug }}{% if a.path %} · {{ a.path }}{% endif %}</div></div>{{ score(a.score, a.level) }}</div>
+          {{ svg.riskbar(a.counts, top)|safe }}{{ cnts(a.counts) }}
+          <div class="meta"><span>{{ ic('box', 's') }} {{ a.containers|length }} container{{ '' if a.containers|length == 1 else 's' }}</span><span class="c-ok">{{ ic('fix', 's') }} {{ '{:,}'.format(a.fixable) }} fixable</span>{% if a.exposed %}<span class="c-link">{{ ic('globe', 's') }} {{ a.vhosts[0] if a.vhosts else 'public' }}</span>{% endif %}</div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="card">{{ empty('box', 'No project is assigned to you yet', 'A manager of the server picks your projects; until then the servers you see are on the left.') }}</div>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="stack">
+    {% if saved %}
+    <section class="card flush" data-test="saved-views">
+      <div class="card-h"><span class="tile sm">{{ ic('pin', 's') }}</span><h2>Saved views</h2><a class="more" href="/views">Manage {{ ic('arrow', 's') }}</a></div>
+      {% for v in saved[:8] %}
+      <a class="srow s3" href="{{ v.url }}"><span class="dot"></span><span class="nm"><b>{{ v.name }}</b><span>{{ v.page_label }} · {{ v.server or 'all servers' }}{% if v.shared %} · shared{% endif %}</span></span><span class="go">{{ ic('chev-right', 's') }}</span></a>
+      {% endfor %}
+      {% if saved|length > 8 %}<div class="pop-f"><a href="/views">{{ saved|length - 8 }} more</a></div>{% endif %}
+    </section>
+    {% endif %}
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('h-calendar', 's') }}</span><h2>This week</h2><span class="sub">on what you see</span></div>
+      <div class="grid g2">
+        <div><h3>Fixed</h3><div class="row mt8"><b class="big-s c-ok">{{ '{:,}'.format(week.fixed) }}</b><span class="muted small">CVEs</span></div>{{ svg.spark(week.fixed_days, 'ok')|safe }}</div>
+        <div><h3>New urgent</h3><div class="row mt8"><b class="big-s {{ 'c-p1' if week.new else 'c-ok' }}">{{ '{:,}'.format(week.new) }}</b><span class="muted small">P1 + P2</span></div>{{ svg.spark(week.new_days, 'p1')|safe }}</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('activity', 's') }}</span><h2>Latest events</h2></div>
+      {% if events %}
+      <div class="feed h-feed">
+        {% for e in events %}
+        <a class="feed-i" href="{{ e.url }}"><span class="tile sm {{ 'red' if e.severity == 'high' else ('org' if e.severity == 'medium' else '') }}">{{ ic(e.icon, 's') }}</span>
+          <div class="t">{{ e.title|labels }}<div class="muted">{{ e.server }} · {{ e.source }}</div></div><span class="w">{{ e.ts[5:16].replace('T', ' ') }}</span></a>
+        {% endfor %}
+      </div>
+      {% else %}{{ empty('activity', 'Quiet', 'No event on what you see yet.') }}{% endif %}
+    </section>
+
+    {% if srows|length > 1 %}
+    {% set bad = srows|rejectattr('tone', 'equalto', 'ok')|list %}
+    <section class="card flush">
+      <div class="card-h"><span class="tile sm {{ 'grn' if not bad }}">{{ ic('server', 's') }}</span><h2>Servers</h2><span class="sub">{% if bad %}{{ bad|length }} of {{ srows|length }} need work{% else %}all {{ srows|length }} fine{% endif %}</span><a class="more" href="/fleet">Fleet {{ ic('arrow', 's') }}</a></div>
+      {% for r in srows[:6] %}
+      <a class="srow s3" href="{{ nav.server_path(r.s.slug, '/') }}"><span class="dot {{ r.tone }}"></span><span class="nm"><b>{{ r.s.name or r.s.slug }}</b><span>{{ r.bits|join(' · ') }}{% if r.scanned %} · scanned {{ r.scanned[5:16].replace('T', ' ') }}{% endif %}</span></span><span class="go">{{ ic('chev-right', 's') }}</span></a>
+      {% endfor %}
+      {% if srows|length > 6 %}<div class="pop-f"><a href="/fleet">{{ srows|length - 6 }} more servers</a></div>{% endif %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+</div>
+{% endblock %}

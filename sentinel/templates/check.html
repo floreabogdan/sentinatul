@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, events_feed with context %}
+{% import "_triage.html" as tri_m with context %}
+{% from "_ai.html" import aibox with context %}
+{% block title %}{{ c.title }}{% endblock %}
+{% block crumbs %}<a href="{{ shell.back.url }}">{{ shell.back.label }}</a><b>{{ area_name }}</b>{% endblock %}
+{% block content %}
+{% set lv = {'bad': ('bad', 'problem'), 'warn': ('warn', 'warning'), 'good': ('good', 'ok')}[c.level] %}
+<div class="sv">
+<a class="backlink" href="{{ shell.back.url }}">{{ ic('arrow-left', 's') }} {{ shell.back.label }}</a>
+<div class="head">
+  <div>
+    <div class="eyebrow">Check · {{ area_name }}</div>
+    <h1>{{ c.title }}</h1>
+    {% include "_verdict.html" %}
+    <p class="lead"><span class="chip {{ lv[0] }}">{{ lv[1] }}</span>{% if c.muted %} <span class="tag blu">{{ ic('mute', 's') }} muted</span>{% endif %}{% if c.detail %} {{ c.detail }}{% endif %}</p>
+  </div>
+</div>
+
+<div class="grid g-main">
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('help', 's') }}</span><h2>What is checked</h2></div>
+    <p>{{ what or 'A rule over the hourly host audit.' }}</p>
+    <dl class="kv">
+      <dt>Last seen</dt><dd>{% if collected %}{{ collected[:16]|replace('T', ' ') }} UTC (latest audit){% else %}–{% endif %}</dd>
+      <dt>Result</dt><dd>{{ c.title|labels }}{% if c.detail %} · {{ c.detail|labels }}{% endif %}</dd>
+      {% if c.level != 'good' %}<dt>How to fix</dt><dd>{% if parent == '/host' %}See the <a href="{{ u('/host#hardening') }}">AI suggestions</a> on Hardening when they are on.{% else %}No written fix yet; the detail above names the setting or entry to change.{% endif %}</dd>{% endif %}
+    </dl>
+  </section>
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('activity', 's') }}</span><h2>Changes</h2><span class="sub">events the audit raised for {{ area_name|lower }}</span></div>
+    {{ events_feed(changes, 'No change recorded for this area.') }}
+  </section>
+</div>
+
+{% if mute and mute.valid and (c.level != 'good' or mute.row) %}{{ tri_m.mute_card(mute.target, mute.row, 'this check', '/check/' ~ c.key, shell.perms.host_act) }}{% endif %}
+
+<section class="card flush sec">
+  <div class="card-h"><span class="tile sm">{{ ic('file-text', 's') }}</span><h2>Evidence</h2><span class="sub">what the latest audit collected for {{ area_name|lower }}</span></div>
+  <div class="scroll-x"><table class="t kvt">
+    <tbody>
+    {% for k, v in evidence %}
+    <tr><td class="mono small nowrap">{{ k }}</td><td class="small">{{ v }}</td></tr>
+    {% else %}<tr><td class="muted small">Nothing collected for this area.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% if aiv %}<div class="sec">{{ aibox(aiv, "AI: what these ports are and how to close them", "Explain the ports") }}</div>{% endif %}
+</div>
+{% endblock %}

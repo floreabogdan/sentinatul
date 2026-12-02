@@ -1,0 +1,154 @@
+/* Watch pages of a server (Threats, IP, Access, Hardening, Compromise, Exposure, Activity, Actions, Triage,
+   Traffic): layout fixes of the UI review. Loaded after server.css by the templates that need it. */
+
+/* ---- spacing: things that touched each other ---- */
+.sv .note + .grid, .sv .note + .card, .sv .note + .note, .sv .note + section, .sv .note + .sec { margin-top: 18px; }
+.sv .card > p + .btn, .sv .card > p + form, .sv .card > p + .row { margin-top: 12px; }
+.sv .card > p + p { margin-top: 8px; }
+.sv form.form > .btn { align-self: flex-start; }
+.sv .f-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.sv .links-line { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 14px; font-size: 12.5px; }
+.sv .links-line a { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 600; }
+.sv .links-line a:hover { color: #fff; }
+.sv > .fbar { padding: 0; border-bottom: 0; margin: 0 0 12px; }
+.sv > .fbar + .fbar { margin-top: -2px; }
+.sv .card-h + .vu-acc { border-top: 0; padding-top: 0; margin-top: 0; }
+.sv .stat .v.nowrap { white-space: nowrap; }
+
+/* ---- click-to-filter values inside tables: no rule across the cell, no hole after the value ---- */
+.sv .t .fv { display: inline; }
+.sv .t .fv .fv-in { border-bottom: 0; text-decoration: underline dotted rgba(255,255,255,.28); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.sv .t .fv .fv-in:hover { text-decoration-color: currentColor; }
+.sv .t td.lead .fv .fv-in { text-decoration: none; }
+.sv .t .fv .fv-x { display: inline-grid; vertical-align: -2px; }
+@media (hover: hover) {
+  .sv .t .fv .fv-x { width: 19px; margin-right: -19px; position: relative; z-index: 1; border-radius: 5px; background: var(--panel); }
+}
+
+/* ---- Threats ---- */
+.sv .ipline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
+.sv .t.alerts td { vertical-align: top; }
+.sv .t.alerts td.when { color: var(--muted); }
+.sv .t.alerts .scn { overflow-wrap: anywhere; }
+.sv .t.alerts td.src { min-width: 170px; max-width: 250px; }
+.sv .t.alerts td.tgt { min-width: 150px; max-width: 190px; }
+.sv .t.alerts td.clip { max-width: 190px; }
+.sv .t.alerts td.clip .clip { max-width: none; }
+.sv .t.top-ips td.main .ipline { max-width: 100%; }
+.sv .t.top-ips .ip-n { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
+.sv .t.top-ips .ip-n:hover { color: #fff; }
+.sv .t.top-ips .ip-n svg.i { color: var(--dim); }
+.sv .feed-i.cc { grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; }
+.sv .feed-i.cc .tag { justify-self: start; }
+
+/* ---- Actions ---- */
+.sv form.form.form-next { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.sv .verdict.v-check { color: #f2c14e; border-color: rgba(242,193,78,.45); background: rgba(242,193,78,.1); }
+
+/* ---- IP dossier and the lookup box ---- */
+.sv form.look { display: flex; align-items: center; gap: 8px; }
+.sv form.look .inp { width: 220px; padding: 7px 10px; }
+.sv .look-card { max-width: 560px; }
+.sv .look-card form.look .inp { flex: 1; width: auto; padding: 9px 12px; }
+.sv .facts5 .stat .v.sm { min-height: 35px; display: flex; align-items: center; margin-top: 6px; }
+.sv .t.stack td.main .tt + .mono { overflow-wrap: anywhere; }
+
+/* ---- phones ---- */
+@media (max-width: 860px) {
+  .sv .kv { grid-template-columns: 104px minmax(0, 1fr); gap: 7px 12px; }
+  .sv .t.stack td.lead + td.main { flex: 1 1 calc(100% - 100px); }
+  .sv .head-acts form.look { flex: 1 1 100%; }
+  .sv form.look .inp { flex: 1; width: auto; min-width: 0; }
+  .sv form.look .btn { flex: none; }
+  .sv .g5 > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
+/* ---- Triage ---- */
+@media (max-width: 860px) {
+  .sv .vu-acc .field, .sv .vu-acc .grow { flex: 1 1 100%; min-width: 0; }
+  .sv .vu-acc select.inp { min-width: 0; width: 100%; }
+  .sv .vu-acc > .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ---- Activity (timeline) ---- */
+.sv .tl-i .t { overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .sv .tl-i { row-gap: 2px; padding: 10px 16px; }
+  .sv .tl-i .s.clip-1 { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .sv .tl-i .w { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; white-space: normal; }
+  .sv > .fbar.slide { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sv > .fbar.slide::-webkit-scrollbar { display: none; }
+  .sv > .fbar.slide > * { flex: none; }
+}
+
+/* ---- Exposure ---- */
+.sv .only-m { display: none; }
+.sv .nw-v .stat .v { white-space: nowrap; }
+.sv .t.exp-t td { vertical-align: top; }
+.sv .t.exp-t td.site { white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+.sv ul.site-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 20px; font-size: 12.5px; }
+.sv ul.site-list li { min-width: 0; overflow-wrap: anywhere; }
+.sv details.how { margin-top: 12px; }
+.sv details.how > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--link); }
+.sv details.how > summary::-webkit-details-marker { display: none; }
+.sv details.how > summary svg.i { transition: transform .15s; }
+.sv details.how:not([open]) > summary svg.i { transform: rotate(-90deg); }
+.sv details.how > p { margin-top: 10px; }
+.sv .t.kvt td:first-child { width: 1%; white-space: nowrap; padding-right: 28px; color: var(--muted); }
+.sv .t.kvt td { vertical-align: top; }
+.sv .t.kvt td + td { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .sv .only-m { display: block; }
+  .sv .t.stack td.only-m { display: block; }
+  .sv .t.kvt td:first-child { white-space: normal; width: 34%; padding-right: 10px; }
+  .sv .feed.ev .feed-i:has(> .w.nowrap) { grid-template-columns: 46px minmax(0, 1fr); }
+  .sv .feed.ev .feed-i > .w.nowrap { grid-column: 2; white-space: normal; }
+}
+
+/* ---- Access ---- */
+.sv .t.keys td { vertical-align: top; }
+.sv .t.keys td.rev { max-width: 220px; white-space: normal; }
+.sv .t.keys td.rev .tag { margin-bottom: 3px; }
+.sv .t.bans td { vertical-align: top; }
+.sv .t.bans td.why { min-width: 240px; }
+.sv .feed.ev .feed-i.un { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.sv .feed-i.un .tag { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 860px) {
+  .sv .t.stack td.top { order: -1; flex: 1 1 100%; font-size: 13.5px; }
+  .sv .t.stack .keyform .inp { flex: 1; min-width: 0; }
+  .sv .t.keys td.rev { max-width: 100%; }
+}
+
+/* ---- pager on phones: count and page size on one line, the page numbers under them, bigger targets ---- */
+@media (max-width: 860px) {
+  .sv .pager { gap: 8px 14px; justify-content: space-between; padding: 12px 14px; }
+  .sv .pager .pages { margin-left: 0; order: 3; width: 100%; justify-content: center; }
+  .sv .pager .per a, .sv .pager .per b { display: inline-block; padding: 6px 5px; }
+}
+.sv .t.keys th.main { min-width: 190px; }
+.sv .t.keys .keyform .inp { min-width: 150px; }
+.sv .t.keys th, .sv .t.keys td { padding-left: 12px; padding-right: 12px; }
+.sv .t.keys th:first-child, .sv .t.keys td:first-child { padding-left: 16px; }
+.sv .brk { overflow-wrap: anywhere; min-width: 0; }
+.sv .feed.ev.doors .feed-i { grid-template-columns: 96px minmax(0, 1fr) auto; }
+.sv .feed.ev.doors .feed-i > .tag { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- Hardening ---- */
+.sv .t td.days .row { min-width: 120px; }
+.sv .t td.days .row b { flex: none; white-space: nowrap; }
+.sv .stat.txt .v { overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .sv .t.stack td.days { display: flex; align-items: center; gap: 6px; }
+  .sv .t.stack td.days .row { flex: none; width: 130px; min-width: 0; }
+}
+.sv .stat .d { overflow-wrap: anywhere; }
+
+/* ---- Compromise ---- */
+.sv .t.ind td { vertical-align: top; }
+@media (max-width: 860px) {
+  .sv .t.stack td.m-main { order: -1; flex: 1 1 calc(100% - 110px); font-size: 13.5px; }
+  .sv .t.stack td.ind-path { max-width: 100%; }
+  .sv .t.stack td.ind-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sv .t.stack td.ind-acts .btn + form { margin-left: 0; }
+}
+.sv .card p.tiny, .sv .card p.small { overflow-wrap: anywhere; }

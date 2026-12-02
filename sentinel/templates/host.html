@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, stat, empty, checks as hchecks, no_audit with context %}
+{% from "_ai.html" import aibox with context %}
+{% from "_health.html" import lights_card, health_strip %}
+{% block title %}Hardening{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Server · host audit, every hour</div>
+    <h1>Hardening</h1>
+    <p class="lead">Hardening score, open ports, firewall, pending updates, certificates and the Lynis baseline of this server.</p>
+  </div>
+  {% if data or rs or cn %}<div class="head-acts">{% if data %}<span class="chip">{{ ic('clock') }} {{ data.hostname }} · audited {{ data.collected_at[:16]|replace('T', ' ') }} UTC</span>{% endif %}
+    {% if rs %}{% if rs.label %}<span class="chip{{ ' warn' if rs.state in ('expired', 'no-answer') else '' }}" data-test="rescan-state">{{ ic('loader' if rs.state in ('requested', 'running') else 'refresh', 's') }} {{ rs.label }}</span>{% endif %}
+    {% if not rs.supported %}<span class="chip" title="Rescan now needs probe 1.7.0 or newer on the server">{{ ic('refresh', 's') }} Rescan needs probe 1.7.0</span>
+    {% elif rs.cooldown %}<span class="chip" title="One rescan per hour">{{ ic('clock', 's') }} Next rescan after {{ rs.until[11:16] }} UTC</span>
+    {% else %}<form class="inline" method="post" action="{{ u('/rescan') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn" type="submit" title="The probe collects and uploads a fresh inventory at its next poll">{{ ic('refresh', 's') }} Rescan now</button></form>{% endif %}{% endif %}
+    {% if cn %}{% for k in ('audit', 'inventory') %}<form class="inline" method="post" action="{{ u('/collect') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="{{ k }}"><button class="btn" type="submit" data-test="collect-{{ k }}">{{ ic('download', 's') }} Collect {{ k }} now</button></form>{% endfor %}{% if cn.wait %}<span class="muted" data-test="collect-wait">{{ cn.wait }}</span>{% endif %}{% endif %}
+  </div>{% endif %}
+</div>
+{% if exp %}{% include "_exposure_card.html" %}{% endif %}
+{% if not data %}{{ no_audit() }}{% else %}
+{% set pub = listeners|selectattr('public')|map(attribute='port')|unique|list %}
+{% set odd = listeners|selectattr('public')|rejectattr('expected')|list %}
+
+<div class="grid g6" data-test="host-stats">
+  {{ stat('Checks', sm.bad ~ ' / ' ~ sm.warn, 'problems / warnings · ' ~ sm.good ~ ' ok', 's1' if sm.bad else ('s3' if sm.warn else 'sok'), 'shield', '#checks') }}
+  {{ stat('Public ports', pub|length, ('unexpected: ' ~ odd|map(attribute='port')|join(', ')) if odd else 'expected ' ~ expected|join(', '), 's1' if odd else 's4', 'door', '#ports') }}
+  {% if sm.security_updates is none %}{{ stat('Security updates', 'unknown', 'not checked on this host', '', 'download', '#updates') }}
+  {%- else %}{{ stat('Security updates', sm.security_updates, (data.updates.packages or [])|length ~ ' updates in total' if data.updates else 'none pending', 's2' if sm.security_updates else 'sok', 'download', '#updates') }}{% endif %}
+  {{ stat('Next cert expiry', (certs[0].days_left ~ ' d') if certs else '–', certs[0].cn if certs else 'no certificates', 's2' if certs and certs[0].days_left < 21 else 'sok', 'cert', '#certs') }}
+  {% set hs = sm.hardening %}
+  {{ stat('Hardening', (hs.passed ~ '/' ~ hs.total) if hs.total else '–', ('controls met' ~ (' · Lynis ' ~ data.lynis.hardening_index if data.lynis and data.lynis.hardening_index else '')) if hs.total else 'no controls apply yet', ('sok' if not hs.failed else ('s1' if hs.failed * 4 > hs.total else 's3')) if hs.total else '', 'gauge', '#hardening') }}
+  {{ stat('Kernel', kernel.release or '–', 'reboot pending' if (data.updates or {}).reboot_required else ('reboot status unknown' if data.updates and data.updates.reboot_required is none else (kernel.version or '')[:40]), 'txt s2' if (data.updates or {}).reboot_required else 'txt', 'kernel', u('/findings?kind=kernel')) }}
+</div>
+
+{% if lights or hstrip %}<div class="grid g2 mt10 hl-pair">
+  {% if lights %}{{ lights_card(lights) }}{% endif %}
+  {% if hstrip %}{{ health_strip(hstrip) }}{% endif %}
+</div>{% endif %}
+
+<div class="sec" data-tabs>
+  <div class="tabs" role="tablist">
+    <button type="button" class="on" data-tab="checks" role="tab" aria-selected="true">{{ ic('shield') }} Checks{% if sm.bad + sm.warn %} <span class="n hot">{{ sm.bad + sm.warn }}</span>{% endif %}</button>
+    <button type="button" data-tab="hardening" role="tab">{{ ic('gauge') }} Hardening{% if hs.total %} <span class="n{{ ' hot' if hs.failed }}">{{ hs.passed }}/{{ hs.total }}</span>{% endif %}</button>
+    <button type="button" data-tab="ports" role="tab">{{ ic('door') }} Open ports <span class="n">{{ listeners|length }}</span></button>
+    <button type="button" data-tab="updates" role="tab">{{ ic('download') }} Pending updates{% if data.updates and data.updates.packages %} <span class="n">{{ data.updates.packages|length }}</span>{% endif %}</button>
+    <button type="button" data-tab="certs" role="tab">{{ ic('cert') }} Certificates <span class="n">{{ certs|length }}</span></button>
+    {% if data.lynis and data.lynis.hardening_index %}<button type="button" data-tab="lynis" role="tab">{{ ic('gauge') }} Lynis baseline</button>{% endif %}
+  </div>
+
+  <div class="panel on" data-panel="checks" id="checks">
+    <div class="grid g-main">
+      <section class="card">
+        <div class="card-h"><span class="tile sm">{{ ic('shield', 's') }}</span><h2>Checks</h2><span class="sub">problems first · click one for the evidence</span></div>
+        {{ hchecks(checks) }}
+      </section>
+      <aside class="stack">
+        {% if aiv and aiv.on and sm.bad + sm.warn %}<div id="fix">{{ aibox(aiv, "How to fix the open checks", "Suggest fixes") }}</div>{% endif %}
+        <section class="card">
+          <div class="card-h"><span class="tile sm">{{ ic('wall', 's') }}</span><h2>Firewall</h2></div>
+          {% set fw = data.firewall or {} %}
+          {% if not fw %}<p class="muted small">Not readable without root.</p>{% else %}
+          <dl class="kv">
+            {% if fw.ufw %}<dt>ufw</dt><dd>{{ 'active' if 'Status: active' in fw.ufw else 'inactive' }}</dd>{% endif %}
+            {% if fw.iptables_input_policy %}<dt>iptables INPUT</dt><dd>policy {{ fw.iptables_input_policy }}{% if fw.iptables_input_rules %} · {{ fw.iptables_input_rules }} rules{% endif %}</dd>{% endif %}
+            {% if fw.nft_input_policy %}<dt>nft input</dt><dd>policy {{ fw.nft_input_policy }}</dd>{% endif %}
+          </dl>{% endif %}
+          <p class="small muted mt8">Docker publishes ports through its own iptables chains, so they skip host firewall rules.</p>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <div class="panel" data-panel="hardening" id="hardening" data-test="hardening">
+    <div class="note">{{ ic('info') }}<span>Our own list of controls, checked on the server every hour (the secret scan once a day). Not a CIS benchmark. Secrets are reported as rule, file and line only; the value never leaves the server.</span></div>
+    <div class="grid g2 mt10">
+      {% for g in sm.controls %}
+      <section class="card">
+        <div class="card-h"><h2>{{ g.group }}</h2><span class="sub">{% if g.total %}{{ g.passed }}/{{ g.total }} met{% else %}not applicable{% endif %}</span></div>
+        <div class="hchecks">
+        {% for c in g.controls %}{% set lv = {'pass': 'good', 'fail': c.level}.get(c.status, '') %}
+          <div class="hc {{ lv }}" data-control="{{ c.key }}"><span class="dot {{ {'good': 'ok', 'bad': 'bad', 'warn': 'warn'}.get(lv, 'off') }}"></span>
+            <span class="hc-t"><b>{{ c.title }}</b>{% if c.status == 'na' %}<span class="sub">not applicable on this server</span>{% elif c.detail and c.status == 'fail' %}<span class="sub">{{ c.detail }}</span>{% endif %}</span></div>
+        {% endfor %}
+        </div>
+      </section>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="panel" data-panel="ports" id="ports">
+    <div class="card flush">
+      <div class="card-h"><h2>Listening ports</h2><span class="sub">public = reachable from outside the host</span></div>
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>Port</th><th>Address</th><th class="main">Process</th><th>Exposure</th></tr></thead>
+        <tbody>
+        {% for l in listeners %}
+        <tr>
+          <td class="mono nowrap lead">{% set h = port_home.get(l.port) %}{% if h %}<a href="{{ L.container(here, h[0], h[1]) }}"><b>{{ l.proto }}/{{ l.port }}</b></a>{% else %}<b>{{ l.proto }}/{{ l.port }}</b>{% endif %}</td>
+          <td class="mono small" data-l="On">{{ l.addrs|join(', ') }}</td>
+          <td class="small main beside" title="{{ l.procs|join(', ') }}"><span class="clip">{{ l.procs|join(', ') or '–' }}</span></td>
+          <td class="end">{% if l.public %}{% if l.expected %}<span class="chip">{{ ic('globe', 's') }} public, expected</span>{% else %}<span class="chip bad">{{ ic('alert', 's') }} public · unexpected</span>{% endif %}{% else %}<span class="dim small">this server only</span>{% endif %}</td>
+        </tr>
+        {% else %}<tr><td colspan="4" class="muted small">No listening ports collected.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <div class="panel" data-panel="updates" id="updates">
+    <div class="card flush">
+      <div class="card-h"><h2>Pending updates</h2><span class="sub">{% if data.updates and data.updates.lists_updated %}apt lists from {{ data.updates.lists_updated[:10] }}{% endif %}{% if data.updates and data.updates.unattended %} · unattended-upgrades on{% endif %}</span></div>
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>Package</th><th>Installed → candidate</th><th class="hide-m">Origin</th></tr></thead>
+        <tbody>
+        {% for p in (data.updates or {}).packages or [] %}
+        <tr><td class="main">{% if host_tid %}<a href="{{ L.pkg(here, p.name, host_tid) }}"><b>{{ p.name }}</b></a>{% else %}<b>{{ p.name }}</b>{% endif %}{% if p.security %} <span class="tag kev">security</span>{% endif %}</td>
+          <td class="mono small wrap">{{ p.installed }} → <span class="c-ok">{{ p.candidate }}</span></td><td class="small muted hide-m">{{ p.origin }}</td></tr>
+        {% else %}<tr><td colspan="3">{{ empty('check', 'Up to date', 'No pending package updates.') }}</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <div class="panel" data-panel="certs" id="certs">
+    <div class="card flush">
+      <div class="card-h"><h2>Certificates</h2><span class="sub">nginx-proxy / Let's Encrypt</span></div>
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th class="main">Host</th><th>Expires</th><th>Days left</th></tr></thead>
+        <tbody>
+        {% for c in certs %}{% set lv = 'p1' if c.days_left < 10 else ('p2' if c.days_left < 21 else 'ok') %}
+        <tr><td class="main wrap">{% if cert_area.get(c.cn) %}<a href="{{ u('/project/' ~ (cert_area[c.cn])) }}"><b>{{ c.cn }}</b></a>{% else %}<b>{{ c.cn }}</b>{% endif %}</td>
+          <td class="small nowrap" data-l="Expires">{{ c.expires[:10] }}</td>
+          <td class="nowrap days" data-l="Days left"><span class="row g8">{{ svg.meter([[c.days_left / 90 * 100, 100]|min, 3]|max, lv) }}<b class="small {{ 'c-p1' if lv == 'p1' else ('c-p2' if lv == 'p2' else '') }}">{{ c.days_left }}</b></span></td></tr>
+        {% else %}<tr><td colspan="3" class="muted small">No certificates found.</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+
+  {% if data.lynis and data.lynis.hardening_index %}
+  <div class="panel" data-panel="lynis" id="lynis">
+    <div class="grid g-main">
+      <section class="card">
+        <div class="card-h"><h2>Suggestions</h2><span class="sub">{{ data.lynis.suggestions|length }} · Lynis v{{ data.lynis.version }} · {{ data.lynis.tests }} tests · {{ data.lynis.ran[:10] }}</span></div>
+        <div class="hchecks">{% for w in data.lynis.suggestions %}<div class="hc"><span class="dot off"></span><span class="hc-t"><b class="mono small">{{ w.id }}</b> {{ w.text }}{% if w.detail %}<span class="sub">{{ w.detail }}</span>{% endif %}</span></div>{% endfor %}</div>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2>Warnings</h2></div>
+        <div class="hchecks">{% for w in data.lynis.warnings %}<div class="hc bad"><span class="dot bad"></span><span class="hc-t"><b class="mono small">{{ w.id }}</b> {{ w.text }}{% if w.detail %}<span class="sub">{{ w.detail }}</span>{% endif %}</span></div>{% else %}<div class="hc good"><span class="dot ok"></span><span class="hc-t">No warnings.</span></div>{% endfor %}</div>
+      </section>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+</div>
+{% endblock %}

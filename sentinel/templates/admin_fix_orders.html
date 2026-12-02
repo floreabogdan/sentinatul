@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty with context %}
+{#- /admin/fix-orders (plan 10): every fix order, newest first; the owner closes a live one. Autoescaped. -#}
+{% block title %}Fix orders{% endblock %}
+{% block content %}
+<div class="sv adm">
+<div class="head">
+  <div><div class="eyebrow">Administration</div><h1>Fix orders</h1>
+    <p class="lead">Pull requests asked of the PR agent on Alix's laptop. Sentinel never pushes to a repository.</p></div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('x' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+{% if not orders %}
+<section class="card sec-s">{{ empty('fix', 'No fix orders yet', 'Managers and developers order a fix PR on the Fix tab of a project.') }}</section>
+{% else %}
+<section class="card flush sec-s"><div class="scroll-x"><table class="tbl stack adm-fo">
+  <thead><tr><th>#</th><th>Project</th><th>Server</th><th>State</th><th>Packages</th><th>Ordered by</th><th>PR</th><th>Note</th><th></th></tr></thead>
+  <tbody>{% for o in orders %}<tr>
+    <td class="mono" data-l="#">{{ o.id }}</td>
+    <td class="main"><a href="{{ L.project(o.server, o.project, 'fix') }}"><b>{{ o.name }}</b></a></td>
+    <td data-l="Server">{{ o.server_name }}{% if o.archived %} <span class="dim">archived</span>{% endif %}</td>
+    <td data-l="State"><span class="tag" data-test="state-{{ o.state }}">{{ o.state | replace('_', ' ') }}</span></td>
+    <td class="mono" data-l="Packages">{{ o.n_items }}</td>
+    <td data-l="Ordered by">{{ o.created_by }}<span class="sub mono">{{ (o.created_at or '')[:10] }}</span></td>
+    <td data-l="PR">{% if o.pr_url %}<a href="{{ o.pr_url }}" rel="noopener noreferrer">{{ ic('external', 's') }} PR</a>{% else %}<span class="dim">–</span>{% endif %}</td>
+    <td class="small wrap full">{{ o.note }}</td>
+    <td class="adm-acts">{% if o.live and not o.archived %}<form method="post" action="/admin/fix-orders/{{ o.id }}/close">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost sm" type="submit">{{ ic('x', 's') }} Close</button></form>{% endif %}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>
+  <p class="dim small pad">Only an open, claimed or pr open order can be closed. Sentinel marks an order merged or closed by itself once the scans no longer find its packages.</p></section>
+{% endif %}
+</div>
+{% endblock %}

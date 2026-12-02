@@ -1,0 +1,5 @@
+{% from "_m2.html" import empty %}
+{% macro no_scan(a, project) -%}
+{{ empty('folder', 'Nothing scanned', 'Nothing of this project is scanned yet: no container image and no lockfile.') }}
+{%- if project and project.root %}<p class="small muted">Declared in project_roots: <code>{{ project.root }}</code></p>{% endif %}
+{%- endmacro %}

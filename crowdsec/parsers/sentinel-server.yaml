@@ -1,0 +1,9 @@
+# Tags every event read from a shipped log with the server it came from: /remote-logs/<slug>/<type>/<file>.
+# Sentinel splits an alert per server by this tag (sentinel/threats.py alert_servers); untagged = this server.
+onsuccess: next_stage
+filter: "evt.Line.Src startsWith '/remote-logs/'"
+name: redwood/sentinel-server
+description: "Sentinel: server slug of a shipped log line"
+statics:
+  - meta: sentinel_server
+    expression: "Split(evt.Line.Src, '/')[2]"

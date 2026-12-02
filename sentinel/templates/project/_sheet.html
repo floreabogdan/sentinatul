@@ -1,0 +1,4 @@
+{% from "_ai.html" import aibox with context %}
+{% from "_m2.html" import empty %}
+{% if sheet %}{{ aibox(sheet, title="Project sheet", what="Write the sheet") }}
+{% else %}{{ empty("file-text", "No project sheet yet", "The sheet needs project discovery (probe 2.0, part discovery). This server's probe does not send it yet.") }}{% endif %}

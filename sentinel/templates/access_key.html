@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, stat, empty with context %}
+{% block title %}SSH key {{ k.comment or k.fingerprint[7:19] }}{% endblock %}
+{% block crumbs %}<a href="{{ u('/access') }}">Access</a><b>SSH key</b>{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">SSH key · {{ k.type or '' }} {{ k.bits or '' }}</div>
+    <h1>{% if k.comment %}{{ k.comment }}{% else %}<span class="dim">Key without a comment</span>{% endif %}</h1>
+    <p class="lead mono small brk">{{ k.fingerprint }}</p>
+    {% if badkey %}<p class="lead" data-test="badkey"><span class="tag kev">compromised key</span> Its private key is published (badkeys list “{{ badkey }}”): anyone can log in with it. Remove it from every account and check the logins below.</p>{% endif %}
+  </div>
+  <div class="head-acts"><a class="btn ghost" href="{{ u('/access') }}#keys">{{ ic('arrow-left', 's') }} All keys</a></div>
+</div>
+
+<div class="grid g4" data-test="key-facts">
+  {{ stat('Whose', kowner.username if kowner else (k.note.note if k.note else 'nobody said'), ('set by ' ~ kowner.set_by) if kowner else (('noted by ' ~ k.note.updated_by) if k.note else 'say it below'), 'txt sok' if kowner or k.note else 'txt s2', 'user', '#whose') }}
+  {{ stat('Last used', (used.last or k.last_used or 'never')[:16]|replace('T', ' '), ('from ' ~ (used.last_ip or k.last_ip)) if (used.last_ip or k.last_ip) else ('in ' ~ days ~ ' days' if data.as_root else 'the journal needs root'), 'txt s4', 'clock', '#logins') }}
+  {{ stat('Logins', used.count or k.uses or 0, ((used.ips or k.ips or [])|length ~ (' address' if (used.ips or k.ips or [])|length == 1 else ' addresses')) ~ (' · since ' ~ used.first[:10] if used.first else ''), 's4', 'timeline', '#logins') }}
+  {{ stat('Opens', accounts|length ~ ' account' ~ ('s' if accounts|length != 1 else ''), (elsewhere|length ~ ' other server' ~ ('s' if elsewhere|length != 1 else '')) if elsewhere else 'only on this server', 'txt s2' if accounts|selectattr('user', 'eq', 'root')|list else 'txt s4', 'key', '#doors') }}
+</div>
+
+{% if k.flags %}<div class="note warn sec">{{ ic('help', 's') }} <span>{% for lvl, f in k.flags %}{{ f }}{% if not loop.last %} · {% endif %}{% endfor %}</span></div>{% endif %}
+
+<div class="grid g-main sec">
+  <section class="card flush" id="logins">
+    <div class="card-h"><span class="tile sm">{{ ic('timeline', 's') }}</span><h2>Logins with this key</h2><span class="sub">accepted SSH sessions, newest first</span></div>
+    <div class="scroll-x"><table class="t stack">
+      <thead><tr><th>When (UTC)</th><th>Account</th><th>From</th></tr></thead>
+      <tbody>
+      {% for a in logins %}
+      <tr><td class="nowrap small" data-l="When">{{ a.ts[:16]|replace('T', ' ') }}</td><td class="lead"><span class="tag mono">{{ a.user }}</span></td>
+        <td class="mono small main beside">{% if a.ip %}<a href="{{ u('/ip/' ~ (a.ip|string|urlencode)) }}">{{ a.ip|ip }}</a>{% endif %}</td></tr>
+      {% else %}
+      <tr><td colspan="3" class="muted small">{% if not data.as_root %}The sshd journal needs root.{% elif used.count %}Used {{ used.count }} times; the audit keeps only the last 50 logins of the server and none of them was with this key.{% else %}Not used in {{ days }} days.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% if used.ips %}<div class="w-foot">{{ ic('globe', 's') }}<span class="brk">Every address it came from: {% for ip in used.ips %}<a class="mono" href="{{ u('/ip/' ~ (ip|string|urlencode)) }}">{{ ip|ip }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</span></div>{% endif %}
+  </section>
+
+  <aside class="stack" id="doors">
+    <section class="card" id="whose">
+      <div class="card-h"><span class="tile sm">{{ ic('user', 's') }}</span><h2>Whose key</h2></div>
+      {% if kowner %}<p>{{ ic('check', 's') }} <b>{{ kowner.username }}</b>'s key <span class="sub">set by {{ kowner.set_by }} · {{ (kowner.set_at or '')[:10] }} · shown on their user page, on every server</span></p>{% else %}<p class="muted small">Nobody is linked to this key yet.{% if k.note %} The note says: “{{ k.note.note }}”.{% endif %}</p>{% endif %}
+      {% if may_set %}
+      <form class="row g6 mt8" method="post" action="{{ u('/access/key/owner') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="fp" value="{{ k.fingerprint }}">
+        <select class="inp sm grow" name="user_id" aria-label="Whose key">
+          <option value="0">nobody / not a Sentinel user</option>
+          {% for p in people %}<option value="{{ p.id }}"{% if kowner and kowner.id == p.id %} selected{% endif %}>{{ p.username }}{% if p.email %} · {{ p.email }}{% endif %}</option>{% endfor %}
+        </select>
+        <button class="btn sm primary" type="submit">Save</button>
+      </form>
+      {% endif %}
+    </section>
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('key', 's') }}</span><h2>Where it opens a door</h2></div>
+      <div class="feed ev doors">
+        {% for a in accounts %}
+        <div class="feed-i"><span class="tag mono{{ ' kev' if a.user == 'root' }}">{{ a.user }}</span><div class="t">{{ shell.server.name }}<span class="sub mono">{{ a.file or '' }}{% if a.restricted %} · restricted{% endif %}</span></div><span class="w small">{{ (a.first_seen or a.mtime or '')[:10] }}</span></div>
+        {% endfor %}
+        {% for e in elsewhere %}
+        <a class="feed-i" href="{{ su(e.s, '/access/key?fp=' ~ (k.fingerprint|urlencode)) }}"><span class="tag mono{{ ' kev' if e.user == 'root' }}">{{ e.user }}</span><div class="t">{{ e.s.name }}<span class="sub">{% if e.last_used %}last used {{ e.last_used[:10] }}{% else %}not used lately{% endif %}</span></div>{{ ic('chev-right', 's') }}</a>
+        {% endfor %}
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('info', 's') }}</span><h2>About the key</h2></div>
+      <dl class="kv">
+        <dt>Type</dt><dd>{{ k.type or '–' }} {{ k.bits or '' }}</dd>
+        <dt>Comment</dt><dd>{{ k.comment or '–' }}</dd>
+        {% if k.options %}<dt>Options</dt><dd class="mono small">{{ k.options }}</dd>{% endif %}
+        <dt>First seen</dt><dd>{{ (k.first_seen or k.mtime or '–')[:16]|replace('T', ' ') }}</dd>
+        {% if k.note %}<dt>Note</dt><dd>{{ k.note.note }}<span class="sub">{{ k.note.updated_by }} · {{ k.note.updated_at[:10] }}</span></dd>{% endif %}
+      </dl>
+    </section>
+    {% set open_acc = accounts|rejectattr('pending')|list %}
+    {% if reqs or (may_set and can_remove and open_acc) %}
+    <section class="card danger-zone" id="remove">
+      <div class="card-h"><span class="tile sm">{{ ic('trash', 's') }}</span><h2>Remove the key</h2></div>
+      {% for r in reqs %}<p class="small">{{ r.requested_at[:16]|replace('T', ' ') }} · asked by {{ r.requested_by }} · <span class="tag {{ 'blu' if r.status == 'pending' else 'ok' if r.status == 'done' else 'kev' }}">{{ r.status }}</span></p>{% endfor %}
+      {% if may_set and can_remove %}
+      <p class="small muted">The root agent deletes the line from authorized_keys at its next run. Whoever logs in with this key loses access{% if used.last %}; it was last used {{ used.last[:10] }}{% if used.last_ip %} from {{ used.last_ip }}{% endif %}{% endif %}.</p>
+      {% for a in open_acc %}
+      <form class="set-row bt" method="post" action="{{ u('/access/keys/remove') }}" data-confirm="Remove the key {{ k.comment or k.fingerprint }} from {{ a.user }}? Whoever logs in with it loses access.">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="fingerprint" value="{{ k.fingerprint }}"><input type="hidden" name="key_user" value="{{ a.user }}">
+        <div><b>From <span class="mono">{{ a.user }}</span></b><span class="sub mono">{{ a.file or '' }}</span></div>
+        <button class="btn sm danger-quiet" type="submit">{{ ic('trash', 's') }} Remove</button>
+      </form>
+      {% endfor %}
+      {% endif %}
+    </section>
+    {% endif %}
+  </aside>
+</div>
+</div>
+{% endblock %}

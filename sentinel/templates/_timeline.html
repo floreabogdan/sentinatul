@@ -1,0 +1,19 @@
+{#- The timeline rows (timeline page, project History tab). rows: timeline.build()["rows"], already filtered. -#}
+{% from "_m2.html" import ic with context %}
+{% import "_triage.html" as tri_m with context %}
+{% import "_activity.html" as act with context %}
+{% macro tl_rows(rows) -%}
+{% set icons = {'scan': 'scan', 'host': 'host', 'action': 'bolt', 'accepted': 'accepted', 'audit': 'audit', 'attacks': 'threats', 'probe': 'server'} %}
+  <div class="tl" data-test="timeline">
+  {% set ns = namespace(day='') %}
+  {% for r in rows %}
+    {% if r.ts[:10] != ns.day %}{% set ns.day = r.ts[:10] %}<div class="tl-day">{{ r.ts[:10] }}</div>{% endif %}
+    <div class="tl-i{{ ' link' if r.href }}"{% if r.href %} data-href="{{ r.href }}"{% endif %}>
+      <span class="tile sm {{ {'red': 'red', 'orange': 'org'}.get(r.tag, '') }}">{{ ic(icons.get(r.type, 'activity'), 's') }}</span>
+      <div><div class="t"><span class="tag{% if r.tag %} {{ {'red': 'kev', 'orange': 'org', 'blue': 'blu', 'green': 'ok'}.get(r.tag, r.tag) }}{% endif %}">{{ r.label }}</span> {% if r.href %}<a class="tt" href="{{ r.href }}">{{ r.title|labels }}</a>{% else %}<b>{{ r.title|labels }}</b>{% endif %}{% if r.ip %} <a class="small" href="{{ u('/ip/' ~ (r.ip|string|urlencode)) }}">IP dossier</a>{% endif %}</div>
+        {% if r.detail or r.who %}<div class="s clip-1" title="{{ r.detail }}">{% if r.who %}{{ act.who(r.who) }}{% if r.detail %} · {% endif %}{% endif %}{{ (r.detail or '')|labels }}</div>{% endif %}</div>
+      <span class="w">{% if r.eid %}{% if r.muted %}<span class="tag" title="This event kind is muted">{{ ic('mute', 's') }} muted</span> {% endif %}{% if r.deploy %}<span class="tag blu" title="{{ r.deploy }} (±30 min); a label only, check it anyway">{{ ic('up', 's') }} during deploy</span> {% endif %}{{ tri_m.chip(r.triage, u('/triage/event/' ~ r.eid)) }} {% endif %}{{ r.ts[11:16] }}</span>
+    </div>
+  {% endfor %}
+  </div>
+{%- endmacro %}

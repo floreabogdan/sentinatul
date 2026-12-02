@@ -1,0 +1,26 @@
+<section class="slide" data-chapter="Acțiuni" data-flow="actiune">
+  <div class="kicker">sonda 2.0: mai multe butoane, aceeași regulă</div>
+  <h2>De la 4 acțiuni la 13</h2>
+  <p class="lead-sm">Oprește sau pornește un container ori un proiect întreg, <b>izolează-l</b> de rețea, <b>revino</b> la imaginea dinainte, rulează o rețetă, pune în producție un commit. Fiecare buton doar <b>propune</b>.</p>
+  <figure class="shot fill"><img data-shot="project-actions" alt="Tabul Actions al unui proiect: butoanele pentru fiecare container și pentru tot proiectul"></figure>
+  <p class="foot frag">Aceiași pași: propunere, cod <dfn data-term="2fa">2FA</dfn>, reverificare pe server. <span class="accent">Și doar acțiunile pe care serverul le-a trecut în configul lui.</span></p>
+  <aside class="details">
+    <h3>Cele nouă acțiuni noi</h3>
+    <ul>
+      <li>Oprește / pornește un container; oprește / pornește un proiect; revino la imaginea dinaintea ultimei actualizări; izolează un container de toate rețelele și reconectează-l; rulează o rețetă; pune în producție un commit.</li>
+      <li>Fiecare are perechea ei („Propose the reverse”): oprit ↔ pornit, izolat ↔ reconectat, actualizat → revenit.</li>
+      <li>Containerele din <code>"protected_containers"</code> nu sunt niciodată oprite sau izolate.</li>
+      <li>Pentru fiecare acțiune nouă, pagina arată ce face, pas cu pas, și de la ce fapte pornește verificarea de siguranță.</li>
+    </ul>
+    <cite>sentinel/actions.py:27-46 · sentinel/actplan2.py:1, :7 · probe/CHANGELOG.md:18</cite>
+    <h3>Rețete și deploy</h3>
+    <ul>
+      <li>O rețetă e o comandă scrisă de adminul serverului în config.json (de exemplu „Magento cache flush”). Sentinel îi trimite doar numele.</li>
+      <li>Deploy: fetch și fast-forward pe checkout-ul git, ca proprietarul lui; poate rula o rețetă după.</li>
+      <li>Amândouă înseamnă rulare de cod pentru cine controlează Sentinel. De aceea stau oprite până le trece un admin în config.json, iar pagina de instalare o spune pe față.</li>
+    </ul>
+    <cite>probe/CHANGELOG.md:18 · sentinel/projectactions.py:8-15 · docs/superpowers/specs/2026-11-27-probe-2.0-design.md:1521-1523</cite>
+    <h3>Până acum</h3>
+    <p>La 30 noiembrie, în jurnal sunt doar blocări de IP și actualizări de containere: nicio acțiune nouă nu a fost încă aprobată.</p>
+  </aside>
+</section>

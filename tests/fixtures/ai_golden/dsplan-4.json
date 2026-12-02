@@ -1,0 +1,79 @@
+{
+ "kind": "dsplan",
+ "system": "Choose which read-only checks Sentinel should run every week on one data store of a web\nproject. The block lists the only checks that exist for this store and project kind, and the plan approved\ntoday. Pick check ids from the list only, at most 10, most useful first, and explain the choice in at most\n400 characters. The checks are fixed: you cannot change them, add parameters or write queries.",
+ "data": {
+  "store": "mysql",
+  "kind": "laravel",
+  "kinds": [
+   "laravel"
+  ],
+  "approved": [],
+  "checks": [
+   {
+    "id": "mysql.version",
+    "title": "Database version",
+    "why": "Which MySQL or MariaDB release runs, to match it against known flaws and end-of-life dates."
+   },
+   {
+    "id": "mysql.accounts",
+    "title": "Database accounts",
+    "why": "Who may log in to the database server. An anonymous account or an account open from any host with no password is a way in."
+   },
+   {
+    "id": "mysql.vars",
+    "title": "Server settings",
+    "why": "The live values of the settings the config advisor checks: memory, connections, durability, network exposure."
+   },
+   {
+    "id": "mysql.status",
+    "title": "Server load",
+    "why": "Connections now and at the peak, uptime and slow queries, to see whether the database is near its limits."
+   }
+  ]
+ },
+ "schema": {
+  "type": "object",
+  "required": [
+   "checks",
+   "why"
+  ],
+  "properties": {
+   "checks": {
+    "type": "array",
+    "maxItems": 10,
+    "items": {
+     "enum": [
+      "mysql.version",
+      "mysql.sizes",
+      "mysql.accounts",
+      "mysql.vars",
+      "mysql.status",
+      "magento.admins",
+      "magento.config_scripts",
+      "magento.cms_scripts",
+      "magento.base_urls",
+      "magento.payment_changes",
+      "wordpress.admins",
+      "wordpress.options_scripts",
+      "redis.info",
+      "redis.config",
+      "redis.prefixes",
+      "redis.suspicious"
+     ]
+    }
+   },
+   "why": {
+    "type": "string",
+    "maxLength": 400
+   }
+  }
+ },
+ "expect": {
+  "checks": [
+   "mysql.version",
+   "mysql.accounts",
+   "mysql.vars",
+   "mysql.status"
+  ]
+ }
+}

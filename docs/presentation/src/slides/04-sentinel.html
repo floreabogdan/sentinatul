@@ -1,0 +1,39 @@
+<section class="slide" data-chapter="Sentinel">
+  <div class="kicker">Sentinel într-o frază</div>
+  <h2 class="sentence">Un paznic care se uită la toate serverele noastre, zi și noapte, și ne spune <span class="accent">doar ce contează</span>.</h2>
+  <div class="cards" style="--cols:4">
+    <div class="card q-card frag" style="--card-accent: var(--p1)" data-step="1">
+      <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.6-3.4 8.2-8 9-4.6-.8-8-4.4-8-9V6z"/><path d="M12 8v5"/><path d="M12 16.5v.01"/></svg>
+      <h3>Ce e vulnerabil?</h3><p>Ce programe au găuri cunoscute și pe care le reparăm întâi.</p>
+    </div>
+    <div class="card q-card frag" style="--card-accent: var(--p2)" data-step="1">
+      <svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M17 6l3 3"/><path d="M15 8l2 2"/></svg>
+      <h3>Cine are acces?</h3><p>Ce chei și conturi intră pe servere și cine s-a logat.</p>
+    </div>
+    <div class="card q-card frag" style="--card-accent: var(--p3)" data-step="2">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>
+      <h3>Cine ne atacă?</h3><p>Ce adrese ne scanează, ce caută și cât de des.</p>
+    </div>
+    <div class="card q-card frag" style="--card-accent: var(--ok)" data-step="2">
+      <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+      <h3>Ce facem?</h3><p>Pași concreți, aprobați de un om, cu urmă în jurnal.</p>
+    </div>
+  </div>
+  <aside class="details">
+    <h3>Ce e Sentinel, tehnic</h3>
+    <ul>
+      <li><dfn data-term="self-hosted">Self-hosted</dfn>: rulează la noi, pe redwood-staging, într-un container Docker, la <code>sentinel.preview.example</code>. Datele nu pleacă pe serverele altcuiva.</li>
+      <li>Gratuit: doar unelte open source (Trivy, CrowdSec, llama.cpp), fără abonamente sau licențe.</li>
+      <li>Python (FastAPI) + o bază SQLite. Login cu parolă și cod <dfn data-term="2fa">2FA</dfn>.</li>
+      <li>Serverul principal e scanat local; celelalte trimit date printr-o sondă (capitolul „Flota”).</li>
+    </ul>
+    <cite>README.md:3-6 · requirements.txt</cite>
+    <h3>Proiectul în cifre</h3>
+    <ul>
+      <li>10 zile de lucru non-stop cu AI, {{project_commits}} de commit-uri</li>
+      <li>{{python_lines}} de linii de Python în aplicație</li>
+      <li>{{tests_count}} de teste automate, rulate la fiecare commit (aproape 2 ore)</li>
+    </ul>
+    <cite>git log · sentinel/*.py · pytest --collect-only</cite>
+  </aside>
+</section>

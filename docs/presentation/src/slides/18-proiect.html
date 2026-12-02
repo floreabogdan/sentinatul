@@ -1,0 +1,27 @@
+<section class="slide" data-chapter="Proiecte" data-flow="colectare">
+  <div class="kicker">sonda 2.0</div>
+  <h2>Fiecare proiect are pagina lui</h2>
+  <p class="lead-sm">Sonda 2.0 nu mai trimite doar liste de <dfn data-term="pachet">pachete</dfn>. Recunoaște singură <b>fiecare proiect</b> de pe server: ce fel de aplicație e, din ce <dfn data-term="container">containere</dfn> e făcut, ce site-uri servește, în ce stare e codul din git.</p>
+  <figure class="shot fill"><img data-shot="project" alt="Pagina unui proiect: taburile, banda cu starea în direct și fișa proiectului"></figure>
+  <p class="foot frag">Sus, starea de acum: <b>site-uri</b> și <b>containere</b> în picioare, ultimul deploy, erori noi, atacuri în 24 de ore.</p>
+  <aside class="details">
+    <h3>Cum găsește proiectele</h3>
+    <ul>
+      <li>Din directoarele de proiecte, etichetele docker compose, vhost-urile și mount-urile serverului web și din fișiere-reper (bin/magento, composer.json, package.json, Dockerfile, compose.yaml).</li>
+      <li>Tipuri recunoscute: magento2, laravel, symfony, wordpress, drupal, node, python, go, ruby, static.</li>
+      <li>Trimite și fișierele de documentație (tăiate la 48 KB, cu secretele mascate) și starea git. Git rulează ca proprietarul directorului, niciodată ca root, și nu face fetch.</li>
+      <li>Pagina Discovery arată, pentru fiecare proiect, după ce a fost găsit. Pe redwood-staging: 19 proiecte găsite.</li>
+    </ul>
+    <cite>probe/CHANGELOG.md:14 · sentinel/projectmeta.py:1, :197-198</cite>
+    <h3>Ce e pe pagină</h3>
+    <ul>
+      <li>15 taburi: Overview, Map, Containers, Logs, Traffic, Fix, Vulnerabilities, Config, Data, Git, Actions, Reports, History, Sites, People.</li>
+      <li>„Project sheet”: fișa proiectului scrisă de AI din datele trimise de sondă.</li>
+      <li>Rapoarte pe proiect: săptămânal (luni la 02:00, pentru săptămâna dinainte) și lunar (ziua 1 la 02:30). Cifrele le calculează codul; modelul doar le pune în cuvinte.</li>
+    </ul>
+    <cite>sentinel/projecthub.py:1 · sentinel/aiproj.py:1-6 · sentinel/projreports.py:1-5, :334-335</cite>
+    <h3>În captură</h3>
+    <p>„Sites up 0 / 1”: pinecrest.preview.example e un site de staging care cere parolă și răspunde 401. Un site e „up” doar cu un răspuns între 200 și 399.</p>
+    <cite>sentinel/livepages.py:68-69</cite>
+  </aside>
+</section>

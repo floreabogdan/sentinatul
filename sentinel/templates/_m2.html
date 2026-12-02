@@ -1,0 +1,159 @@
+{# UI v2 macros. Import with context: {% from "_m2.html" import ic, ... with context %} #}
+{% macro ic(name, cls='') %}<svg class="i {{ cls }}" aria-hidden="true"><use href="/static/v2/icons.svg?v={{ asset_v }}#i-{{ name }}"/></svg>{% endmacro %}
+
+{% macro navi(item, active) %}<a href="{{ item.url }}" data-nav="{{ item.key }}" data-tip="{{ item.label }}"{% if active == item.key %} class="on" aria-current="page"{% endif %}>{{ ic(item.icon) }}<span class="lbl">{{ item.label }}</span>{% if item.badge %}<span class="cnt-pill {{ item.tone }}">{{ '{:,}'.format(item.badge) }}</span>{% endif %}</a>{% endmacro %}
+
+{% macro cnts(c, four=false, href=none) %}
+<span class="cnts">
+{% for p in ([1, 2, 3, 4] if four else [1, 2, 3]) %}{% set n = c[p] if c is mapping else c[p - 1] %}{% if href %}<a class="cnt{{ ' zero' if not n }}" href="{{ href }}{{ '&' if '?' in href else '?' }}p={{ p }}">{% else %}<span class="cnt{{ ' zero' if not n }}">{% endif %}<i class="bg-p{{ p }}"></i>P{{ p }} <b>{{ '{:,}'.format(n or 0) }}</b>{% if href %}</a>{% else %}</span>{% endif %}{% endfor %}
+</span>
+{% endmacro %}
+
+{% macro score(n, level) %}<span class="score {{ level }}"><b>{{ '{:,}'.format(n|int) }}</b><span>risk</span></span>{% endmacro %}
+
+{% macro stat(label, value, desc, cls='', icon=none, href=none, filter=none, delta=none, delta_dir='down') %}
+{% if href %}<a class="card stat {{ cls }}" href="{{ href }}">{% elif filter %}<button type="button" class="card stat {{ cls }}" data-filter="{{ filter }}">{% else %}<div class="card stat {{ cls }}">{% endif %}
+<span class="k">{% if icon %}{{ ic(icon, 's') }}{% endif %}{{ label }}</span>
+<div class="v">{{ value }}{% if delta %} <span class="delta {{ delta_dir }}">{{ ic(delta_dir, 's') }}{{ delta }}</span>{% endif %}</div>
+<div class="d">{{ desc }}</div>
+{% if href %}<span class="go">{{ ic('arrow', 's') }}</span></a>{% elif filter %}<span class="go">{{ ic('filter', 's') }}</span></button>{% else %}</div>{% endif %}
+{% endmacro %}
+
+{% macro role(r) %}<span class="tag {{ {'owner': 'own', 'superuser': 'own', 'manager': 'mgr', 'developer': 'dev', 'viewer': '', 'client': 'client'}.get(r, '') }}">{{ 'owner' if r == 'superuser' else r }}</span>{% endmacro %}
+
+{% macro prio(p) %}<span class="prio p{{ p }}">P{{ p }}</span>{% endmacro %}
+
+{# short severity for narrow feed columns: high / med / low / crit / info #}
+{% macro sevs(level) %}{% set l = (level or 'info')|lower %}<span class="sev {{ l }}" title="{{ l }}">{{ {'medium': 'med', 'critical': 'crit'}.get(l, l) }}</span>{% endmacro %}
+{% macro sev(level) %}<span class="sev {{ (level or 'unknown')|lower }}">{{ (level or 'unknown')|lower }}</span>{% endmacro %}
+
+{% macro empty(icon, title, text, action_url=none, action_label=none) %}
+<div class="empty show" data-test="empty"><span class="tile">{{ ic(icon) }}</span><b>{{ title }}</b><p class="muted">{{ text }}</p>{% if action_url %}<a class="btn ghost sm" href="{{ action_url }}">{{ action_label }}</a>{% endif %}</div>
+{% endmacro %}
+
+{% macro sec(title, icon=none, more_url=none, more_label='View all') %}<div class="sec-h"><h2>{% if icon %}<span class="tile sm">{{ ic(icon, 's') }}</span>{% endif %}{{ title }}</h2>{% if more_url %}<a class="more" href="{{ more_url }}">{{ more_label }} {{ ic('arrow', 's') }}</a>{% endif %}</div>{% endmacro %}
+
+{# EPSS as a coloured percent #}
+{% macro epss(v) %}{% if v is none %}<span class="dim">–</span>{% else %}<span class="num {{ 'c-p1' if v >= 0.1 else ('c-p2' if v >= 0.05 else 'muted') }}">{{ '%.1f'|format(v * 100) }}%</span>{% endif %}{% endmacro %}
+
+{# Vulnerability table (grouped rows of web.grouped); whole row opens the CVE. th: optional sortable-header macro #}
+{% macro vtable(rows, empty='Nothing here.', acc=none, th=none, compact=false, clickf=false, esc=none) %}
+<div class="scroll-x"><table class="t stack">
+  <thead><tr>{% if th %}{{ th('Prio', 'prio') }}{{ th('Vulnerability', 'vuln') }}{{ th('Severity', 'sev', 'hide-m') }}{{ th('CVSS', 'cvss', 'r hide-m') }}{{ th('EPSS', 'epss', 'r') }}<th class="hide-m">Packages</th>{{ th('Targets', 'targets', 'r hide-m') }}{{ th('Fix', 'fix', 'hide-m') }}{% if not compact %}{{ th('First seen', 'first', 'hide-m') }}{% endif %}
+  {% else %}<th>Prio</th><th>Vulnerability</th><th class="hide-m">Severity</th><th class="r hide-m">CVSS</th><th class="r">EPSS</th><th class="hide-m">Packages</th><th class="r hide-m">Targets</th><th class="hide-m">Fix</th>{% if not compact %}<th class="hide-m">First seen</th>{% endif %}{% endif %}<th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="link" data-href="{{ u('/vuln/' ~ r.vuln_id) }}">
+    <td class="lead">{{ prio(r.p) }}</td>
+    <td class="main"><a class="cve plain" href="{{ u('/vuln/' ~ r.vuln_id) }}">{{ r.vuln_id }}</a>{% if r.kev %} <span class="tag kev" title="Exploited in the wild (CISA KEV)">KEV</span>{% set kd = kev_deadline(r.kev_due) %}{% if kd %} <span class="small {{ 'c-p1' if kd.overdue else 'muted' }}" title="CISA deadline {{ kd.date }} (a hint, not our SLA)">{{ kd.short }}</span>{% endif %}{% endif %}{% if r.ransomware %} <span class="tag kev" title="Known ransomware campaign use (CISA KEV)">ransomware</span>{% endif %}{% if r.exploit %} <span class="tag xpl" title="{{ exploit_label(r.exploit) }}">exploit</span>{% endif %}{% if r.source == 'magento-advisory' %} <span class="tag" title="Matched by the project's Magento / Mage-OS version (GitHub Advisory Database)">Magento advisory</span>{% endif %}{% if r.source == 'malicious-package' %} <span class="tag kev" title="A known-malicious package (OpenSSF malicious-packages, via OSV): treat machines that installed it as compromised">malicious package</span>{% endif %}{% set e = esc.get(r.vuln_id) if esc else none %}{% if e %} {{ esc_tag(e) }}{% endif %}{% if r.exposure == 2 %} {{ expo('internet') }}{% elif r.exposure == 0 %} {{ expo('internal') }}{% endif %}
+      {% if acc and acc.get(r.vuln_id) %}{% for a in acc[r.vuln_id] %} <span class="tag blu" title="{{ a.reason }}{% if viewer.staff %} ({{ a.created_by }}){% endif %}">accepted until {{ a.expires }}</span>{% endfor %}{% endif %}
+      {% if e %}<span class="sub esc-why clip">{{ e.reasons|join('; ') }}</span>{% endif %}<span class="sub muted clip">{{ r.title or '' }}</span></td>
+    <td>{% if clickf %}<span class="fv"><a class="fv-in" href="{{ fadd(request, 'sev', sev_name(r.sev_rank)) }}" title="Only {{ sev_name(r.sev_rank)|lower }}">{{ sev(sev_name(r.sev_rank)) }}</a><a class="fv-x" href="{{ fnot(request, 'sev', sev_name(r.sev_rank)) }}" title="Hide {{ sev_name(r.sev_rank)|lower }}" aria-label="Hide {{ sev_name(r.sev_rank)|lower }}">{{ ic('f-minus', 's') }}</a></span>{% else %}{{ sev(sev_name(r.sev_rank)) }}{% endif %}</td>
+    <td class="r num hide-m">{{ '%.1f'|format(r.cvss) if r.cvss is not none else '–' }}</td>
+    <td class="r" data-l="EPSS">{{ epss(r.epss) }}</td>
+    <td class="mono hide-m clip">{% for p in (r.pkgs or '').split(',') if p %}{% if here %}<a href="{{ L.pkg(here, p) }}">{{ p }}</a>{% if clickf %}{{ fvi('pkg', p) }}{% endif %}{% elif clickf %}{{ fv('pkg', p) }}{% else %}{{ p }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}</td>
+    <td class="r num hide-m">{% if here %}<a href="{{ u('/vuln/' ~ r.vuln_id) }}#where">{{ r.ntargets }}</a>{% else %}{{ r.ntargets }}{% endif %}</td>
+    <td data-l="Fix">{% if r.has_fix %}<span class="tag ok">fix</span>{% else %}<span class="dim small">none</span>{% endif %}</td>
+    {% if not compact %}<td class="small muted hide-m nowrap">{{ (r.first_seen or '')[:10] }}</td>{% endif %}
+    <td class="go">{{ ic('chev-right', 's') }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="10">{{ empty_row(empty) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}
+{# Click-to-filter (filters.py): the value filters the list to it, the small ⊖ hides it. a: an anchor (#alerts) #}
+{#- fv without the text: the two filter icons next to a value that links elsewhere (package → update page) -#}
+{% macro fvi(key, value, a='') %}<span class="fv"><a class="fv-in sm" href="{{ fadd(request, key, value, a) }}" title="Only {{ value }}" aria-label="Only {{ value }}">{{ ic('filter', 's') }}</a><a class="fv-x" href="{{ fnot(request, key, value, a) }}" title="Hide {{ value }}" aria-label="Hide {{ value }}">{{ ic('f-minus', 's') }}</a></span>{% endmacro %}
+{% macro fv(key, value, text=none, a='', cls='') %}{% set t = text if text is not none else value %}<span class="fv{{ ' ' ~ cls if cls }}"><a class="fv-in" href="{{ fadd(request, key, value, a) }}" title="Only {{ t }}">{{ t }}</a><a class="fv-x" href="{{ fnot(request, key, value, a) }}" title="Hide {{ t }}" aria-label="Hide {{ t }}">{{ ic('f-minus', 's') }}</a></span>{% endmacro %}
+{# The exclusions in force as pills (xpills / filters.pills), inside an Active filters bar #}
+{% macro xpill_list(pills, a='') %}{% for x in pills %}<span class="fpill neg">Not {{ x.label|lower }}: {{ x.text }} <a href="{{ x.href }}{{ a }}" aria-label="Remove filter">{{ ic('x', 's') }}</a></span>{% endfor %}{% endmacro %}
+{# "became more dangerous" in the last 7 days (sentinel/escalate.py): chip, the reasons in the tooltip #}
+{# exposure context (research #8): a chip only, never a demotion; unknown (kernel, host, no container list) shows nothing #}
+{% macro expo(v) %}{% if v == 'internet' %}<span class="tag org" title="Serves a vhost or a public port, or runs behind one: reachable from the internet">internet-facing</span>{% elif v == 'internal' %}<span class="tag blu" title="No vhost and no public port: a cron / consumer, a database, a build image. Still fix it, after the internet-facing ones">internal only</span>{% endif %}{% endmacro %}
+{% macro esc_tag(e) %}<span class="tag esc" title="{{ e.title }} ({{ e.at[:10] }})">{{ ic('up', 's') }} escalated</span>{% endmacro %}
+{% macro empty_row(text) %}<div class="empty sm">{{ ic('check') }}<span>{{ text }}</span></div>{% endmacro %}
+
+{# Coverage line (coverage.of_server items): what this server lets us see #}
+{% macro covline(items, srv) %}
+<div class="covline" title="What this server lets us see. Never looked is not the same as clean.">
+{% for i in items %}{% set st = {'ok': ('check', 'st-ok'), 'partial': ('alert', 'st-part'), 'none': ('x', 'st-none')}[i.state] %}
+  <a href="{{ su(srv, '/host') if i.key in ('audit', 'lynis') else su(srv, '/targets') }}"{% if i.hint %} title="{{ i.hint }}"{% endif %}>{{ ic(st[0], st[1]) }} {{ i.label }}{% if i.value %} <b>{{ i.value }}</b>{% endif %}</a>
+{% endfor %}
+</div>
+{% endmacro %}
+
+{# Pager under server-paged tables. #}
+{% macro pager(pg, request, what='rows') %}{% if pg and pg.total %}
+<nav class="pager" aria-label="Pages">
+  <span class="muted small">{{ '{:,}'.format(pg.first) }}–{{ '{:,}'.format(pg.last) }} of <b>{{ '{:,}'.format(pg.total) }}</b> {{ what }}</span>
+  {% if pg.pages > 1 %}<span class="pages">
+    {% if pg.page > 1 %}<a class="pg" href="{{ qs(request, page=pg.page - 1) }}" rel="prev" aria-label="Previous page">{{ ic('chev-left', 's') }}</a>{% else %}<span class="pg off">{{ ic('chev-left', 's') }}</span>{% endif %}
+    {% set lo = [1, pg.page - 2]|max %}{% set hi = [pg.pages, pg.page + 2]|min %}
+    {% if lo > 1 %}<a class="pg" href="{{ qs(request, page=1) }}">1</a>{% if lo > 2 %}<span class="gap">…</span>{% endif %}{% endif %}
+    {% for n in range(lo, hi + 1) %}{% if n == pg.page %}<span class="pg on" aria-current="page">{{ n }}</span>{% else %}<a class="pg" href="{{ qs(request, page=n) }}">{{ n }}</a>{% endif %}{% endfor %}
+    {% if hi < pg.pages %}{% if hi < pg.pages - 1 %}<span class="gap">…</span>{% endif %}<a class="pg" href="{{ qs(request, page=pg.pages) }}">{{ pg.pages }}</a>{% endif %}
+    {% if pg.page < pg.pages %}<a class="pg" href="{{ qs(request, page=pg.page + 1) }}" rel="next" aria-label="Next page">{{ ic('chev-right', 's') }}</a>{% else %}<span class="pg off">{{ ic('chev-right', 's') }}</span>{% endif %}
+  </span>{% endif %}
+  <span class="per small muted">{% for n in pg.sizes %}{% if n == pg.per %}<b>{{ n }}</b>{% else %}<a href="{{ qs(request, per=n) }}">{{ n }}</a>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %} per page</span>
+</nav>{% endif %}{% endmacro %}
+
+{# Sortable header cell (server-sorted tables). #}
+{% macro sorth(label, key, f, request, cls='') %}{% set on = f.sort == key %}<th class="{{ cls }}{{ ' sorted' if on }}" aria-sort="{{ ('ascending' if f.dir == 'asc' else 'descending') if on else 'none' }}"><a class="sortlink" href="{{ qs(request, sort=key, dir=('desc' if f.dir == 'asc' else 'asc') if on else None) }}">{{ label }}<span class="arrow">{{ ('▲' if f.dir == 'asc' else '▼') if on else '' }}</span></a></th>{% endmacro %}
+
+{# Host checks as rows: a coloured dot, the title (a link to the check page), the detail. #}
+{% macro checks(items, empty_text='Nothing to check yet.', link=true) %}
+<div class="hchecks">
+{% for c in items %}
+  {% set url = u('/check/' ~ c.key) if link and c.key else '' %}
+  <{{ 'a' if url else 'div' }} class="hc {{ c.level }}"{% if url %} href="{{ url }}"{% endif %}>
+    <span class="dot {{ {'bad': 'bad', 'warn': 'warn', 'good': 'ok'}.get(c.level, '') }}"></span>
+    <span class="hc-t"><b>{{ c.title }}</b>{% if c.detail %}<span class="sub">{{ c.detail }}</span>{% endif %}</span>
+    {% if url %}{{ ic('chev-right', 's go') }}{% endif %}
+  </{{ 'a' if url else 'div' }}>
+{% else %}<div class="hc good"><span class="dot ok"></span><span class="hc-t">{{ empty_text }}</span></div>{% endfor %}
+</div>
+{% endmacro %}
+
+{% macro no_audit() %}
+<div class="card">{{ empty('host', 'No host audit yet',
+  'The host audit runs as root once an hour and writes data/host/audit.json. Install it with the steps in the README (phase 2): copy collector/sentinel-audit.py to /usr/local/sbin/sentinel-audit and enable sentinel-audit.timer.' if shell.local
+  else 'The probe sends the host audit with its reports. It appears here after the first one.') }}</div>
+{% endmacro %}
+
+{# Event feed (server changes, attacks). #}
+{% macro events_feed(events, empty_text='No events yet. The first host audit only records a baseline.', slug=none) %}
+<div class="feed ev">
+{% for e in events %}
+  {% set s = slug or e.slug or here %}{% if s and e.id %}<a class="feed-i" href="{{ L.event(s, e) }}">{{ sevs(e.severity) }}<div class="t"><b>{{ e.title|labels }}</b>{% if e.detail %}<div class="small muted mono clip">{{ e.detail[:160]|labels }}</div>{% endif %}</div><span class="w nowrap">{{ e.ts[5:16]|replace('T', ' ') }}{% if e.notified_at %} · mailed{% endif %}</span></a>{% else %}<div class="feed-i">{{ sevs(e.severity) }}<div class="t"><b>{{ e.title|labels }}</b>{% if e.detail %}<div class="small muted mono clip">{{ e.detail[:160]|labels }}</div>{% endif %}</div><span class="w nowrap">{{ e.ts[5:16]|replace('T', ' ') }}{% if e.notified_at %} · mailed{% endif %}</span></div>{% endif %}
+{% else %}<p class="dim small">{{ empty_text }}</p>{% endfor %}
+</div>
+{% endmacro %}
+{# Save the current filtered list as a named view (sentinel/views.py); a pop next to the page actions. #}
+{% macro save_view() %}<div class="rel"><button type="button" class="btn" data-pop="save-view-pop" aria-haspopup="true" aria-expanded="false" data-test="save-view">{{ ic('pin') }} Save view</button>
+  <div class="pop narrow sv-pop" id="save-view-pop">
+    <form method="post" action="/views/save" class="sv-form"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="url" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}">
+      <label for="save-view-name">Name this view</label>
+      <input id="save-view-name" name="name" maxlength="60" required placeholder="e.g. P1 in the shop">
+      <button class="btn primary sm" type="submit">{{ ic('check', 's') }} Save</button>
+      <p class="muted small">Keeps the filters of this list, only for you. <a href="/views">Your saved views</a></p>
+    </form>
+  </div>
+</div>{% endmacro %}
+
+{#- An OS account on the server: opens the Accounts & sudo panel of Access (a plain tag off a server page) -#}
+{% macro account(name, cls="") -%}
+{%- if here %}<a class="tag mono{{ ' ' ~ cls if cls }}" href="{{ u('/access') }}#privileges">{{ name }}</a>{% else %}<span class="tag mono{{ ' ' ~ cls if cls }}">{{ name }}</span>{% endif -%}
+{%- endmacro %}
+{#- The key of an SSH login: a SHA256 fingerprint opens its key page, else the method -#}
+{% macro login_key(k, method="") -%}
+{%- if k and k.startswith('SHA256:') %}<a class="mono" href="{{ L.sshkey(here, k) }}" title="{{ k }}">{{ k[7:19] }}…</a>{% else %}{{ k or method }}{% endif -%}
+{%- endmacro %}
+{# A person's name: linked when the viewer may open his page; a non-staff viewer never sees another person's name. #}
+{% macro person(name, role="") -%}
+{%- set href = L.user(viewer, name) -%}
+{%- if href %}<a href="{{ href }}">{{ name }}</a>
+{%- elif viewer.staff or name == viewer.username %}{{ name }}
+{%- else %}a {{ role or 'team member' }}{% endif -%}
+{%- endmacro %}

@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, cnts with context %}
+{% import "_activity.html" as act with context %}
+{% from "_ai.html" import aibox with context %}
+{% from "_otp.html" import otp with context %}
+{% block title %}{{ a.summary }}{% endblock %}
+{% block crumbs %}<a href="{{ shell.back.url }}">Actions</a><b>{{ a.id }}</b>{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Action · {{ kinds[a.kind] }}{% if shell.server.id != 1 %} · {{ shell.server.name }}{% endif %}</div>
+    <h1>{{ a.summary }}</h1>
+    <p class="lead">{{ act.status(a.status) }}</p>
+  </div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec">{{ flash.msg }}</div>{% endif %}
+{% if group_size > 1 %}
+<div class="note sec">{{ ic('ban') }}<div>One proposal for {{ group_size }} servers: approving it here approves the block on all of them with one code (you need the right on each).
+  <ul class="ban-group">{% for g in group %}<li>{% if g.id == a.id %}<b>{{ g.server_name or g.slug }}</b>{% else %}<a href="{{ L.action(g.slug, g.id) }}">{{ g.server_name or g.slug }}</a>{% endif %} {{ act.status(g.status) }}</li>{% endfor %}
+  {% if group|length < group_size %}<li class="muted">{{ group_size - group|length }} server(s) you do not see</li>{% endif %}</ul></div></div>
+{% endif %}
+
+<div class="grid g-main">
+  <div class="stack">
+  {% if plan %}
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('bolt', 's') }}</span><h2>What will happen</h2>
+      <span class="sub">{{ 'on ' ~ plan.server.name ~ ', ' if shell.server.id != 1 }}step by step</span></div>
+    {% if plan.project %}
+    <div class="act-facts">
+      <div><span class="k">Project</span><a href="{{ L.project(here, plan.project.key) }}"><b>{{ plan.project.name }}</b></a><span class="sub mono">{{ plan.project.path or '' }}</span></div>
+      <div><span class="k">Containers</span><b class="mono">{{ plan.project.containers|map(attribute='name')|join(', ') or 'none' }}</b></div>
+    </div>
+    {% elif plan.host %}<div class="note">{{ ic('info', 's') }} <span>A recipe of the server itself, not of one project.</span></div>
+    {% elif plan.container %}
+    <div class="act-facts">
+      <div><span class="k">Container</span>{% if plan.area %}<a class="mono" href="{{ L.container(here, plan.area.key, plan.name) }}"><b>{{ plan.name }}</b></a>{% else %}<b class="mono">{{ plan.name }}</b>{% endif %}<span class="sub">{{ plan.container.status or 'state unknown' }}</span></div>
+      <div><span class="k">Image</span>{% if plan.container.image %}<a class="mono" href="{{ L.image(here, plan.container.image) }}"><b>{{ plan.container.image }}</b></a>{% else %}<b class="mono">unknown</b>{% endif %}</div>
+      <div><span class="k">Project</span>{% if plan.area %}<a href="{{ L.project(here, plan.area.key) }}"><b>{{ plan.area.name }}</b></a><span class="sub mono">{{ plan.area.path or '' }}</span>{% else %}<b>—</b>{% endif %}</div>
+    </div>
+    {% else %}<div class="note warn">{{ ic('info', 's') }} <span>Sentinel does not see a running container called <span class="mono">{{ plan.name }}</span> in the last inventory.</span></div>{% endif %}
+    <ol class="act-steps">
+      {% for t, d in plan.steps %}<li><b>{{ t }}</b><span>{{ d|replace('`', '') }}</span></li>{% endfor %}
+    </ol>
+  </section>
+
+  {% if plan.remedy %}{% set r = plan.remedy %}
+  <section class="card">
+    <div class="card-h"><span class="tile sm grn">{{ ic('fix', 's') }}</span><h2>What it fixes</h2>
+      <a class="more" href="{{ u('/fixplan/' ~ r.rid) }}">The {{ r.pkgs|length }} packages and every CVE {{ ic('arrow', 's') }}</a></div>
+    <div class="act-fix">
+      <div class="act-n"><b>{{ '{:,}'.format(r.n_cves) }}</b><span>vulnerabilities closed</span></div>
+      <div>{{ cnts(r.by_prio) }}{% if r.kev %} <span class="tag kev">{{ r.kev }} in CISA KEV</span>{% endif %}</div>
+      <p class="small muted">{{ r.pkgs|length }} packages in the image, a <b>{{ r.effort or 'unknown' }}</b> update.</p>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="card">
+    <div class="card-h"><span class="tile sm org">{{ ic('alert', 's') }}</span><h2>Risks and checks</h2></div>
+    <div class="grid g2 act-rc">
+      <div><h3 class="mini-h">What could go wrong</h3><ul class="plainlist small">{% for x in plan.risks %}<li>{{ x }}</li>{% endfor %}</ul></div>
+      <div><h3 class="mini-h">Check after it ran</h3><ul class="plainlist small">{% for x in plan.after %}<li>{{ x }}</li>{% endfor %}</ul></div>
+    </div>
+  </section>
+
+  {% if explain and explain.on %}{{ aibox(explain, "AI: what this operation does", "Explain it") }}{% endif %}
+  {% endif %}
+
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('file-text', 's') }}</span><h2>{{ 'The request' if plan else 'What was asked' }}</h2></div>
+    <dl class="kv">
+      <dt>Proposed by</dt><dd>{{ act.who(a.proposed_by) }} <span class="muted small">· {{ a.proposed_at[:16]|replace('T', ' ') }} UTC</span></dd>
+      {% for k, v in a.params.items() %}{% if v not in ('', none) and not (plan and k in ('hours', 'ip')) %}<dt>{{ {'ip': 'Address', 'hours': 'For', 'container': 'Container', 'project': 'Project', 'commit': 'Commit', 'recipe': 'Recipe', 'fp': 'Key', 'fingerprint': 'Key', 'user': 'Account'}.get(k, k|replace('_', ' ')|capitalize) }}</dt><dd class="{{ '' if k == 'hours' else 'mono' }}">{% if k == 'ip' %}{{ v|ip }}{% if '/' not in v|string %} <a class="small" href="{{ u('/ip/' ~ (v|string|urlencode)) }}">dossier</a>{% endif %}{% elif k == 'hours' %}{{ ban_hours.get(v|int(-1), v ~ ' h') if ban_hours is defined else (v or 'permanent') }}{% else %}{{ v }}{% endif %}</dd>{% endif %}{% endfor %}
+      {% if a.decided_by %}<dt>{{ 'Rejected' if a.status == 'rejected' else 'Approved' }} by</dt><dd>{{ act.who(a.decided_by) }} <span class="muted small">· {{ (a.decided_at or '')[:16]|replace('T', ' ') }} UTC</span></dd>{% endif %}
+      {% if a.reason %}<dt>Why</dt><dd class="prewrap">{{ a.reason }}</dd>{% endif %}
+      {% if a.rule and evidence %}<dt>Based on</dt><dd class="small">{{ evidence.high or 0 }} high, {{ evidence.medium or 0 }} medium alert(s) from {{ evidence.ip|ip }} in {{ evidence.window_hours }} h · first {{ (evidence.first or '')[:16]|replace('T', ' ') }} · last {{ (evidence.last or '')[:16]|replace('T', ' ') }}{% if evidence.labels %} · {{ evidence.labels }}{% endif %}<span class="sub">rule thresholds: {{ evidence.thresholds.medium }} medium or {{ evidence.thresholds.high }} high · rejecting mutes this rule for this address for 30 days</span></dd>{% endif %}
+    </dl>
+    {% if a.result %}<h3 class="mini-h mt14">Result{% if a.done_at %} · {{ a.done_at[:16]|replace('T', ' ') }} UTC{% endif %}</h3>
+    <pre class="codeblock{{ ' bad' if a.status == 'failed' }}">{{ a.result }}</pre>{% endif %}
+    {% if a.status == 'queued' %}<p class="muted small mt8">{% if shell.server.id == 1 %}Approved; the root agent on the host runs it within a minute.{% elif a.delivered_at %}Fetched by the probe of {{ shell.server.name }} {{ a.delivered_at[:16]|replace('T', ' ') }} UTC; waiting for its result.{% else %}Approved; the probe of {{ shell.server.name }} fetches it at its next poll (once a minute).{% endif %} Reload to see the result.</p>{% endif %}
+  </section>
+  </div>
+
+  <aside class="stack">
+    {% if safety %}
+    <section class="card" id="safety">
+      <div class="card-h"><span class="tile sm vio">{{ ic('shield', 's') }}</span><h2>Safety check</h2>
+        <span class="verdict {{ 'v-check' if safety.verdict == 'check' else safety.verdict }}">{{ safety.word|capitalize }}</span></div>
+      <div class="ai-in">
+      <h3 class="mini-h">Checked by Sentinel</h3>
+      <ul class="facts-list small">{% for x in safety.facts %}<li>{{ x }}</li>{% endfor %}</ul>
+      {% if safety.floor != 'ok' %}<p class="small muted">These facts alone make it "{{ safety.floor }}"; the AI can only make the warning stronger.</p>{% endif %}
+      </div>
+    </section>
+    {% if safety.v.on %}{{ aibox(safety.v, "AI: is it safe?", "Check it", reload=True) }}{% endif %}
+    {% endif %}
+    <section class="card act-dec">
+    {% if a.status == 'proposed' and may_decide %}
+      <div class="card-h"><span class="tile sm red">{{ ic('lock', 's') }}</span><h2>Approve</h2></div>
+      <p class="muted small">Read what will happen first. Approving needs a fresh code from your authenticator app; the proposal expires {{ hours }} h after it was made. {% if stepup_fresh %}<b>You confirmed with 2FA less than 5 minutes ago: no new code needed.</b>{% endif %}</p>
+      <form method="post" action="{{ u('/actions/' ~ (a.id) ~ '/approve') }}" class="act-otp">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {{ otp(id="act-code", big=true) }}
+        {% if safety and safety.needs_tick %}<label class="small tickline"><input type="checkbox" name="warned" value="1" required> I read the warning above and still want to run it</label>{% endif %}
+        <button type="submit" class="btn danger block">{{ ic('check') }} Approve and run</button>
+      </form>
+      <form method="post" action="{{ u('/actions/' ~ (a.id) ~ '/reject') }}" class="act-rej">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="btn ghost block">Reject</button>
+      </form>
+    {% elif a.status == 'proposed' %}
+      <div class="card-h"><span class="tile sm">{{ ic('clock', 's') }}</span><h2>Waiting</h2></div><p class="muted">An admin has to approve this.</p>
+    {% else %}
+      <div class="card-h"><span class="tile sm">{{ ic('info', 's') }}</span><h2>What runs</h2></div>
+    {% endif %}
+    {% if rev %}<form method="post" action="{{ u('/actions/propose') }}" class="act-rev">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="{{ rev[0] }}">
+      <input type="hidden" name="reason" value="reverse of {{ a.id }}">
+      {% for k, v in rev[1].items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <button type="submit" class="btn ghost block">{{ ic('arrow') }} Propose the reverse: {{ kinds[rev[0]] }}</button>
+    </form>{% endif %}
+    {% if not plan %}<ul class="plainlist small muted actnotes">
+      {% if a.kind == 'ban_ip' %}<li>nginx-proxy answers 403 to this address on every site, until it expires.</li><li>Never possible for private addresses, the VPN, the server or Cloudflare.</li>
+      {% elif a.kind == 'unban_ip' %}<li>The address is taken out of the nginx-proxy deny map.</li>
+      {% else %}<li>A host operation run by the root agent after approval.</li>{% endif %}
+    </ul>{% elif a.status != 'proposed' %}<p class="small muted">{{ plan.steps[1][0] }}, then {{ plan.steps[2][0]|lower if plan.steps|length > 2 else 'done' }}.</p>{% endif %}
+    </section>
+    {% if spread %}
+    <section class="card" id="spread">
+      <div class="card-h"><span class="tile sm red">{{ ic('ban', 's') }}</span><h2>Block on my other servers too</h2></div>
+      <p class="muted small">The same block on your other servers where {{ a.params.ip|ip }} is not blocked yet. Ticked: it has alerts there too. One authenticator code approves them all.</p>
+      <form method="post" action="{{ u('/actions/' ~ (a.id) ~ '/propagate') }}" class="act-otp">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="plainlist small">{% for s, n, pre in spread %}<label class="tickline"><input type="checkbox" name="servers" value="{{ s.id }}"{% if pre %} checked{% endif %}> {{ s.name or s.slug }}{% if n %} <span class="muted">· {{ n }} alert{{ '' if n == 1 else 's' }} in 7 days</span>{% endif %}</label>{% endfor %}</div>
+        <label for="spread-hours">How long</label>
+        <select id="spread-hours" class="inp" name="hours">{% for h, t in ban_hours.items() %}<option value="{{ h }}"{% if h == spread_hours %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+        {{ otp(id="spread-code", big=true) }}
+        <button type="submit" class="btn danger block">{{ ic('ban') }} Block there too</button>
+      </form>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+
+{% if aiv %}<div class="sec">{{ aibox(aiv, "AI review of " ~ a.params.ip, "Review") }}</div>{% endif %}
+
+{% if alerts %}
+<section class="card flush sec">
+  <div class="card-h"><h2>Recent alerts for {{ a.params.ip|ip }}</h2><a class="more" href="{{ u('/threats?ip=' ~ (a.params.ip)) }}">All {{ ic('arrow', 's') }}</a></div>
+  <div class="scroll-x"><table class="t stack"><tbody>
+  {% for x in alerts %}<tr><td class="nowrap small mono" data-l="When">{{ x.created_at[:16]|replace('T', ' ') }}</td><td class="lead"><span class="sev {{ x.severity }}">{{ x.severity }}</span></td><td class="main">{{ x.label }}</td><td class="small wrap">{% for t in x.targets %}{% if t in sites %}<a href="{{ L.site(here, t) }}">{{ t }}</a>{% else %}{{ t }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td><td class="mono small clip hide-m" title="{{ (x.paths or [''])[0] }}">{{ (x.paths or [''])[0] }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

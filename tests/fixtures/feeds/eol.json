@@ -1,0 +1,233 @@
+{
+ "schema_version": "1.2.1",
+ "total": 4,
+ "result": [
+  {
+   "name": "debian",
+   "label": "Debian",
+   "category": "os",
+   "links": {
+    "html": "https://endoflife.date/debian"
+   },
+   "releases": [
+    {
+     "name": "13",
+     "codename": null,
+     "label": "13",
+     "releaseDate": "2020-01-01",
+     "isLts": false,
+     "isEoas": false,
+     "eoasFrom": null,
+     "isEol": false,
+     "eolFrom": "2030-06-10",
+     "isMaintained": true,
+     "latest": {
+      "name": "13.2",
+      "date": "2025-01-01",
+      "link": null
+     }
+    },
+    {
+     "name": "12",
+     "codename": null,
+     "label": "12",
+     "releaseDate": "2020-01-01",
+     "isLts": false,
+     "isEoas": false,
+     "eoasFrom": null,
+     "isEol": false,
+     "eolFrom": "2028-06-10",
+     "isMaintained": true,
+     "latest": {
+      "name": "12.12",
+      "date": "2025-01-01",
+      "link": null
+     }
+    },
+    {
+     "name": "11",
+     "codename": null,
+     "label": "11",
+     "releaseDate": "2020-01-01",
+     "isLts": false,
+     "isEoas": false,
+     "eoasFrom": null,
+     "isEol": false,
+     "eolFrom": "2026-08-31",
+     "isMaintained": true,
+     "latest": {
+      "name": "11.11",
+      "date": "2025-01-01",
+      "link": null
+     }
+    },
+    {
+     "name": "10",
+     "codename": null,
+     "label": "10",
+     "releaseDate": "2020-01-01",
+     "isLts": false,
+     "isEoas": false,
+     "eoasFrom": null,
+     "isEol": true,
+     "eolFrom": "2024-06-30",
+     "isMaintained": false,
+     "latest": {
+      "name": "10.13",
+      "date": "2025-01-01",
+      "link": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "mysql",
+   "label": "MySQL",
+   "category": "db",
+   "links": {
+    "html": "https://endoflife.date/mysql"
+   },
+   "releases": [
+    {
+     "name": "8.4",
+     "codename": null,
+     "label": "8.4",
+     "releaseDate": "2020-01-01",
+     "isLts": true,
+     "isEoas": false,
+     "eoasFrom": null,
+     "isEol": false,
+     "eolFrom": "2032-04-30",
+     "isMaintained": true,
+     "latest": {
+      "name": "8.4.6",
+      "date": "2025-01-01",
+      "link": null
+     }
+    },
+    {
+     "name": "8.0",
+     "codename": null,
+     "label": "8.0",
+     "releaseDate": "2020-01-01",
+     "isLts": false,
+     "isEoas": false,
+     "eoasFrom": null,
+     "isEol": false,
+     "eolFrom": "2026-04-30",
+     "isMaintained": true,
+     "latest": {
+      "name": "8.0.43",
+      "date": "2025-01-01",
+      "link": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "magento",
+   "label": "Adobe Commerce",
+   "category": "app",
+   "links": {
+    "html": "https://endoflife.date/magento"
+   },
+   "releases": [
+    {
+     "name": "2.4.8",
+     "codename": null,
+     "label": "2.4.8",
+     "releaseDate": "2020-01-01",
+     "isLts": false,
+     "isEoas": false,
+     "eoasFrom": null,
+     "isEol": false,
+     "eolFrom": null,
+     "isMaintained": true,
+     "latest": {
+      "name": "2.4.8-p3",
+      "date": "2025-01-01",
+      "link": null
+     }
+    },
+    {
+     "name": "2.4.7",
+     "codename": null,
+     "label": "2.4.7",
+     "releaseDate": "2020-01-01",
+     "isLts": false,
+     "isEoas": false,
+     "eoasFrom": null,
+     "isEol": false,
+     "eolFrom": "2028-04-09",
+     "isMaintained": true,
+     "latest": {
+      "name": "2.4.7-p8",
+      "date": "2025-01-01",
+      "link": null
+     }
+    },
+    {
+     "name": "2.4.4",
+     "codename": null,
+     "label": "2.4.4",
+     "releaseDate": "2020-01-01",
+     "isLts": false,
+     "isEoas": false,
+     "eoasFrom": null,
+     "isEol": true,
+     "eolFrom": "2025-04-24",
+     "isMaintained": false,
+     "latest": {
+      "name": "2.4.4-p13",
+      "date": "2025-01-01",
+      "link": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "redis",
+   "label": "Redis",
+   "category": "db",
+   "links": {
+    "html": "https://endoflife.date/redis"
+   },
+   "releases": [
+    {
+     "name": "7.4",
+     "codename": null,
+     "label": "7.4",
+     "releaseDate": "2020-01-01",
+     "isLts": false,
+     "isEoas": false,
+     "eoasFrom": null,
+     "isEol": false,
+     "eolFrom": null,
+     "isMaintained": true,
+     "latest": {
+      "name": "7.4.6",
+      "date": "2025-01-01",
+      "link": null
+     }
+    },
+    {
+     "name": "6.2",
+     "codename": null,
+     "label": "6.2",
+     "releaseDate": "2020-01-01",
+     "isLts": false,
+     "isEoas": false,
+     "eoasFrom": null,
+     "isEol": true,
+     "eolFrom": "2025-02-28",
+     "isMaintained": false,
+     "latest": {
+      "name": "6.2.20",
+      "date": "2025-01-01",
+      "link": null
+     }
+    }
+   ]
+  }
+ ]
+}

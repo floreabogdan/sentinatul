@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% set css = ['server', 'report'] %}
+{% from "_m2.html" import ic with context %}
+{% from "_ai.html" import aibox with context %}
+{% block title %}Security report {{ r.label }}{% endblock %}
+{% block content %}
+<div class="rep-tools">
+  <form class="fbar" method="get" action="{{ u('/report') }}" data-autosubmit>
+    <label class="small">Month
+      <select class="inp" name="month" aria-label="Month">{% for k, label in months %}<option value="{{ k }}"{% if k == r.month %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
+    <button class="btn" type="submit">Show</button>
+    <span class="sp"></span>
+    <button class="btn primary" type="button" data-print>{{ ic('download', 's') }} Print / save as PDF</button>
+  </form>
+</div>
+
+<article class="rep" aria-label="Security report">
+  <header class="rep-h">
+    <img class="rep-logo" src="/static/img/sentinel-mark.svg" alt="">
+    <div>
+      <div class="rep-brand">sentinel · security</div>
+      <h1>Security report · {{ r.server }}</h1>
+      <p>{{ r.label }} ({{ r.start }} – {{ r.end }}){% if r.running %} · month in progress{% endif %}{% if r.projects is not none %} · projects: {{ r.projects|join(', ') or 'none' }}{% endif %}</p>
+    </div>
+  </header>
+
+  {% set rk = r.risk %}
+  <section class="rep-sum">
+    <div class="rep-k {{ rk.direction }}"><span>Risk score</span><b>{{ rk.risk_end }}</b><small>was {{ rk.risk_start }} on {{ rk.start_day }}{% if rk.delta %} · {{ '%+.1f'|format(rk.delta) }}{% endif %}</small></div>
+    <div class="rep-k"><span>Fixed this month</span><b>{{ r.fixed.total }}</b><small>{{ r.fixed.urgent }} urgent (P1/P2)</small></div>
+    <div class="rep-k{{ ' up' if r.urgent.total }}"><span>Urgent {{ 'still open' if r.running else 'open at month end' }}</span><b>{{ r.urgent.total }}</b><small>{{ r.urgent.p1 }} P1 · {{ r.urgent.kev }} exploited in the wild · {{ r.urgent.fixable }} with a fix</small></div>
+    <div class="rep-k"><span>Accepted risks</span><b>{{ r.accepted|length }}</b><small>decided, with a reason</small></div>
+  </section>
+  <p class="rep-note">Risk score: 10 per P1, 3 per P2 and 0.5 per P3 vulnerability open{% if rk.source == 'history' %} (from the history of the findings){% endif %}.
+    Open at the start: P1 {{ rk.start[1] }}, P2 {{ rk.start[2] }}, P3 {{ rk.start[3] }}; at the end: P1 {{ rk.end[1] }}, P2 {{ rk.end[2] }}, P3 {{ rk.end[3] }}.</p>
+
+  {% if aiv and aiv.on %}
+  <section class="rep-s rep-ai no-print"><h2>AI text — check before acting</h2>
+    <p class="rep-note">Written by the AI from this report's numbers only. It is shown here to Redwood staff, and goes into the monthly mail of who sees the whole server, labelled to be checked.</p>
+    {{ aibox(aiv, "Summary for the client", "Write the summary") }}
+  </section>
+  {% endif %}
+
+  <section class="rep-s"><h2>Fixed this month</h2>
+    {% if r.fixed.rows %}
+    <table class="rep-t"><thead><tr><th>Vulnerability</th><th>Priority</th><th>Packages</th><th class="r">Targets</th><th>Fixed</th></tr></thead>
+    <tbody>{% for x in r.fixed.rows %}<tr><td class="mono"><a href="{{ L.cve(here, x.vuln_id) }}">{{ x.vuln_id }}</a></td><td>P{{ x.priority }}</td><td class="mono">{{ (x.pkgs or '')|replace(',', ', ') }}</td><td class="r">{{ x.targets }}</td><td>{{ (x.resolved_at or '')[:10] }}</td></tr>{% endfor %}</tbody></table>
+    {% if r.fixed.total > r.fixed.rows|length %}<p class="rep-note">and {{ r.fixed.total - r.fixed.rows|length }} more.</p>{% endif %}
+    {% else %}<p>No vulnerability was fixed this month.</p>{% endif %}
+  </section>
+
+  <section class="rep-s"><h2>{{ 'Urgent still open' if r.running else 'Urgent open at the end of the month' }}</h2>
+    {% if r.urgent.rows %}
+    <table class="rep-t"><thead><tr><th>Vulnerability</th><th>Priority</th><th>Packages</th><th class="r">Targets</th><th>Fix</th><th>Open since</th></tr></thead>
+    <tbody>{% for x in r.urgent.rows %}<tr><td class="mono"><a href="{{ L.cve(here, x.vuln_id) }}">{{ x.vuln_id }}</a>{% if x.kev %} <span class="rep-tag">exploited</span>{% endif %}</td><td>P{{ x.priority }}</td><td class="mono">{{ (x.pkgs or '')|replace(',', ', ') }}</td><td class="r">{{ x.targets }}</td><td>{{ 'available' if x.has_fix else 'none yet' }}</td><td>{{ (x.first_seen or '')[:10] }}</td></tr>{% endfor %}</tbody></table>
+    {% if r.urgent.total > r.urgent.rows|length %}<p class="rep-note">and {{ r.urgent.total - r.urgent.rows|length }} more.</p>{% endif %}
+    {% else %}<p>No urgent vulnerability is open.</p>{% endif %}
+    {% if r.next %}<h3>Planned next</h3><ul>{% for s in r.next %}<li>{{ s.action }} on {{ s.target }}: clears {{ s.cves }} CVE{{ '' if s.cves == 1 else 's' }}{% if s.p1 %} ({{ s.p1 }} P1){% endif %}.</li>{% endfor %}</ul>{% endif %}
+  </section>
+
+  <section class="rep-s"><h2>Accepted risks</h2>
+    {% if r.accepted %}
+    <table class="rep-t"><thead><tr><th>Vulnerability</th><th>Where</th><th>Reason</th><th>Until</th></tr></thead>
+    <tbody>{% for a in r.accepted %}<tr><td class="mono"><a href="{{ L.cve(here, a.vuln_id) }}">{{ a.vuln_id }}</a></td><td>{% set h = homes.get(a.target_id) if a.target_id else none %}{% if h %}<a href="{{ L.container(here, h[0], h[1]) }}">{{ a.target }}</a>{% elif a.target_id %}<a href="{{ L.target(here, a.target_id) }}">{{ a.target }}</a>{% else %}{{ a.target }}{% endif %}</td><td>{{ a.reason }}</td><td>{{ (a.expires or 'no end')[:10] }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p>No accepted risk.</p>{% endif %}
+  </section>
+
+  {% if r.attacks %}
+  <section class="rep-s"><h2>Attacks</h2>
+    <p><b>{{ r.attacks.total }}</b> attack{{ '' if r.attacks.total == 1 else 's' }} seen this month from {{ r.attacks.ips }} address{{ '' if r.attacks.ips == 1 else 'es' }}
+      (high {{ r.attacks.by_sev.high }}, medium {{ r.attacks.by_sev.medium }}, low {{ r.attacks.by_sev.low }});
+      <b>{{ r.attacks.blocked }}</b> blocked automatically{% if r.attacks.bans %}, {{ r.attacks.bans }} address{{ '' if r.attacks.bans == 1 else 'es' }} blocked on request{% endif %}.</p>
+    {% if r.attacks.top %}<ul>{% for t in r.attacks.top %}<li>{{ t.label or 'other' }}: {{ t.n }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if r.hardening %}
+  <section class="rep-s"><h2>Hardening</h2>
+    <p><b>{{ r.hardening.passed }} of {{ r.hardening.total }}</b> controls pass{% if r.hardening.pct is not none %} ({{ r.hardening.pct }}%){% endif %}.</p>
+    {% if r.hardening.failed_titles %}<ul>{% for t in r.hardening.failed_titles %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if r.exposure %}
+  <section class="rep-s"><h2>Seen from the internet</h2>
+    <p><b>{{ r.exposure.total }}</b> open finding{{ '' if r.exposure.total == 1 else 's' }} (high {{ r.exposure.counts.high }}, medium {{ r.exposure.counts.medium }}, low {{ r.exposure.counts.low }}){% if r.exposure.closed %}; {{ r.exposure.closed }} closed this month{% endif %}.{% if r.exposure.last %} Last check {{ r.exposure.last[:10] }}.{% endif %}</p>
+    {% if r.exposure.rows %}<ul>{% for x in r.exposure.rows %}<li><span class="rep-tag sev-{{ x.severity }}">{{ x.severity }}</span> {% if x.site in sites %}<a href="{{ L.site(here, x.site) }}">{{ x.site }}</a>{% else %}{{ x.site }}{% endif %}: {{ x.title }}</li>{% endfor %}</ul>{% endif %}
+  </section>
+  {% endif %}
+
+  {% if r.coverage %}
+  <section class="rep-s"><h2>Coverage notes</h2>
+    <ul>{% for c in r.coverage %}<li><b>{{ c.label }}</b>: {{ c.value }}{% if c.hint %}{{ ' — ' if c.value else '' }}{{ c.hint }}{% endif %}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  <footer class="rep-f">Generated by Sentinel on {{ r.generated[:16]|replace('T', ' ') }} UTC</footer>
+</article>
+{% endblock %}

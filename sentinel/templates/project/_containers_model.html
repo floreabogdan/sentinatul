@@ -1,0 +1,26 @@
+{#- State, health and stopped containers of this project, from meta/topology.json (plan 03). -#}
+{% from "_m2.html" import ic, empty with context %}
+{% set rows_ = PV.containers_of(hub) %}
+<section class="card flush sec" data-test="containers-model">
+  <div class="card-h"><span class="tile sm">{{ ic('box', 's') }}</span><h2>State and health</h2>{% if rows_ %}<span class="sub">{{ rows_|length }} containers, stopped ones too · image, ports and restarts since the start</span>{% endif %}</div>
+  {% if rows_ %}
+  <div class="scroll-x"><table class="tbl stack cm-t">
+    <thead><tr><th>Container</th><th>State</th><th>Health</th><th class="r">Restarts</th><th>Image</th><th>Ports</th></tr></thead>
+    <tbody>
+    {% for r in rows_ %}
+      {% set stopped = r.state != 'running' %}
+      <tr{% if stopped %} class="muted"{% endif %}>
+        <td class="main"><a href="{{ L.container(slug, key, r.name) }}"><b>{{ r.name }}</b></a>{% if r.service and r.service != r.name %} <span class="muted small cm-svc">{{ r.service }}</span>{% endif %}</td>
+        <td class="nowrap" data-l="State">{{ r.state or '–' }}{% if stopped %} <span class="tag org">stopped</span>{% if r.exit is not none %} <span class="small">exit {{ r.exit }}</span>{% endif %}{% if r.oom_killed %} <span class="tag kev">out of memory</span>{% endif %}{% endif %}</td>
+        <td data-l="Health"{% if r.health == 'unhealthy' %} class="c-p1"{% endif %}>{{ r.health or '–' }}</td>
+        <td class="r num" data-l="Restarts">{{ r.restarts if r.restarts is not none else '–' }}</td>
+        <td class="mono small full cm-img">{{ r.image[:80] }}{% if r.image_id12 %} <span class="muted">{{ r.image_id12 }}</span>{% endif %}</td>
+        <td class="mono small full cm-ports"{% if r.ports %} data-l="Ports"{% endif %}>{{ r.ports|join(', ') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {{ empty('box', 'No container details yet', 'State, health, restarts and stopped containers come from probe 2.0 part topology.') }}
+  {% endif %}
+</section>

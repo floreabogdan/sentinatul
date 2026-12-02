@@ -1,0 +1,22 @@
+{# UI v2: server status bits shared by Servers, Server settings and the server admin page #}
+{% macro when(ts, warn=False, ago='') -%}
+<span class="nowrap">{% if warn %}<span class="tag org">late</span> {% endif %}{% if ago %}<b>{{ ago }}</b>{% else %}{{ (ts or 'never')[:16]|replace('T', ' ') }}{% endif %}</span>
+{%- if ago %}<span class="sub mono">{{ ts[:16]|replace('T', ' ') }} UTC</span>{% endif %}
+{%- endmacro %}
+{% macro health_line(r) -%}
+{%- set hh = r.health %}{% set late = [] %}
+{%- if hh.audit_stale %}{% set _ = late.append('uploads late') %}{% endif %}
+{%- if hh.inventory_stale %}{% set _ = late.append('inventory late') %}{% endif %}
+{%- if hh.poll_stale %}{% set _ = late.append('not polling') %}{% endif %}
+{%- if hh.outdated %}{% set _ = late.append('probe outdated') %}{% endif %}
+<span class="health">
+{%- if not r.s.enabled %}<span class="dot bad"></span> disabled
+{%- elif r.s.last_error %}<span class="dot bad"></span> error{% if late %} · {{ late|join(' · ') }}{% endif %}
+{%- elif late %}<span class="dot warn"></span> {{ late|join(' · ') }}
+{%- else %}<span class="dot ok"></span> {{ 'read directly' if r.collector else 'all on time' }}{% endif %}</span>
+{%- endmacro %}
+{% macro lifeline(r) -%}
+{%- if r.life == 'paused' or r.life == 'pause_requested' %}<span class="tag org">{{ 'Paused' if r.life == 'paused' else 'Pause requested' }}</span>{% if r.s.command_at %}<span class="sub">since {{ r.s.command_at[:16]|replace('T', ' ') }}, by {{ r.s.command_by }}</span>{% endif %}
+{%- elif r.life == 'resume_requested' %}<span class="tag org">Resume requested</span><span class="sub">within an hour</span>
+{%- elif r.life == 'decommission_requested' %}<span class="tag kev">Decommission requested</span><span class="sub">by {{ r.s.command_by }}, waiting for the probe</span>{% endif %}
+{%- endmacro %}

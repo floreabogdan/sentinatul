@@ -1,0 +1,3 @@
+{#- next6 plan 04: a site that answers 200 for any address (exposure_sites.soft404 = 1). -#}
+{% macro badge() %}<span class="chip info" data-test="soft404">Answers 200 for any address</span>{% endmacro %}
+{% macro not_counted() %}<span class="muted" data-test="not-counted">not counted</span> {{ badge() }}{% endmacro %}

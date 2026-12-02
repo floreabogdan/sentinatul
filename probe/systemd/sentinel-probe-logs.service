@@ -1,0 +1,18 @@
+[Unit]
+Description=Sentinel probe: send the new lines of the log sources in config.json to Sentinel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/sentinel-probe/python3 /opt/sentinel-probe/current/sentinel-probe.py logs
+TimeoutStartSec=5min
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=256M
+# Reads the logs (/var/log, /var/lib/docker/containers, journald); writes only its state (offsets, spool).
+# full, not strict: strict and ReadWritePaths need systemd 231/232, some servers have 229.
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

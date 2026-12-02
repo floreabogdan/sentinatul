@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+data/
+*.db
+dist/
+probe/sentinel_probe/legacy.py
+probe/sentinel_probe/**/__pycache__/
+!sentinel/data/
+!probe/sentinel_probe/data/
+
+# presentation: generated from real data, never committed
+docs/presentation/build/

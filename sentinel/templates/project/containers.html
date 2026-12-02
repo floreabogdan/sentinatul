@@ -1,0 +1,49 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, cnts, score, empty, vtable with context %}
+{% block tab %}
+{% set livec = live_containers(hub) %}{% include "project/_live_containers.html" %}
+{% set cact = shell.perms.host_act or shell.role == 'developer' %}
+<section class="card flush">
+  <div class="card-h"><h2>Workloads</h2><span class="sub">what runs in this project, worst first</span>{% if on_map %}<a class="more" href="{{ u('/map') }}#a-{{ key|urlencode }}">See them on the map {{ ic('arrow', 's') }}</a>{% endif %}</div>
+  <div class="scroll-x"><table class="t stack wl-t">
+    <thead><tr><th></th><th>Name</th><th class="hide-m">Image / file</th><th class="hide-m">Status</th><th class="r">Risk</th><th class="hide-m">Open by priority</th><th class="r hide-m">Fixable</th>{% if cact %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for c in a.containers %}
+    <tr class="link" data-href="{{ L.container(slug, key, c.name) }}">
+      <td class="lead"><span class="tile sm">{{ ic('box', 's') }}</span></td>
+      <td class="nowrap main beside"><b><a href="{{ L.container(slug, key, c.name) }}">{{ c.name }}</a></b>{% if c.virtual_host %}<span class="sub">{{ c.virtual_host }}</span>{% endif %}</td>
+      <td class="mono hide-m main">{% if c.image %}<a class="mono clip" href="{{ L.image(slug, c.image) }}" title="{{ c.image }} · where else this image runs">{{ c.image[:70] }}</a>{% endif %}</td>
+      <td class="small muted nowrap hide-m">{{ (c.status or '')[:24] }}</td>
+      <td class="r" data-l="Risk">{% if c.tid %}<span class="rpill {{ c.level }}">{{ '{:,}'.format(c.score|int) }}</span>{% else %}<span class="dim small">not scanned</span>{% endif %}</td>
+      <td class="nowrap">{% if c.tid %}{{ cnts(c.counts) }}{% endif %}</td>
+      <td class="r num"{% if c.tid %} data-l="With a fix"{% endif %}>{{ c.fixable if c.tid else '' }}</td>
+      {% if cact %}<td class="nowrap full wl-acts">{% if shell.local and shell.may_container(c.name) %}
+        <form method="post" action="{{ u('/actions/propose') }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="restart_container"><input type="hidden" name="container" value="{{ c.name }}"><button class="btn sm ghost" type="submit" title="Propose a restart; you approve it with your authenticator code">{{ ic('refresh', 's') }} Restart</button></form>
+        <form method="post" action="{{ u('/actions/propose') }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="update_container"><input type="hidden" name="container" value="{{ c.name }}"><button class="btn sm ghost" type="submit" title="Pull or rebuild the image (--pull) and recreate the container">{{ ic('download', 's') }} Update</button></form>{% endif %}
+      </td>{% endif %}
+    </tr>
+    {% endfor %}
+    {% for l in a.lockfiles %}
+    <tr class="link" data-href="{{ u('/findings?target=' ~ l.tid ~ '&p=3') }}">
+      <td class="lead"><span class="tile sm">{{ ic('code', 's') }}</span></td>
+      <td class="nowrap main beside"><b>{{ l.name.split('/')[-1] }}</b></td>
+      <td class="mono hide-m main"><span class="clip" title="{{ l.name }}">{{ l.name }}</span></td>
+      <td class="small muted hide-m">{% if l.error %}<span class="c-p1">scan failed</span>{% else %}lockfile{% endif %}</td>
+      <td class="r" data-l="Risk"><span class="rpill {{ l.level }}">{{ '{:,}'.format(l.score|int) }}</span></td>
+      <td class="nowrap">{{ cnts(l.counts) }}</td>
+      <td class="r num" data-l="With a fix">{{ l.fixable }}</td>
+      {% if cact %}<td></td>{% endif %}
+    </tr>
+    {% endfor %}
+    {% if not a.containers and not a.lockfiles %}<tr><td colspan="8">{{ empty('folder', 'Nothing runs here', 'Nothing runs from this project and no lockfile was found.') }}</td></tr>{% endif %}
+    </tbody>
+  </table></div>
+</section>
+<div class="grid g2 mt20">
+  <div class="card"><div class="card-h"><h2>Compose</h2></div>
+    <div class="kv">{% for p, w in compose %}<span class="mono small">{% if p %}<a href="{{ L.findings(slug, project=p) }}">{{ p }}</a>{% else %}–{% endif %}</span><span class="muted small">{{ w or '' }}</span>{% else %}<span class="dim">–</span>{% endfor %}</div></div>
+  <div class="card"><div class="card-h"><h2>Images</h2></div>
+    <div class="feed">{% for i in images %}<div class="feed-i"><span class="tile sm">{{ ic('box', 's') }}</span><div class="t mono small"><a href="{{ L.image(slug, i) }}">{{ i[:80] }}</a></div><span></span></div>{% else %}<span class="dim">–</span>{% endfor %}</div></div>
+</div>
+{% include "project/_containers_model.html" %}
+{% endblock %}

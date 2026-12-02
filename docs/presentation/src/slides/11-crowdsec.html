@@ -1,0 +1,40 @@
+<section class="slide" data-chapter="Atacuri" data-flow="colectare">
+  <div class="kicker">cine ne atacă</div>
+  <h2><dfn data-term="crowdsec">CrowdSec</dfn>: camera de la intrare</h2>
+  <div class="swap grow">
+    <div class="watch">
+      <div class="cam">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="2" y="7" width="14" height="10" rx="2"/><path d="M16 11l6-3v8l-6-3z"/></svg>
+        <p>Se uită la tot ce intră, recunoaște comportamentele suspecte și <b>notează</b>. Nu închide ușa nimănui.</p>
+      </div>
+      <div class="reads">
+        <h3>Ce citește</h3>
+        <ul>
+          <li><b>Site-urile:</b> fiecare pagină cerută prin nginx</li>
+          <li><b>SSH:</b> fiecare încercare de login pe server</li>
+          <li><b>Celelalte servere:</b> logurile trimise de sonde, la fiecare minut</li>
+        </ul>
+        <p class="muted">Recunoaște scanări, ghicit de parole, căutări de fișiere secrete, încercări pe CVE-uri cunoscute.</p>
+      </div>
+    </div>
+    <figure class="shot fill frag"><img data-shot="threats" alt="Pagina Threats: alerte pe zile, tipuri de atac, cei mai activi atacatori"></figure>
+  </div>
+  <p class="foot frag" data-step="1">Doar detectează. <span class="accent">O blocare se face doar cu aprobarea unui om.</span></p>
+  <aside class="details">
+    <h3>Cum e instalat</h3>
+    <ul>
+      <li>„Log detection only (no bouncer, nothing is blocked)”: niciun program de blocare automată lângă el.</li>
+      <li>CrowdSec v1.8.2, colecțiile linux, sshd, nginx, base-http-scenarios, http-cve, whitelist-good-actors, apache2.</li>
+      <li>Surse: jurnalul nginx-proxy, jurnalul SSH al serverului, logurile nginx / apache / syslog trimise de sondele celorlalte servere.</li>
+      <li>Sonda trimite doar fișiere din /var/log și din logurile Docker, cu secretele mascate (parametri, cookie-uri, Authorization).</li>
+      <li>Sentinel citește alertele la fiecare 60 de secunde. Un CVE atacat la noi devine automat <span class="pill p1">P1</span>.</li>
+    </ul>
+    <cite>docker-compose.yml:4-5, :29-35 · crowdsec/acquis.d/*.yaml · probe/logs.py:1-9 · sentinel/config.py:49 · sentinel/db.py:197-201</cite>
+    <h3>Ce mai recunoaște Sentinel singur</h3>
+    <ul>
+      <li>Scanări automate și agenți AI de „pentest” în logurile site-urilor (multe căi, val de 404/403, fișiere secrete, unelte cunoscute): eveniment high, critic dacă țintește un CVE deschis. Nu blochează.</li>
+      <li>Liste publice care doar etichetează o adresă (nu blochează): Spamhaus DROP, Feodo, Tor, Googlebot, Bingbot, Stripe. SSLBL e altceva: amprente de certificate rău-famate, comparate cu certificatele site-urilor noastre. <cite>sentinel/intel.py:307-312</cite></li>
+    </ul>
+    <cite>sentinel/agentscan.py · sentinel/intel.py:288-311</cite>
+  </aside>
+</section>

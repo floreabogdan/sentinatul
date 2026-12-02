@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "_server_macros.html" import probe %}
+{% from "_srv2.html" import when, health_line, lifeline %}
+{% block title %}Servers{% endblock %}
+{% block content %}
+{% set n_on = rows|selectattr('s.enabled')|list|length %}
+{% set n_bad = rows|selectattr('s.last_error')|list|length %}
+<div class="sv adm st">
+<div class="head">
+  <div><div class="eyebrow">Administration · Servers</div><h1>Servers</h1>
+    <p class="lead">{% if owner %}The servers Sentinel watches. {{ rows[0].s|srvlabel if rows else 'The local server' }} is read directly; the others run the probe, which uploads with its own key. Click a server for its settings.{% else %}The servers you manage. Click one for its settings; only the owner changes identity and probe.{% endif %}</p></div>
+  {% if owner %}<div class="head-acts"><a class="btn primary" href="/admin/servers/new">{{ ic('plus') }} Add server</a></div>{% endif %}
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('alert' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+
+<div class="grid g4 sec-s" data-test="server-stats">
+  <div class="stat"><div class="k">{{ ic('server', 's') }} Servers</div><div class="v">{{ rows|length }}</div><div class="d">{{ n_on }} enabled</div></div>
+  <div class="stat"><div class="k">{{ ic('alert', 's') }} With an error</div><div class="v{{ ' c-p1' if n_bad }}">{{ n_bad }}</div><div class="d">last upload or poll failed</div></div>
+  <div class="stat"><div class="k">{{ ic('clock', 's') }} Late</div>{% set late = rows|selectattr('health.audit_stale')|list|length %}<div class="v{{ ' c-p2' if late }}">{{ late }}</div><div class="d">uploads older than the limit</div></div>
+  <div class="stat"><div class="k">{{ ic('download', 's') }} Probe outdated</div>{% set old = rows|selectattr('health.outdated')|list|length %}<div class="v{{ ' c-p2' if old }}">{{ old }}</div><div class="d">differs from the shipped probe</div></div>
+</div>
+
+<section class="card flush sec">
+  <div class="card-h"><h2>{{ 'All servers' if owner else 'Your servers' }}</h2><span class="n">{{ rows|length }}</span></div>
+  {% if rows %}
+  <div class="scroll-x"><table class="t stack adm-srv">
+    <thead><tr><th>Server</th><th>Probe</th><th>Health</th><th>Last upload</th><th class="hide-m">Last poll</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}{% set s = r.s %}
+    <tr class="link{{ ' off' if not s.enabled }}" data-href="/admin/servers/{{ s.id }}" data-test="server-row">
+      <td class="full"><span class="who-cell"><span class="tile sm{{ ' red' if s.last_error or not s.enabled }}">{{ ic('server', 's') }}</span><span>
+        <a href="/admin/servers/{{ s.id }}"><b>{{ s.name or s.slug }}</b></a>{% if s.alias and s.alias|lower != (s.name or '')|lower %} <span class="tag alias">{{ s.alias }}</span>{% endif %}
+        <span class="sub mono">{{ s.address or '—' }} · {{ s.slug }}</span></span></span></td>
+      <td class="nowrap" data-l="Probe"><span class="tag">{{ 'local' if r.local else s.variant }}</span> <span class="small">{{ probe(r) }}</span></td>
+      <td class="full">{{ health_line(r) }}{% if r.life %}<div class="adm-life">{{ lifeline(r) }}</div>{% endif %}
+        {% if s.last_error %}<span class="sub" title="{{ s.last_error }}">{{ s.last_error|truncate(70) }}</span>{% endif %}</td>
+      <td data-l="Last upload">{{ when(s.last_upload_at, r.health.audit_stale, r.ago.last_upload_at) }}</td>
+      <td class="hide-m">{% if not r.collector %}{{ when(s.last_poll_at, r.health.poll_stale, r.ago.last_poll_at) }}{% else %}<span class="dim small">read directly</span>{% endif %}</td>
+      <td class="go">{{ ic('chev-right', 's') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="pad">{{ empty('server', 'No server yet', 'Add the first one: the wizard gives you the probe key and the install commands.') }}</div>{% endif %}
+</section>
+
+{% if archived %}
+<section class="card flush sec" id="archive">
+  <div class="card-h"><span class="tile sm">{{ ic('archive', 's') }}</span><h2>Archive</h2><span class="sub">decommissioned servers: read-only, their data stays</span></div>
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>Server</th><th>Archived</th><th>By</th><th>Ban rules</th></tr></thead>
+    <tbody>
+    {% for a in archived %}{% set s, rep = a.s, a.report %}
+    <tr class="link" data-href="/admin/servers/{{ s.id }}"><td class="full"><a href="/admin/servers/{{ s.id }}"><b>{{ s|srvlabel }}</b></a></td><td class="mono small nowrap" data-l="Archived">{{ (s.archived_at or '')[:16]|replace('T', ' ') }}</td><td data-l="By">{{ s.archived_by }}</td>
+      <td class="full" data-l="Ban rules">{% if rep and rep.ban_removed is sameas true %}<span class="tag ok">removed</span>{% elif rep %}<b class="c-p1">NOT removed</b>: {{ rep.detail }}{% else %}<span class="dim">no report from the probe: check on the server</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

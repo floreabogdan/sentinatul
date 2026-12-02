@@ -1,0 +1,8 @@
+# Copy to /var/www/utils/nginxProxy/vhost/default (= /etc/nginx/vhost.d/default in nginx-proxy).
+# nginx-proxy includes it in every server block that has no vhost.d/<host> file of its own.
+# $sentinel_blocked comes from conf/sentinel-blocklist.conf, which sentinel-audit writes
+# (create that first, otherwise nginx -t fails with "unknown variable").
+# Server-level `if` runs before the `allow all;` of the generated locations, so it really blocks.
+if ($sentinel_blocked) {
+    return 403;
+}

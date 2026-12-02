@@ -1,0 +1,16 @@
+{#- The outside-in exposure check on the Hardening page. Context: exp = routes/exposure.section(). -#}
+{% from "_m2.html" import ic with context %}
+<section class="card sec" id="exposure" data-test="exp-card">
+  <div class="card-h"><span class="tile sm">{{ ic('globe', 's') }}</span><h2>Seen from the internet</h2>
+    <span class="sub">{% if exp.last %}checked {{ (exp.last.finished_at or exp.last.started_at)[:16]|replace('T', ' ') }} UTC · {{ exp.last.sites }} site{{ 's' if exp.last.sites != 1 }}{% elif exp.enabled %}first check tonight{% else %}off in Settings › What we collect{% endif %}</span></div>
+  {% if exp.rows %}
+  <div class="hchecks">
+    {% for r in exp.rows[:6] %}
+    <a class="hc {{ 'bad' if r.severity in ('critical', 'high') else 'warn' }}" href="{{ u(exp.page ~ '/' ~ r.id) }}"><span class="dot {{ 'bad' if r.severity in ('critical', 'high') else 'warn' }}"></span><span class="hc-t"><b>{{ r.title }}</b><span class="sub">{{ r.site }} · {{ r.detail }}</span></span>{{ ic('chev-right', 's go') }}</a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="small muted">{% if exp.last %}Nothing exposed: no .git, env files, backups, setup or phpinfo pages, database ports or certificate problems were found from outside.{% else %}Sentinel has not looked at this server's sites from outside yet.{% endif %}</p>
+  {% endif %}
+  <div class="f-foot"><a class="btn sm" href="{{ u(exp.page) }}">{{ ic('chev-right', 's') }} All exposure findings{% if exp.rows|length > 6 %} ({{ exp.rows|length }}){% endif %}</a></div>
+</section>

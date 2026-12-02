@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, stat, empty, account, login_key, person with context %}
+{% import "_activity.html" as act with context %}
+{% import "_agentscan.html" as scan_m with context %}
+{% from "_otp.html" import otp with context %}
+{% block title %}IP {{ d.ip }}{% endblock %}
+{% block crumbs %}<a href="{{ shell.back.url }}">Threats</a><b>{{ d.ip }}</b>{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">IP dossier{% if shell.server %} · {{ shell.server|srvlabel }}{% endif %}</div>
+    <h1 class="mono-h">{{ d.ip|ip }}</h1>
+    {% include "_verdict.html" %}
+    <p class="lead">What Sentinel already knows about this address on this server. Nothing is looked up outside.</p>
+    {% set lists = d.ip|intel %}{% if lists %}<p class="lead" data-test="ip-intel">{{ ic('threats', 's') }} On public lists:{{ lists }}</p>{% endif %}
+    {% set who = ip_names.people_of(d.ip) %}{% if who %}<p class="lead" data-test="logs-in-as">{{ ic('user', 's') }} Logs in to Sentinel as <b>{{ who|join(', ') }}</b></p>{% endif %}
+  </div>
+  <div class="head-acts">
+    {% include "_iplookup.html" %}
+    {% if d.local and d.n_alerts %}<a class="btn" href="{{ u('/threats?ip=' ~ (d.ip|urlencode)) }}">{{ ic('threats') }} On Threats</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid g5 facts5" data-test="ip-facts">
+  <div class="card stat {{ 's1' if d.blocked else '' }}"><span class="k">{{ ic('ban', 's') }}Blocked now</span>
+    <div class="v sm">{% if d.blocked %}<span class="tag kev">blocked</span>{% elif d.open_ban %}<a href="{{ u('/actions/' ~ (d.open_ban.id)) }}">{{ act.status(d.open_ban.status) }}</a>{% elif d.audit %}<span class="tag ok">no</span>{% else %}<span class="dim">–</span>{% endif %}</div>
+    <div class="d">{% if d.blocked %}{{ d.blocked.net }} until {{ (d.blocked.until or 'unblocked by hand')[:16]|replace('T', ' ') }}{% elif not d.audit %}no host audit{% endif %}</div></div>
+  <div class="card stat"><span class="k">{{ ic('shield', 's') }}Protected</span>
+    <div class="v sm">{% if d.protected %}<span class="tag blu">yes</span>{% else %}no{% endif %}</div>
+    <div class="d">{% if d.protected and shell.perms.host_act %}{{ d.protected }}{% elif d.protected %}never blocked{% else %}can be blocked{% endif %}</div></div>
+  <div class="card stat {{ 's1' if d.n_alerts else '' }}"><span class="k">{{ ic('threats', 's') }}CrowdSec alerts</span>
+    <div class="v">{% if d.local %}{{ d.n_alerts }}{% else %}–{% endif %}</div><div class="d">{% if not d.local %}local server only{% else %}on this server{% endif %}</div></div>
+  <div class="card stat {{ 's2' if d.failed_7d else '' }}"><span class="k">{{ ic('lock', 's') }}Failed SSH · 7 days</span>
+    <div class="v">{% if not d.audit %}–{% elif d.failed_7d %}{{ d.failed_7d }}{% else %}0{% endif %}</div>
+    <div class="d">{% if not d.audit %}no host audit{% elif d.failed_listed and not d.failed_7d %}not in the top 15 reported{% else %}from the sshd journal{% endif %}</div></div>
+  <div class="card stat"><span class="k">{{ ic('key', 's') }}SSH logins</span><div class="v">{{ d.logins|length }}</div><div class="d">accepted logins in the host audit</div></div>
+</div>
+
+{% if cf %}
+<section class="card sec" data-test="ip-cloudflare">
+  <div class="card-h"><span class="tile sm">{{ ic('shield', 's') }}</span><h2>At Cloudflare</h2><span class="sub">last 30 days · sites you can see</span></div>
+  <ul class="plain small">{% for x in cf %}<li>Cloudflare blocked or challenged this address {% if x.about %}about {% endif %}{{ '{:,}'.format(x.n) }} time{{ 's' if x.n != 1 }} on {% if x.page %}<a href="{{ L.site(x.slug, x.site) }}">{{ x.site }}</a>{% else %}{{ x.site }}{% endif %} <span class="muted">· last {{ x.last[:16]|replace('T', ' ') }} UTC</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+{% if cfb %}
+<section class="card sec" id="cf-block" data-test="ip-cf-block">
+  <div class="card-h"><span class="tile sm red">{{ ic('ban', 's') }}</span><h2>Block at Cloudflare</h2><span class="sub">on every site of the account · needs a second look with an authenticator code</span><a class="more" href="/admin/cloudflare-blocks">Edge blocks {{ ic('arrow', 's') }}</a></div>
+  {% if cfb.active %}<ul class="plain small">{% for b in cfb.active %}<li>{{ b.conn_name }}: {{ {'proposed': 'proposed, waiting for approval', 'queued': 'approved, applying', 'done': 'blocked'}[b.status] }}{% if b.range %} as part of <span class="mono">{{ b.range }}</span>{% endif %}{% if b.status == 'done' %} {{ 'until ' ~ b.expires_at[:16]|replace('T', ' ') ~ ' UTC' if b.expires_at else 'with no end' }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if cfb.choices %}
+  <form method="post" action="/admin/cloudflare-blocks" class="frow{{ ' mt-s' if cfb.active }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="block"><input type="hidden" name="ip" value="{{ d.ip }}">
+    <div class="frow c2">
+      <label class="field" for="cfb-conn">Account<select id="cfb-conn" class="inp" name="conn_id">{% for id, name in cfb.choices %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>
+      <label class="field" for="cfb-hours">How long<select id="cfb-hours" class="inp" name="hours">{% for h, t in ban_hours.items() %}<option value="{{ h }}">{{ t }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="frow"><label class="field" for="cfb-why">Why<input id="cfb-why" class="inp" type="text" name="reason" maxlength="300" placeholder="optional"></label></div>
+    <button type="submit" class="btn danger block">{{ ic('ban') }} Propose a block at Cloudflare</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if spread %}
+<section class="card sec" id="spread" data-test="ip-spread">
+  <div class="card-h"><span class="tile sm red">{{ ic('ban', 's') }}</span><h2>Block on my other servers too</h2><span class="sub">copies <a href="{{ u('/actions/' ~ (spread_src.id)) }}">the block on this server</a></span></div>
+  <p class="muted small">The same block on your other servers where {{ d.ip|ip }} is not blocked yet. Ticked: it has alerts there too. One authenticator code approves them all.</p>
+  <form method="post" action="{{ u('/actions/' ~ (spread_src.id) ~ '/propagate') }}" class="act-otp">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="back_to" value="ip">
+    <div class="plainlist small">{% for s, n, pre in spread %}<label class="tickline"><input type="checkbox" name="servers" value="{{ s.id }}"{% if pre %} checked{% endif %}> {{ s.name or s.slug }}{% if n %} <span class="muted">· {{ n }} alert{{ '' if n == 1 else 's' }} in 7 days</span>{% endif %}</label>{% endfor %}</div>
+    <label for="spread-hours">How long</label>
+    <select id="spread-hours" class="inp" name="hours">{% for h, t in ban_hours.items() %}<option value="{{ h }}"{% if h == spread_hours %} selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    {{ otp(id="spread-code", big=true) }}
+    <button type="submit" class="btn danger block">{{ ic('ban') }} Block there too</button>
+  </form>
+</section>
+{% endif %}
+
+{% if d.local %}
+<section class="card flush sec">
+  <div class="card-h"><span class="tile sm red">{{ ic('threats', 's') }}</span><h2>CrowdSec alerts</h2><span class="sub">{{ d.alerts|length }} of {{ d.n_alerts }}</span></div>
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>When (UTC)</th><th>Severity</th><th class="main">Attack</th><th class="hide-m">Sites</th><th class="hide-m">Path</th><th>Decision</th></tr></thead>
+    <tbody>{% for x in d.alerts %}<tr><td class="nowrap small mono" data-l="When">{{ x.created_at[:16]|replace('T', ' ') }}</td><td class="lead"><span class="sev {{ x.severity }}">{{ x.severity }}</span></td><td class="main">{% if x.label and here %}<a class="tt" href="{{ L.attack(here, x.label) }}"><b>{{ x.label }}</b></a>{% else %}<b>{{ x.label or x.scenario }}</b>{% endif %}<span class="sub">{{ x.country or '?' }}{% if x.as_name %} · {{ x.as_name[:40] }}{% endif %}</span></td><td class="small hide-m">{% for t in x.targets %}{% if t in sites %}<a href="{{ L.site(here, t) }}">{{ t }}</a>{% else %}{{ t }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</td><td class="mono small clip hide-m" title="{{ (x.paths or [''])[0] }}">{{ (x.paths or [''])[0] }}</td><td class="small nowrap"{% if x.decision %} data-l="Decision"{% endif %}>{{ x.decision or '' }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted small">No CrowdSec alerts for this IP.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if d.scans %}
+<section class="card flush sec" data-test="ip-scans">
+  <div class="card-h"><span class="tile sm red">{{ ic('search', 's') }}</span><h2>Automated scan</h2><span class="sub">this IP probed the server like a scanner or an AI pentest agent (web logs, 30 days)</span></div>
+  {{ scan_m.table(d.scans, False) }}
+</section>
+{% endif %}
+
+<div class="grid g2 sec">
+  <section class="card flush">
+    <div class="card-h"><span class="tile sm">{{ ic('bolt', 's') }}</span><h2>Block actions</h2><span class="sub">proposals that cover this IP</span></div>
+    <div class="scroll-x"><table class="t stack">
+      <tbody>{% for a in d.actions %}<tr class="link" data-href="{{ u('/actions/' ~ (a.id)) }}"><td class="nowrap small mono">{{ a.proposed_at[:16]|replace('T', ' ') }}</td><td class="main"><a class="tt" href="{{ u('/actions/' ~ (a.id)) }}">{{ a.summary or a.kind }}</a>{% if a.net != d.ip %} <span class="small muted mono">{{ a.net }}</span>{% endif %}<span class="sub">by {% if a.proposed_by == 'ai' or a.proposed_by.startswith('rule:') %}{{ act.who(a.proposed_by) }}{% else %}{{ person(a.proposed_by, 'teammate') }}{% endif %}{% if a.decided_by %} · decided by {{ person(a.decided_by, 'teammate') }}{% endif %}</span></td><td class="r nowrap end">{{ act.status(a.status) }}</td></tr>
+      {% else %}<tr><td class="muted small">No block was ever proposed for this IP.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <section class="card flush">
+    <div class="card-h"><span class="tile sm">{{ ic('activity', 's') }}</span><h2>Events</h2><span class="sub">host events that name this IP</span></div>
+    <div class="scroll-x"><table class="t stack">
+      <tbody>{% for e in d.events %}<tr class="link" data-href="{{ L.event(here, e) }}"><td class="nowrap small mono">{{ e.ts[:16]|replace('T', ' ') }}</td><td class="lead"><span class="sev {{ e.severity or 'info' }}">{{ e.severity or e.kind }}</span></td><td class="main"><a class="tt" href="{{ L.event(here, e) }}">{{ e.title|labels }}</a>{% if e.detail %}<span class="sub clip" title="{{ e.detail }}">{{ e.detail }}</span>{% endif %}</td></tr>
+      {% else %}<tr><td class="muted small">No events mention this IP.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+
+<section class="card flush sec" data-test="ip-fleet">
+  <div class="card-h"><span class="tile sm">{{ ic('server', 's') }}</span><h2>Across the fleet</h2><span class="sub">where your servers saw this IP (sign-ins, SSH, attacks, outbound)</span></div>
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>Server</th><th>Seen as</th><th>First (UTC)</th><th>Last (UTC)</th><th class="r">Times</th></tr></thead>
+    <tbody>{% for o in fleet %}<tr><td class="main"><a href="{{ su(o, '/ip/' ~ (d.ip|urlencode)) }}"><b>{{ o.name }}</b></a></td><td class="small full">{{ o.seen_as }}</td><td class="nowrap small mono" data-l="First">{{ o.first_seen[:16]|replace('T', ' ') }}</td><td class="nowrap small mono" data-l="Last">{{ o.last_seen[:16]|replace('T', ' ') }}</td><td class="r" data-l="Times">{{ o.count }}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted small">No server you can see recorded this IP.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+{% if d.logins %}
+<section class="card flush sec">
+  <div class="card-h"><span class="tile sm">{{ ic('key', 's') }}</span><h2>SSH logins from this IP</h2><span class="sub">accepted logins in the host audit</span><a class="more" href="{{ u('/access#logins') }}">Access {{ ic('arrow', 's') }}</a></div>
+  <div class="scroll-x"><table class="t">
+    <thead><tr><th>When (UTC)</th><th>User</th><th>Method</th></tr></thead>
+    <tbody>{% for a in d.logins %}<tr><td class="nowrap small mono">{{ (a.ts or '')[:16]|replace('T', ' ') }}</td><td>{{ account(a.user) }}</td><td class="small">{{ login_key(a.key, a.method or '') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

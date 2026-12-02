@@ -1,0 +1,42 @@
+# Many POSTs to a Magento admin login URL from one IP: password guessing on the backend.
+# A real login is one POST; admin actions after login go to deeper paths (catalog/..., mui/...).
+type: leaky
+name: redwood/magento-admin-bf
+description: "Magento admin login brute force"
+filter: |
+  evt.Meta.log_type == 'http_access-log' && evt.Meta.http_verb == 'POST' &&
+  Lower(evt.Meta.http_path) matches '^/[a-z0-9_]*admin[a-z0-9_]*/?(admin/?)?(index/(index/?)?)?(key/[0-9a-f]+/?)?(\\?.*)?$'
+groupby: evt.Meta.source_ip
+capacity: 5
+leakspeed: 30s
+blackhole: 5m
+labels:
+  service: http
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1110
+  behavior: "http:bruteforce"
+  label: "Magento admin brute force"
+  remediation: true
+---
+# REST token endpoints: admin and customer password guessing through the API.
+type: leaky
+name: redwood/magento-api-token-bf
+description: "Magento REST token brute force"
+filter: |
+  evt.Meta.log_type == 'http_access-log' && evt.Meta.http_verb == 'POST' &&
+  Lower(evt.Meta.http_path) matches '^/(index\\.php/)?rest/[a-z0-9_]*/?(v1/)?integration/(admin|customer)/token'
+groupby: evt.Meta.source_ip
+capacity: 5
+leakspeed: 30s
+blackhole: 5m
+labels:
+  service: http
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1110
+  behavior: "http:bruteforce"
+  label: "Magento API token brute force"
+  remediation: true

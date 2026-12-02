@@ -1,0 +1,38 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "project/_logpre.html" import logpre %}
+{#- Logs tab (plan 05): the newest finished tail read of one container; "Refresh" asks the probe for a new
+    one (POST), the script (logs.js) follows it live. Context: logsview.build. -#}
+{% block head %}{{ super() }}<script src="/static/v2/logs.js?v={{ asset_v }}" defer></script>{% endblock %}
+{% block tab %}
+{% if missing %}{#- missing is one of the three fixed texts of logsview (NO_READS, NO_TAIL, USER_MODE), never data -#}
+{{ empty('terminal', 'Logs not available', missing|safe) }}
+{% elif not containers %}
+{{ empty('terminal', 'No containers', 'This project has no container the probe reports.') }}
+{% else %}
+<div class="card" data-logs data-post="{{ L.project(slug, key, 'logs') }}" data-data="{{ L.project(slug, key, 'logs') }}/data" data-rid="{{ rid }}" data-state="{{ state }}">
+  <div class="card-h"><span class="tile sm">{{ ic('terminal', 's') }}</span><h2>Container log</h2><span class="sub">the last lines the probe reads on request</span></div>
+  <div class="logs-bar">
+    <form method="get" action="{{ L.project(slug, key, 'logs') }}" class="logs-pick">
+      <select class="inp" name="c" aria-label="Container">{% for x in containers %}<option value="{{ x }}"{% if x == container %} selected{% endif %}>{{ x }}</option>{% endfor %}</select>
+      <select class="inp" name="n" aria-label="Lines">{% for x in choices %}<option value="{{ x }}"{% if x == n %} selected{% endif %}>{{ x }} lines</option>{% endfor %}</select>
+      <button class="btn sm" type="submit">Show</button>
+    </form>
+    <form method="post" action="{{ L.project(slug, key, 'logs') }}" class="inline" data-logs-form>
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ hub.srv.id }}">
+      <input type="hidden" name="c" value="{{ container }}"><input type="hidden" name="n" value="{{ n }}">
+      <button class="btn sm" type="submit" data-test="logs-refresh">{{ ic('refresh', 's') }} Refresh</button>
+    </form>
+    <label class="small js-only logs-follow" hidden><input type="checkbox" data-follow> Follow</label>
+  </div>
+  <p class="muted small logs-state" data-logs-state>{% if state %}{{ state }}{% if at %} · {{ at }}{% endif %}{% if error %} · {{ error }}{% endif %}{% else %}No read yet. Press Refresh to ask the probe.{% endif %}</p>
+  {{ logpre(lines, 'Loading the log…' if state in ('queued', 'pending', 'running', 'waiting') else 'No log lines to show yet. Press Refresh to ask the probe.') }}
+  {% if can_why %}<form method="post" action="{{ L.project(slug, key, 'why') }}" class="why-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="container" value="{{ container }}">
+    <label for="why-lines" class="small muted">Error lines to explain (at most 40)</label>
+    <textarea id="why-lines" class="inp mono" name="lines" rows="8">{{ lines[-40:] | map(attribute='m') | join("\n") }}</textarea>
+    <button class="btn" type="submit">{{ ic('ai') }} Explain this error</button>
+  </form>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

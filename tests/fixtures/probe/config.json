@@ -1,0 +1,13 @@
+{
+ "server": "test-srv",
+ "url": "https://sentinel.example.com",
+ "token": "sp_TEST_NOT_A_SECRET",
+ "project_roots": ["/src/tests/fixtures/probe/projects"],
+ "docker": true,
+ "max_upload_mb": 50,
+ "actions": [],
+ "protected_ips": ["66.77.77.30", "11.22.33.44"],
+ "protected_keys": [],
+ "ban": "none",
+ "image_libs": false
+}

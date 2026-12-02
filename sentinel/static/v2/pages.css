@@ -1,0 +1,116 @@
+/* pages.css — page-level rules of the per-server pages (accepted, eol, inventory, one vulnerability, update,
+   fix plan, settings, discovery). Loaded after server.css; rules that correct server.css sit in the same
+   media query with the same or a higher specificity. */
+
+/* ---- tables ---- */
+.sv .t a.tt { overflow-wrap: anywhere; }
+.sv .t td.main { overflow-wrap: anywhere; }
+.sv .t td.eol-st { min-width: 150px; }
+.sv .t td.eol-st .tag { white-space: nowrap; }
+
+@media (max-width: 860px) {
+  /* a stacked table (app.css): `first` is the cell that leads the card when another cell is the long `main` one */
+  .t.stack td.first, .tbl.stack td.first { order: -3; flex: 1 1 100%; }
+  /* a group row stays a full-width heading between the cards */
+  .t.stack tr.grp, .tbl.stack tr.grp { display: block; padding: 0; }
+  .t.stack tr.grp td, .tbl.stack tr.grp td { display: block; padding: 12px 14px 8px; font-size: 10.5px; }
+  .sv .t.stack td.eol-st { min-width: 0; }
+}
+
+/* inventory: the name takes the free width (td.main), the short cells stay on one line */
+@media (min-width: 861px) {
+  .sv .t td.inv-proj, .sv .t td.inv-os { white-space: nowrap; }
+  .sv .t td.inv-ports { min-width: 160px; max-width: 280px; overflow-wrap: anywhere; }
+  .sv .t td.inv-lock { min-width: 200px; max-width: 380px; }
+}
+
+/* one vulnerability: the path inside the image wraps under the package instead of widening the table */
+.sv .t td .sub.path { white-space: normal; overflow-wrap: anywhere; min-width: 180px; max-width: 320px; }
+.sv #where .t th.main { min-width: 200px; }
+.sv .t td.vu-pkg > a { overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .sv .vu-facts > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .sv .t.stack td .sub.path { min-width: 0; max-width: none; }
+  .sv .t.stack td.vu-pkg { flex: 1 1 100%; }
+}
+
+/* fix plan: below 1180px the Effort column is dropped (server.css) — the effort stays as a chip in the meta line */
+.fx-fix .s .fx-eff { display: none; }
+.sv .t td.fx-pkg { overflow-wrap: anywhere; min-width: 160px; }
+.sv .t .fx-nm { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 1180px) {
+  .fx-fix .s .fx-eff { display: inline-flex; }
+}
+/* a very long target name wraps inside its row instead of running out of the card */
+.fx-fix .s > span:not(.nowrap) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.fx-fix a.tt { overflow-wrap: anywhere; }
+
+/* one fix: the name takes the free width (td.main); a list of version options may wrap, in a bounded cell */
+.sv .t td.fi-opt { min-width: 160px; max-width: 320px; overflow-wrap: anywhere; }
+.sv .t td.main.mono > a { overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .sv .t.stack td.fi-opt { min-width: 0; max-width: 100%; }
+}
+
+/* ---- discovery ---- */
+.sv .tbl td.dc-path { min-width: 180px; max-width: 420px; overflow-wrap: anywhere; }
+.sv .tbl td.dc-by { min-width: 160px; }
+@media (min-width: 1181px) {
+  .sv .tbl td.dc-path { min-width: 340px; max-width: 480px; }
+  .sv .tbl.stack td.main { white-space: nowrap; }
+}
+.sv .dc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sv .dc-chips code { overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .sv .tbl.stack td.dc-path, .sv .tbl.stack td.dc-by { min-width: 0; max-width: 100%; flex: 1 1 100%; }
+  .sv .tbl.stack td.main { flex: 1 1 calc(100% - 110px); }
+}
+
+/* ---- server settings ---- */
+.st .field > span.lbl { margin: 0; }
+.st fieldset.plain:not(.c) > label.row { margin-top: 10px; }
+.st fieldset.plain:not(.c) > label.row:first-child { margin-top: 4px; }
+.st textarea.inp { display: block; width: 100%; }
+.st .card:not(.flush) > .scroll-x { margin-top: 10px; }
+/* parity: the note column keeps a readable width, the item column does not eat the row */
+.st .parity td.pr-item { min-width: 200px; max-width: 320px; }
+.st .parity td.pr-val { min-width: 90px; max-width: 220px; overflow-wrap: anywhere; }
+.st .parity td.pr-note { min-width: 260px; }
+.st .parity td.pr-tick { min-width: 120px; }
+.st .parity .inp.sm { width: 120px; }
+.st progress.st-prog { appearance: none; -webkit-appearance: none; width: 84px; height: 6px; margin-left: 8px; border: 0; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; vertical-align: middle; }
+.st progress.st-prog::-webkit-progress-bar { background: rgba(255,255,255,.08); }
+.st progress.st-prog::-webkit-progress-value { background: var(--ok); }
+.st progress.st-prog::-moz-progress-bar { background: var(--ok); }
+@media (max-width: 860px) {
+  .st .set-row .c { width: 100%; flex-wrap: wrap; }
+  .st .set-row .c select.inp { max-width: 100%; min-width: 0; flex: 1 1 auto; }
+  .st .t.stack.parity td.pr-item, .st .t.stack.parity td.pr-val, .st .t.stack.parity td.pr-note, .st .t.stack.parity td.pr-tick { min-width: 0; max-width: 100%; }
+  .st .t.stack.parity td.pr-item { font-size: 13.5px; font-weight: 600; }
+  .st .t.stack td.st-chg { text-align: left; }
+  .st .t.stack td.main.beside { flex: 1 1 calc(100% - 110px); }
+  .st .t.stack td.st-chg form.inline { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; max-width: 100%; }
+  .st .t.stack td.st-chg select.inp { max-width: 100%; min-width: 0; }
+}
+@media (max-width: 600px) {
+  /* a long card title stays beside its icon; the head button drops under the sub line */
+  .st .card-h h2 { flex: 1 1 0; min-width: 0; }
+  .st .card-h .btn { order: 6; margin-left: 0; }
+}
+
+@media (max-width: 600px) {
+  /* discovery, "Not in any project": the label sits above its long list of paths */
+  .sv .kv.dc-kv { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
+  .sv .kv.dc-kv dd { margin-bottom: 12px; }
+  .sv .kv.dc-kv dd > div { margin-bottom: 4px; }
+}
+
+/* accepted risks: the scope (a target name) keeps a readable width beside the long reason */
+.sv .t td.ac-scope { min-width: 200px; max-width: 320px; overflow-wrap: anywhere; }
+@media (max-width: 860px) { .sv .t.stack td.ac-scope { min-width: 0; max-width: 100%; } }
+
+/* one vulnerability, "Affected now": a list of fixed versions wraps in a bounded cell; the package keeps a width */
+.sv .t td.vu-pkg { min-width: 150px; }
+.sv .t td.vu-fix { min-width: 96px; max-width: 320px; overflow-wrap: anywhere; }
+@media (min-width: 861px) { .sv #where .t td.main { width: auto; max-width: 380px; } }   /* share the width: no column is squeezed to one word a line */
+@media (max-width: 860px) { .sv .t.stack td.vu-pkg, .sv .t.stack td.vu-fix { min-width: 0; max-width: 100%; } }

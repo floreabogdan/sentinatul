@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "_otp.html" import otp with context %}
+{% block title %}Cloudflare{% endblock %}
+{% block content %}
+<div class="sv adm">
+<div class="head"><div><div class="eyebrow">Administration</div><h1>Cloudflare</h1>
+  <p class="lead">Sentinel reads your Cloudflare accounts with a read-only token: zone settings, DNS, certificates, Security Insights and the requests Cloudflare blocked. One account can serve sites on several servers.</p></div>
+  <div class="head-acts"><a class="btn ghost" href="/admin/cloudflare-blocks">{{ ic('ban', 's') }} Edge blocks</a></div></div>
+
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('x' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+{% if error %}<div class="note bad sec-s">{{ ic('x') }}<div>{{ error }}</div></div>{% endif %}
+{% if not key_ready %}<div class="note bad sec-s">{{ ic('lock') }}<div>Set SENTINEL_SECRETS_KEY on the Sentinel host first: tokens are stored encrypted with it.</div></div>{% endif %}
+{% if not on %}<div class="note sec-s">{{ ic('globe') }}<div>SENTINEL_CLOUDFLARE is off: nothing is read until it is on.</div></div>{% endif %}
+
+<section class="card flush sec-s" id="connections">
+  <div class="card-h"><h2>Connections</h2><span class="sub">{{ conns|length }}</span></div>
+  {% if conns %}
+  <div class="scroll-x"><table class="tbl stack">
+    <thead><tr><th>Name</th><th>Account</th><th>Zones</th><th>Sites</th><th>Token</th><th>Edge blocking</th><th>State</th><th></th></tr></thead>
+    <tbody>
+    {% for c in conns %}
+    <tr>
+      <td class="main"><a href="/admin/cloudflare/{{ c.id }}">{{ c.name }}</a></td>
+      <td class="mono small" data-l="Account">…{{ c.account_id[-4:] }}</td>
+      <td data-l="Zones">{{ c.zones }}</td>
+      <td data-l="Sites">{{ c.sites }}</td>
+      <td class="mono small" data-l="Token">{{ c.token_hint }}{% if 'read' in c.expired %} <span class="tag kev">expired</span>{% elif 'read' in c.expiring %} <span class="tag kev">expires soon</span>{% endif %}</td>
+      <td data-l="Edge blocking">{% if c.write_hint %}<span class="tag ok">on</span>{% if 'write' in c.expired %} <span class="tag kev">expired</span>{% elif 'write' in c.expiring %} <span class="tag kev">expires soon</span>{% endif %}{% else %}<span class="tag mono">off</span>{% endif %}</td>
+      <td data-l="State">{% if c.last_error %}<span class="tag kev">failing</span> <span class="small muted">{{ c.last_error }}</span>{% else %}<span class="tag ok">ok</span>{% endif %}</td>
+      <td class="adm-acts"><a class="btn ghost sm" href="/admin/cloudflare/{{ c.id }}">Open</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {{ empty('globe', 'No Cloudflare account yet', 'Create a read-only account API token in Cloudflare and add it below. Every step is in docs/runbooks/cloudflare.md.') }}
+  {% endif %}
+</section>
+
+{% if key_ready %}
+<section class="card sec-s" id="new">
+  <div class="card-h"><h2>New connection</h2></div>
+  <form method="post" action="/admin/cloudflare" class="adm-newtok" novalidate>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="frow c2">
+      <label class="field" for="cf-name">Name<input id="cf-name" class="inp" type="text" name="name" maxlength="60" placeholder="Redwood" value="{{ form.name or '' }}"></label>
+      <label class="field" for="cf-acc">Account ID <span class="muted">(optional)</span><input id="cf-acc" class="inp mono" type="text" name="account_id" maxlength="64" value="{{ form.account_id or '' }}" autocomplete="off"><span class="hint">Leave empty when the token sees one account. Otherwise: Cloudflare dashboard, account home, right column.</span></label>
+    </div>
+    <div class="frow c2">
+      <label class="field" for="cf-token">Token<input id="cf-token" class="inp" type="password" name="token" maxlength="200" autocomplete="off"><span class="hint">A read-only API token. Sentinel stores it encrypted and never shows it again.</span></label>
+    </div>
+    <div class="adm-newtok-f">{{ otp('cf-new-code') }} <button class="btn primary" type="submit">{{ ic('plus', 's') }} Connect</button></div>
+  </form>
+</section>
+{% endif %}
+</div>
+{% endblock %}

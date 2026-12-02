@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% set css = ['server', 'pages'] %}
+{% from "_m2.html" import ic, prio, sev, epss, empty, expo, person with context %}
+{% from "_ai.html" import aibox with context %}
+{% block title %}{{ vuln_id }}{% endblock %}
+{% block crumbs %}<a href="{{ shell.back.url if shell.back else u('/findings') }}">Vulnerabilities</a><b>{{ vuln_id }}</b>{% endblock %}
+{% block content %}
+{% set n_targets = rows|map(attribute='target_id')|unique|list|length %}
+{#- where a target row goes: its container page, else the target's list narrowed to this CVE (at its priority) -#}
+{% macro to(tid) %}{% set h = homes.get(tid) %}{{ L.container(here, h[0], h[1]) if h else L.findings(here, target=tid, p=[p or 4, 3]|max, q=vuln_id) }}{% endmacro %}
+{% set kd = kev_deadline(meta.kev_due) if meta and meta.kev else none %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow row g8">{% if p %}{{ prio(p) }} Vulnerability{% if cve_expo %} {{ expo(cve_expo) }}{% endif %}{% else %}<span class="tag ok">resolved</span> Vulnerability{% endif %}</div>
+    <h1 class="mono-h">{{ vuln_id }}</h1>
+    {% include "_verdict.html" %}
+    {% if info.title %}<p class="lead">{{ info.title }}</p>{% endif %}
+  </div>
+  <div class="head-acts">
+    {% if vuln_id.startswith('CVE-') %}<a class="btn" href="https://nvd.nist.gov/vuln/detail/{{ vuln_id }}" rel="noreferrer" target="_blank">NVD {{ ic('external', 's') }}</a>
+    <a class="btn" href="https://security-tracker.debian.org/tracker/{{ vuln_id }}" rel="noreferrer" target="_blank">Debian {{ ic('external', 's') }}</a>{% endif %}
+    <a class="btn" href="https://osv.dev/vulnerability/{{ vuln_id }}" rel="noreferrer" target="_blank">OSV {{ ic('external', 's') }}</a>
+    {% if info.url %}<a class="btn" href="{{ info.url }}" rel="noreferrer" target="_blank">Advisory {{ ic('external', 's') }}</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid g5 vu-facts">
+  <div class="card stat"><span class="k">Severity</span><div class="v sm">{{ sev(sev_name(info.sev_rank)) }}</div></div>
+  <div class="card stat"><span class="k">CVSS</span><div class="v">{{ '%.1f'|format(info.cvss) if info.cvss is not none else '–' }}</div><div class="d">base score</div></div>
+  <div class="card stat"><span class="k">EPSS</span><div class="v">{{ epss(meta.epss if meta else none) }}</div><div class="d">{% if meta and meta.epss_pct is not none %}percentile {{ '%.0f'|format(meta.epss_pct * 100) }}{% else %}chance of use in 30 days{% endif %}</div></div>
+  <div class="card stat"><span class="k">Published</span><div class="v sm">{{ (info.published or '–')[:10] }}</div></div>
+  <div class="card stat{{ ' s1' if p == 1 else '' }}"><span class="k">Targets hit</span><div class="v">{% if n_targets %}<a href="#where">{{ n_targets }}</a>{% else %}0{% endif %}</div><div class="d">{{ rows|length }} finding{{ '' if rows|length == 1 else 's' }} open</div></div>
+</div>
+
+{% if esc %}
+<div class="note warn sec">{{ ic('up') }}<div><b>Escalated {{ esc.at[:10] }}</b>{% if esc.prev and esc.priority and esc.priority < esc.prev %} — P{{ esc.prev }} → P{{ esc.priority }}{% endif %}: {{ esc.reasons|join('; ') }}.</div></div>
+{% endif %}
+{% if attacked %}
+{%- set by_cs, by_cf = 'crowdsec' in attack_by, 'cloudflare' in attack_by %}
+<div class="note bad sec" data-test="vuln-attacked">{{ ic('shield') }}<div><b>Being attacked now</b> — {% if by_cs and by_cf %}seen by CrowdSec and at Cloudflare: CrowdSec alerts on this server and Cloudflare edge events on its sites{% elif by_cf %}seen at Cloudflare: edge events on the sites of this server{% elif by_cs %}seen by CrowdSec: alerts on this server{% else %}CrowdSec alerts on this server or Cloudflare edge events on its sites{% endif %} in the last 7 days aim at {{ vuln_id }}, and it is open here: P1 until fixed or the {{ 'attacks' if by_cf else 'alerts' }} stop.</div></div>
+{% endif %}
+{% if meta and meta.kev %}
+<div class="note bad sec">{{ ic('f-flame') }}<div><b>Exploited in the wild</b> — CISA KEV: added {{ meta.kev_added or '–' }}{% if kd %}, federal due date {{ kd.date }} (<span class="{{ 'c-p1' if kd.overdue }}">{{ kd.long }}</span>){% endif %}{% if meta.kev_ransomware == 'Known' %}, <b>used by ransomware</b>{% endif %}. {{ meta.kev_name or '' }}
+  {% if kd %}<div class="small muted">CISA deadline: the remediation date set for US federal agencies — a hint for urgency, not our SLA.</div>{% endif %}</div></div>
+{% endif %}
+{% if vpatches %}
+<div class="note ok sec">{{ ic('shield') }}<div><b>Free virtual patch</b> — the CrowdSec AppSec component blocks this exploit until you can update:
+  <code>cscli appsec-rules install {{ vpatches[0] }}</code>{% if vpatches|length > 1 %} <span class="muted small">(also {{ vpatches[1:]|join(', ') }})</span>{% endif %}
+  <div class="small muted">Needs the AppSec component in front of the site; a stop-gap, not a fix.</div></div></div>
+{% endif %}
+{% if meta and meta.ssvc_exploitation and meta.ssvc_exploitation != 'none' %}
+<div class="note warn sec">{{ ic('alert') }}<div><b>CISA SSVC</b> — exploitation: {{ meta.ssvc_exploitation }}{% if meta.ssvc_automatable %}, automatable: {{ meta.ssvc_automatable }}{% endif %}.
+  <span class="small muted">{% if meta.ssvc_exploitation == 'active' %}Counted as P1, like KEV.{% elif meta.ssvc_automatable == 'yes' %}A critical/high one with a proof of concept that is automatable is at least P2.{% else %}Shown for context.{% endif %}</span></div></div>
+{% endif %}
+{% if xrefs %}
+<div class="note warn sec">{{ ic('alert') }}<div><b>Public exploit exists</b> — reachable by anyone, not proof of attacks:
+  {% for x in xrefs %}{% if x.url %}<a href="{{ x.url }}" rel="noreferrer" target="_blank">{{ x.source }} {{ x.ref }} ↗</a>{% else %}{{ x.source }} {{ x.ref }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</div></div>
+{% endif %}
+{% if mag %}
+<div class="note sec">{{ ic('box') }}<div><b>Magento advisory</b>{% if mag.id %} — <a href="{{ mag.url }}" rel="noreferrer" target="_blank">{{ mag.id }} ↗</a>{% endif %}: matched by the project's Magento / Mage-OS version, not by a package scan (Trivy does not know the Magento core packages).
+  {% for b in mag.behind %}<div class="small">{{ b }}</div>{% endfor %}
+  {% for r in mag.refs %}{% if r.startswith('https://') %}<a class="small" href="{{ r }}" rel="noreferrer" target="_blank">{{ r.split('/')[2] }} ↗</a>{% if not loop.last %} · {% endif %}{% endif %}{% endfor %}
+  <div class="small muted">{{ mag.attribution }}</div></div></div>
+{% endif %}
+
+<div class="grid g-main sec">
+  <div class="stack">
+    <section class="card flush" id="where">
+      <div class="card-h"><span class="tile sm red">{{ ic('f-target', 's') }}</span><h2>Affected now</h2><span class="sub">{{ rows|length }} finding{{ '' if rows|length == 1 else 's' }} on {{ n_targets }} target{{ '' if n_targets == 1 else 's' }}</span></div>
+      {% if rows %}
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th class="main">Target</th><th>Package</th><th>Installed</th><th>Fixed in</th></tr></thead>
+        <tbody>{% for r in rows %}{% set ac = row_acc.get(r.target_id) %}
+          <tr class="link" data-href="{{ to(r.target_id) }}">
+            <td class="main"><a class="tt" href="{{ to(r.target_id) }}"><b>{{ r.target }}</b></a>{% if expo_of.get(r.target_id) %} {{ expo(expo_of[r.target_id]) }}{% endif %}{% if ac %} <span class="tag blu" title="{{ ac.reason }}{% if viewer.staff %} ({{ ac.created_by }}){% endif %}">accepted until {{ ac.expires }}</span>{% endif %}{% if r.source == 'magento-advisory' %} <span class="tag">Magento advisory</span>{% endif %}{% if r.source == 'malicious-package' %} <span class="tag kev">malicious package</span>{% endif %}
+              <span class="sub">{{ r.kind }}{% if r.status %} · {{ r.status }}{% endif %} · first seen {{ r.first_seen[:10] }}</span></td>
+            <td class="mono small vu-pkg" data-l="Package"><a href="{{ L.pkg(here, r.pkg, r.target_id) }}">{{ r.pkg }}</a>{% if r.path %}<span class="sub dim path" title="path inside the image">{{ r.path }}</span>{% endif %}</td>
+            <td class="mono small nowrap" data-l="Installed">{{ r.installed }}</td>
+            <td class="mono small vu-fix" data-l="Fixed in">{% if r.fixed %}<span class="c-ok">{{ r.fixed }}</span>{% else %}<span class="dim">no fix yet</span>{% endif %}</td>
+          </tr>
+        {% endfor %}</tbody>
+      </table></div>
+      {% else %}{{ empty('check', 'No open findings', 'Nothing on this server holds it any more.') }}{% endif %}
+    </section>
+    {% if aiv and aiv.on %}{{ aibox(aiv, "What it means for us", "Explain") }}{% endif %}
+    {% if mitig and mitig.on %}{{ aibox(mitig, "Mitigation (proposal): an nginx rule until it is patched", "Propose a rule") }}{% endif %}
+  </div>
+  <aside class="stack">
+    <section class="card">
+      <div class="card-h"><h2>Projects hit</h2></div>
+      <div class="vu-proj">
+      {% for a in hit_areas %}
+        <a class="row between" href="{{ u('/project/' ~ a.key) }}"><span class="row g8"><span class="tile sm">{{ ic('layers', 's') }}</span>{{ a.name }}</span><span class="rpill {{ a.level }}">{{ '{:,}'.format(a.score|round|int) }}</span></a>
+      {% else %}<p class="dim small">{% if rows %}Host / kernel only.{% else %}None any more.{% endif %}</p>{% endfor %}
+      </div>
+    </section>
+    {% if resolved %}
+    <section class="card">
+      <div class="card-h"><span class="tile sm grn">{{ ic('check', 's') }}</span><h2>Fixed</h2></div>
+      <div class="feed vu-gone">{% for r in resolved %}<div class="feed-i"><span class="dot ok mt8"></span><div class="t"><b><a href="{{ to(r.target_id) }}">{{ r.target }}</a></b><div class="small muted mono">{{ r.pkg }} {{ r.installed }}</div></div><span class="w c-ok">gone {{ r.resolved_at[:10] }}</span></div>{% endfor %}</div>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+
+{% if accs or (rows and (accept_all or targets_hit)) %}
+<section class="card sec" id="accept">
+  <div class="card-h"><span class="tile sm blu">{{ ic('accepted', 's') }}</span><h2>Accepted risk</h2><span class="sub">left out of urgent counts, mails and the fix plan until it expires</span></div>
+  {% if accs %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>Scope</th><th class="main">Reason</th><th>By</th><th>Until</th><th></th></tr></thead>
+    <tbody>{% for a in accs %}
+      <tr><td class="small first">{% if a.target_id %}<a href="{{ to(a.target_id) }}">{{ a.target or 'target #' ~ a.target_id }}</a>{% else %}all targets{% endif %}</td>
+        <td class="small main">{{ a.reason }}</td>
+        <td class="small nowrap" data-l="By">{{ person(a.created_by, 'teammate') }} <span class="dim">{{ a.created_at[:10] }}</span></td>
+        <td class="small nowrap" data-l="Until">{{ a.expires }}</td>
+        <td class="r end">{% if a.may %}<form class="inline" method="post" action="{{ u('/accepted/' ~ a.id ~ '/revoke') }}" data-confirm="Revoke this accepted risk? {{ vuln_id }} counts again in the urgent numbers, the mails and the fix plan.">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="back" value="vuln">
+          <button class="btn sm danger-quiet" type="submit">Revoke</button></form>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  {% if rows and (accept_all or targets_hit) %}
+  <form class="vu-acc" method="post" action="{{ u('/accepted/add') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="vuln_id" value="{{ vuln_id }}">
+    <label class="field"><span>Scope</span>
+      <select class="inp" name="target_id">{% if accept_all %}<option value="">all targets on this server (also future ones)</option>{% endif %}{% for tid, tname in targets_hit %}<option value="{{ tid }}">{{ tname }}</option>{% endfor %}</select></label>
+    <label class="field grow"><span>Reason</span><input class="inp" name="reason" required maxlength="300" placeholder="e.g. vendor image, the vulnerable code is not reachable"></label>
+    <label class="field"><span>Until (UTC, inclusive)</span><input class="inp" type="date" name="expires" value="{{ acc_default }}" max="{{ acc_max }}"></label>
+    <button type="submit" class="btn">{{ ic('accepted', 's') }} Accept risk</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

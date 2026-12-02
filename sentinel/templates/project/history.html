@@ -1,0 +1,38 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, empty with context %}
+{% import "_triage.html" as tri_m with context %}
+{% import "_activity.html" as act with context %}
+{#- History tab: the project's timeline. PV.history_rows folds the "is now P<n>" events of one minute into one row;
+    the first PAGE rows show, the older ones open with one click (no script). -#}
+{% set icons = {'scan': 'scan', 'host': 'host', 'action': 'bolt', 'accepted': 'accepted', 'audit': 'audit', 'attacks': 'threats', 'probe': 'server'} %}
+{% macro hrows(rows) %}
+  <div class="tl" data-test="timeline">
+  {% set ns = namespace(day='') %}
+  {% for r in rows %}
+    {% if r.ts[:10] != ns.day %}{% set ns.day = r.ts[:10] %}<div class="tl-day">{{ r.ts[:10] }}</div>{% endif %}
+    <div class="tl-i{{ ' link' if r.href }}"{% if r.href %} data-href="{{ r.href }}"{% endif %}>
+      <span class="tile sm {{ 'red' if r.prio == 1 or r.tag == 'red' else ('org' if r.prio == 2 or r.tag == 'orange' else '') }}">{{ ic(icons.get(r.type, 'activity'), 's') }}</span>
+      <div><div class="t">{% if r.prio %}<span class="tag {{ {1: 'kev', 2: 'org'}.get(r.prio, 'blu') }}">P{{ r.prio }}</span>{% else %}<span class="tag{% if r.tag %} {{ {'red': 'kev', 'orange': 'org', 'blue': 'blu', 'green': 'ok'}.get(r.tag, r.tag) }}{% endif %}">{{ r.label }}</span>{% endif %} {% if r.href %}<a class="tt" href="{{ r.href }}">{{ r.title|labels }}</a>{% else %}<b>{{ r.title|labels }}</b>{% endif %}{% if r.ip %} <a class="small" href="{{ u('/ip/' ~ (r.ip|string|urlencode)) }}">IP dossier</a>{% endif %}</div>
+        {% if r.detail or r.who %}<div class="s hs" title="{{ r.detail }}">{% if r.who %}{{ act.who(r.who) }}{% if r.detail %} · {% endif %}{% endif %}{{ (r.detail or '')|labels }}</div>{% endif %}
+        {% if r.n and r.n > 1 %}<details class="h-more"><summary>{{ ic('chev-right', 's') }} Show the {{ r.n }}</summary>
+          <ul class="plain h-items">{% for x in r['items'] %}<li>{% if x.href %}<a class="mono" href="{{ x.href }}">{{ x.id }}</a>{% else %}<span class="mono">{{ x.id }}</span>{% endif %}{% if x.detail %} <span class="muted">{{ x.detail|labels }}</span>{% endif %}</li>{% endfor %}</ul>
+        </details>{% endif %}</div>
+      <span class="w">{% if r.eid %}{% if r.muted %}<span class="tag" title="This event kind is muted">{{ ic('mute', 's') }} muted</span> {% endif %}{% if r.deploy %}<span class="tag blu" title="{{ r.deploy }} (±30 min); a label only, check it anyway">{{ ic('up', 's') }} during deploy</span> {% endif %}{{ tri_m.chip(r.triage, u('/triage/event/' ~ r.eid)) }} {% endif %}{{ r.ts[11:16] }}</span>
+    </div>
+  {% endfor %}
+  </div>
+{% endmacro %}
+{% block tab %}
+{% set PAGE = 50 %}{% set hr = PV.history_rows(rows) %}
+<div class="row wrap h-bar"><div class="seg" role="group" aria-label="Period">{% for d in [1, 7, 30, 90] %}<a class="{{ 'on' if days == d }}" href="{{ qs(request, days=d) }}"{% if days == d %} aria-current="true"{% endif %}>{{ '24 h' if d == 1 else d ~ ' days' }}</a>{% endfor %}</div>
+  <span class="sp"></span><span class="small muted">{{ rows|length }} event{{ '' if rows|length == 1 else 's' }}{% if hr|length != rows|length %} in {{ hr|length }} rows{% endif %} · times in UTC</span></div>
+<div class="fbar">
+  <a class="chip{{ ' on' if not typ }}" href="{{ qs(request, type=None) }}"{% if not typ %} aria-current="true"{% endif %}>All <b>{{ tl.rows|length }}</b></a>
+  {% for t in tl.types %}<a class="chip{{ ' on' if typ == t }}" href="{{ qs(request, type=t) }}"{% if typ == t %} aria-current="true"{% endif %}>{{ ic(icons.get(t, 'activity'), 's') }} {{ type_labels[t] }} <b>{{ tl.counts[t] }}</b></a>{% endfor %}
+</div>
+{% if hr %}
+<section class="card flush">{{ hrows(hr[:PAGE]) }}</section>
+{% if hr|length > PAGE %}<details class="h-older"><summary class="btn sm">{{ ic('chev-down', 's') }} <span class="pk-open">Show the {{ hr|length - PAGE }} older rows</span><span class="pk-close">Hide the older rows</span></summary>
+  <section class="card flush">{{ hrows(hr[PAGE:]) }}</section></details>{% endif %}
+{% else %}<section class="card flush">{{ empty('timeline', 'Quiet', 'Nothing recorded for this project in the last ' ~ days ~ ' days.') }}</section>{% endif %}
+{% endblock %}

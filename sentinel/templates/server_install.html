@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic with context %}
+{% set s = server %}
+{% block title %}{{ 'Install the probe' if first else 'New probe key' }} · {{ s|srvlabel }}{% endblock %}
+{% block content %}
+<div class="sv adm st">
+<div class="head">
+  <div><div class="eyebrow">Administration · Servers · {{ s|srvlabel }}</div>
+    <h1>{{ 'Install the probe' if first else 'New probe key' }}</h1>
+    <p class="lead">{{ s|srvlabel }} · <span class="mono">{{ s.address or 'no address' }}</span> · {{ s.variant }}</p></div>
+  <div class="head-acts"><a class="btn" href="/admin/servers/{{ s.id }}">{{ ic('gear') }} Server settings</a></div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('alert' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+
+{% if first %}
+<ol class="stepper card sec-s adm-stepline">
+  <li class="done"><span class="n">1</span><div><b>Name it</b><span>{{ s.name or s.slug }}</span></div></li>
+  <li class="done"><span class="n">2</span><div><b>What to watch</b><span>{{ s.variant }} probe</span></div></li>
+  <li class="done"><span class="n">3</span><div><b>People</b><span>{{ 'manager set' if invited else 'you' }}</span></div></li>
+  <li class="done"><span class="n">4</span><div><b>Added</b><span>{{ s.slug }}</span></div></li>
+  <li class="on"><span class="n">5</span><div><b>Install the probe</b><span>then wait for the first report</span></div></li>
+</ol>
+{% endif %}
+
+<div class="note bad sec-s">{{ ic('key') }}<div><b>This key is shown once.</b> Copy it now; Sentinel keeps only a fingerprint of it.</div></div>
+{% if invited %}<div class="note ok sec-s">{{ ic('user-plus') }}<div>{{ invited.msg }}{% if invited.link %}
+  <div class="adm-linkbox"><input class="inp mono" id="invite-link" value="{{ invited.link }}" readonly aria-label="Invitation link"><button type="button" class="btn sm" data-copy="{{ invited.link }}">{{ ic('copy', 's') }} Copy link</button></div>{% endif %}</div></div>{% endif %}
+
+{% if flow %}{% include "_install_key.html" %}{% else %}
+<section class="card sec-s" id="config">
+  <div class="card-h"><span class="tile sm">{{ ic('file-text', 's') }}</span><h2>config.json</h2><span class="sub">the installer puts it in {{ config_path }} (mode 600)</span>
+    <button type="button" class="btn sm ml-auto" data-copy="probe-config">{{ ic('copy', 's') }} Copy config.json</button></div>
+  <pre id="probe-config" class="result">{{ config_json }}</pre>
+</section>
+
+<section class="card sec-s" id="commands">
+  {% if first %}
+  <div class="card-h"><span class="tile sm">{{ ic('terminal', 's') }}</span><h2>First install</h2><span class="sub">from your machine, then on the server</span>
+    <button type="button" class="btn sm ml-auto" data-copy="install-commands">{{ ic('copy', 's') }} Copy commands</button></div>
+  <pre id="install-commands" class="result">{{ commands }}</pre>
+  <p class="small muted">From your machine, pasted together: a fresh private directory on the server (mktemp -d), the bundle copied into it, the installer through ssh -t.</p>
+  <p class="small muted">probe-bundle = probe/releases/{{ latest_seq or '<latest seq>' }}/ files + sentinel-probe-updater.py, release-key.json, install.sh, the systemd units, and this config.json</p>
+  {% if fingerprint %}<p class="small muted">Check the release key fingerprint after install.sh: the <code>"id"</code> in /opt/sentinel-probe/release-key.json (<code>grep '"id"' /opt/sentinel-probe/release-key.json</code>) must read <code>{{ fingerprint }}</code> (spaces added here for reading).</p>
+  {% else %}<p class="small"><span class="tag org">no release key</span> probe/release-key.json is missing: the installer cannot check the release signature yet.</p>{% endif %}
+  {% else %}
+  <div class="card-h"><span class="tile sm">{{ ic('terminal', 's') }}</span><h2>Replace the key on the server</h2><span class="sub">from your machine: the bundle and the new config.json into a fresh directory, then the installer</span>
+    <button type="button" class="btn sm ml-auto" data-copy="install-commands">{{ ic('copy', 's') }} Copy commands</button></div>
+  <pre id="install-commands" class="result">{{ commands }}</pre>
+  <p class="small muted">The old key stopped working now; the probe reports 401 until you replace the config.</p>
+  {% endif %}
+  {% if not local %}
+  <p class="small muted">{{ python_hint }} On systemd older than 231 (e.g. birch) add <code>--systemd-old</code>.</p>
+  {% if not s.ssh_user %}<p class="small muted">Set the SSH user under the server's settings to fill this in.</p>{% endif %}
+  <p class="small muted hint">Running a recipe and deploying a commit run code on this server for whoever controls Sentinel. They stay off until you list them in "actions" in config.json on the server.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% if not local %}{% include "_probe_allows.html" %}{% endif %}
+
+{% if first %}
+<section class="card sec-s adm-next">
+  <div class="card-h"><span class="tile sm">{{ ic('activity', 's') }}</span><h2>After install.sh</h2></div>
+  <div class="adm-plain">
+    <div>{{ ic('clock', 'yes') }}<div>The probe sends its first report within a few minutes<span class="s">Until then the server shows as new on Fleet, not as silent.</span></div></div>
+    <div>{{ ic('gear', 'yes') }}<div>People, mail and actions live under the server's ⚙ settings<span class="s">The key is gone from this page once you leave it.</span></div></div>
+  </div>
+  <div class="f-foot"><a class="btn" href="/fleet">{{ ic('fleet', 's') }} Fleet</a> <a class="btn primary" href="/admin/servers/{{ s.id }}">{{ ic('gear', 's') }} Open its settings</a></div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

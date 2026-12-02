@@ -1,0 +1,14 @@
+# Logs shipped by the probes of other servers (logs-part5), written by Sentinel to
+# data/remote-logs/<server slug>/nginx/<source>-<day>.log. The archive/ subfolder (gzip) does not match.
+# The time machine makes CrowdSec use the line's own time: batches arrive up to a few minutes late.
+# redwood-staging's probe ships its nginx-proxy log too, for the Traffic pages only: CrowdSec already reads that
+# container directly (nginx-proxy.yaml), so the shipped copy is skipped here or every request would count twice.
+source: file
+filenames:
+  - /remote-logs/*/nginx/*.log
+exclude_regexps:
+  - ^/remote-logs/redwood-staging/
+poll_without_inotify: false
+use_time_machine: true
+labels:
+  type: nginx

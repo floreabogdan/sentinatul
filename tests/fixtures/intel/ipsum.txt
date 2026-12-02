@@ -1,0 +1,16 @@
+# IPsum Threat Intelligence Feed
+# (https://github.com/stamparm/ipsum)
+#
+# Last update: Thu, 26 Nov 2026 03:00:45 +0100
+#
+# IP	number of (black)lists
+#
+3.129.187.38	9
+27.102.116.43	9
+62.60.130.148	9
+1.1.220.166	3
+1.9.239.176	3
+1.0.164.165	2
+1.12.252.163	2
+1.13.79.149	2
+198.51.100.7	5

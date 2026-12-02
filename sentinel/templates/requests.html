@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% block title %}Access requests{% endblock %}
+{% block content %}
+<div class="sv adm st">
+<div class="head">
+  <div><div class="eyebrow">{{ 'Administration · People' if shell.space == 'admin' else 'Access' }}</div><h1>Access requests</h1>
+    <p class="lead">A developer or manager can ask for access to another server. Its managers decide; when it has none, the owner does.</p></div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('alert' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+
+{% if waiting %}
+<div class="sec-h"><h2>Waiting for your decision</h2><span class="n">{{ waiting|length }}</span></div>
+<div class="adm-reqs sec">
+{% for x in waiting %}{% set r = x.r %}
+  <section class="card adm-rq">
+    <div class="adm-rq-h">
+      <span class="avatar">{{ r.username[:2]|upper }}</span>
+      <div><div class="h">{{ r.username }} asks for {{ r.role }} on {{ r|reqlabel }}</div>
+        <span class="sub">{{ r.email or 'no e-mail' }} · {{ x.age }} ago</span></div>
+    </div>
+    {% if r.note %}<blockquote class="adm-req-why"><small>Why</small>{{ r.note }}</blockquote>{% endif %}
+    <form method="post" action="/requests/{{ r.id }}/approve" class="adm-rq-f">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="field">Role on {{ r|reqlabel }} <select class="inp" name="role" aria-label="role">
+        {% for role in roles %}<option value="{{ role }}"{% if role == r.role %} selected{% endif %}>{{ role }}</option>{% endfor %}</select></label>
+      <details class="adm-pdet adm-rq-p"><summary class="small">Projects on {{ r|reqlabel }}</summary>
+        <div class="adm-ticks">
+          <label class="check-l"><input type="checkbox" name="items" value="*"> <b>All projects</b></label>
+          <label class="check-l"><input type="checkbox" name="items" value="server"> Host: SSH, attacks, host checks</label>
+          {% for a in x.areas %}<label class="check-l"><input type="checkbox" name="items" value="{{ a.key }}"> {{ a.name }}</label>{% endfor %}
+        </div>
+      </details>
+      <div class="f-foot"><button type="submit" class="btn primary">{{ ic('check', 's') }} Approve</button></div>
+    </form>
+    <form class="inline adm-rq-x" method="post" action="/requests/{{ r.id }}/reject" data-confirm="Reject the request of {{ r.username }}?">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm danger-quiet" type="submit">Reject</button></form>
+  </section>
+{% endfor %}
+</div>
+{% endif %}
+
+{% if asker %}
+<form class="card sec" method="post" action="/requests">
+  <div class="card-h"><span class="tile sm">{{ ic('inbox') }}</span><h2>Ask for access</h2><span class="sub">to a server you are not on yet</span></div>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if requestable %}
+  <div class="fgrid">
+    <label class="field">Server <select class="inp" name="server_id">{% for s in requestable %}<option value="{{ s.id }}">{{ s|srvlabel }}</option>{% endfor %}</select></label>
+    <label class="field">Role <select class="inp" name="role">{% for role in request_roles %}<option value="{{ role }}">{{ role }}</option>{% endfor %}</select></label>
+  </div>
+  <label class="field">Why (optional) <textarea class="inp" name="note" maxlength="{{ note_max }}" rows="3" placeholder="What you need to do there"></textarea></label>
+  <div class="f-foot"><button type="submit" class="btn primary">Send request</button></div>
+  {% else %}
+  <p class="muted small">There is no other server to ask for: you are on all of them or a request is waiting.</p>
+  {% endif %}
+</form>
+{% endif %}
+
+{% if asker or mine %}
+<section class="card flush sec">
+  <div class="card-h"><h2>Your requests</h2><span class="n">{{ mine|length }}</span></div>
+  <div class="scroll-x"><table class="t">
+    <thead><tr><th>Server</th><th>Role</th><th>Note</th><th>Asked (UTC)</th><th>Status</th><th class="r"></th></tr></thead>
+    <tbody>{% for r in mine %}
+      <tr><td>{{ r|reqlabel }}</td><td>{{ r.role }}</td>
+        <td class="small">{{ r.note or '' }}</td>
+        <td class="small muted nowrap mono">{{ r.created_at[:16]|replace('T', ' ') }}</td>
+        <td><span class="tag{% if r.status == 'approved' %} ok{% elif r.status == 'rejected' %} kev{% elif r.status == 'pending' %} org{% endif %}">{{ r.status }}{% if r.status == 'approved' and r.decided_role %}: {{ r.decided_role }}{% endif %}</span></td>
+        <td class="r">{% if r.status == 'pending' %}<form class="inline" method="post" action="/requests/{{ r.id }}/cancel">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm ghost" type="submit">Cancel</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6"><div class="pad">{{ empty('inbox', 'No requests yet', '') }}</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if not waiting and not asker %}
+<section class="card">{{ empty('check', 'No requests are waiting for you.', '') }}</section>
+{% endif %}
+</div>
+{% endblock %}

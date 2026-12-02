@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% set css = ['server', 'home'] %}
+{% from "_m2.html" import ic, cnts, score, empty with context %}
+{% block title %}My projects{% endblock %}
+{% block content %}
+<div class="sv">
+{% macro cards(g) %}
+  <div class="grid g3">
+    {% for a in g.active %}
+    <a class="card pcard" href="{{ L.project(g.s.slug, a.key) }}">
+      <div class="top-r"><span class="tile {{ 'red' if a.counts[1] else ('org' if a.counts[2] else '') }}">{{ ic('box' if a.containers else 'code') }}</span>
+        <div><div class="nm"><span class="x">{{ a.name }}</span></div><div class="pth mono">{{ a.path or 'no project directory' }}</div></div>
+        {{ score(a.score, a.level) }}</div>
+      {{ svg.riskbar(a.counts, top) }}{{ cnts(a.counts, true) }}
+      <div class="meta"><span>{{ ic('box', 's') }} {{ a.containers|length }} container{{ '' if a.containers|length == 1 else 's' }}</span><span>{{ ic('code', 's') }} {{ a.lockfiles|length or 'no' }} lockfile{{ '' if a.lockfiles|length == 1 else 's' }}</span><span class="c-ok">{{ ic('fix', 's') }} {{ '{:,}'.format(a.fixable) }} fixable</span></div>
+      <div class="foot">{% if a.exposed %}<span class="chip info">{{ ic('globe') }} {{ a.vhosts[0] if a.vhosts else 'public' }}</span>{% else %}<span class="chip">{{ ic('lock') }} internal</span>{% endif %}</div>
+    </a>
+    {% endfor %}
+    {% for a in g.idle %}
+    <a class="card pcard idle" href="{{ L.project(g.s.slug, a.key) }}">
+      <div class="top-r"><span class="tile">{{ ic('folder') }}</span><div><div class="nm"><span class="x">{{ a.name }}</span></div><div class="pth mono">{{ a.path or '' }}</div></div></div>
+      <p class="small muted">Nothing running: no container and no lockfile scanned.</p>
+    </a>
+    {% endfor %}
+  </div>
+{% endmacro %}
+{% macro srvhead(g, what) %}
+  <div class="sec-h mine-h"><h2><span class="tile sm">{{ ic('server', 's') }}</span> <a href="{{ su(g.s, '/projects') }}">{{ g.s|srvlabel }}</a></h2>
+    <span class="sub">{{ what }}</span>
+    <a class="more" href="{{ su(g.s, '/') }}">Overview {{ ic('chev-right', 's') }}</a></div>
+{% endmacro %}
+<div class="head">
+  <div>
+    <div class="eyebrow">Home · {% if groups %}{{ n }} assigned to you{% endif %}{% if groups and others %} · {% endif %}{% if others %}{{ n_others }} more you answer for{% endif %}</div>
+    <h1>My projects</h1>
+    <p class="lead">{% if groups %}The projects assigned to you come first, worst first.{% endif %}
+      {% if others %}{{ 'Then the' if groups else 'The' }} other projects of the servers you {{ 'own' if owner else 'manage' }}: you see them all.{% endif %}
+      {% if not groups and not others %}A manager of each server ticks the projects you work on.{% endif %}</p>
+  </div>
+</div>
+
+{% if not groups and not others %}
+<div class="card">{{ empty('projects', 'No projects assigned to you yet', 'A manager of each server ticks the projects you work on. Meanwhile, every project of your servers:') }}
+  <div class="row wrap g8 center">{% for s in visible %}<a class="chip" href="{{ su(s, '/projects') }}">{{ ic('server', 's') }} {{ s|srvlabel }}</a>{% endfor %}</div>
+</div>
+{% endif %}
+
+{% if groups %}
+<div class="mine-part"><span class="tile sm grn">{{ ic('user', 's') }}</span><div><h2>Assigned to you</h2><p>a manager of each server ticked these for you</p></div></div>
+{% for g in groups %}
+<section class="sec mine-g">
+  {{ srvhead(g, ('every project' if g.mine_all else (g.active|length + g.idle|length) ~ ' assigned') ~ (' · and the host' if g.mine_host else '')) }}
+  {% if g.missing %}<p class="small muted">Not in the latest scan: {{ g.missing|join(', ') }}.</p>{% endif %}
+  {% if not g.active and not g.idle and not g.missing %}<p class="small muted">No projects of yours on this server's latest scan.</p>{% endif %}
+  {{ cards(g) }}
+</section>
+{% endfor %}
+{% endif %}
+
+{% if others %}
+<div class="mine-part{{ ' gap' if groups }}"><span class="tile sm">{{ ic('layers', 's') }}</span><div><h2>{{ 'Everything else' if groups else 'Every project' }} on the servers you {{ 'own' if owner else 'manage' }}</h2><p>not assigned to you, but as {{ 'the owner' if owner else 'a manager' }} you answer for them</p></div></div>
+{% for g in others %}
+<section class="sec mine-g">
+  {{ srvhead(g, (g.active|length + g.idle|length) ~ ' project' ~ ('' if (g.active|length + g.idle|length) == 1 else 's') ~ ' · you are ' ~ g.role) }}
+  {{ cards(g) }}
+</section>
+{% endfor %}
+{% endif %}
+</div>
+{% endblock %}

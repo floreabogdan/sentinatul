@@ -1,0 +1,4 @@
+<form class="look" method="get" action="{{ u('/ip') }}" data-test="ip-lookup" role="search">
+  <input class="inp mono" type="search" name="q" value="{{ q or '' }}" placeholder="Any IP address" aria-label="Look up an IP" maxlength="60">
+  <button class="btn{{ ' pri' if look_pri }}" type="submit">{{ ic('search') }} Look up</button>
+</form>

@@ -1,0 +1,35 @@
+<section class="slide" data-chapter="Siguranță">
+  <div class="kicker">siguranța paznicului</div>
+  <h2>Ce <span class="accent">nu</span> poate face Sentinel</h2>
+  <ul class="cannot">
+    <li class="frag" data-step="1"><b>Nu rulează comenzi</b> pe servere. Lasă o cerere; agentul de pe server o verifică și execută doar o comandă dintr-o listă fixă.</li>
+    <li class="frag" data-step="1"><b>Nu adaugă chei SSH.</b> Poate doar scoate una, la cererea unui manager.</li>
+    <li class="frag" data-step="1"><b>Nu blochează</b> VPN-ul, biroul, serverele noastre, Google sau Stripe.</li>
+    <li class="frag" data-step="1"><b>Nu blochează și nu repornește nimic fără un cod 2FA</b> nou, de la un om.</li>
+    <li class="frag" data-step="2"><b>AI-ul nu are internet</b> și nu decide nimic.</li>
+    <li class="frag" data-step="2"><b>Nu trimite secrete</b> în afara serverului: parolele găsite rămân „regula + fișierul + linia”.</li>
+    <li class="frag" data-step="2"><b>Nu poate schimba sonda.</b> Doar versiunile semnate de Alix sunt acceptate.</li>
+    <li class="frag" data-step="2"><b>Nu trimite SQL și nu citește ce vrea.</b> Doar citiri dintr-o listă fixă, pe care serverul le-a permis.</li>
+  </ul>
+  <aside class="details">
+    <h3>Dovezile din cod</h3>
+    <ul>
+      <li>Aplicația rulează ca utilizator obișnuit (1000:1000), cu sistemul de fișiere doar în citire, fără nicio capabilitate Linux, fără socket Docker. <cite>Dockerfile:19 · docker-compose.yml:19-24</cite></li>
+      <li>„The app itself never touches the server.” Lista fixă: 13 feluri de acțiuni cu aprobare, plus scoaterea unei chei SSH; orice altceva e refuzat. <cite>sentinel/actions.py:1-15 · collector/sentinel-audit.py:1343, :1430 · probe/probe.py:2771</cite></li>
+      <li>„Key requests can only take keys away, never add one.” <cite>collector/sentinel-audit.py:1392-1393</cite></li>
+      <li>O acțiune merge doar dacă e trecută în config.json-ul local al serverului; sonda fără root nu execută nimic. <cite>probe/probe.py:177, :2801-2802</cite></li>
+      <li>Citirile (loguri, audit proaspăt, verificări în baza de date) merg doar dacă sunt în <code>"reads"</code> pe server; liniile de log sunt mascate înainte să plece; Sentinel numește doar verificări din catalogul sondei. <cite>probe/CHANGELOG.md:16-17 · sentinel/datastore.py:1-4</cite></li>
+      <li>Rețetele și deploy-ul sunt rulare de cod pentru cine controlează Sentinel: stau oprite până le trece un admin în config.json. <cite>docs/superpowers/specs/2026-11-27-probe-2.0-design.md:1521-1523</cite></li>
+      <li>Adrese protejate, rețele private, Googlebot/Bingbot/Stripe, intervale prea mari. <cite>sentinel/actions.py:60-99</cite></li>
+      <li>Aprobarea cere 2FA proaspăt (5 minute). <cite>sentinel/actions.py:262 · sentinel/auth.py:166</cite></li>
+      <li>CrowdSec fără bouncer: nu blochează nimic singur. Regulile automate doar propun. <cite>docker-compose.yml:4-5 · sentinel/rules.py:162-164</cite></li>
+      <li>AI fără internet; „decide nothing and run nothing”; doar o alegere dintr-o listă fixă, care tot aprobare cere. <cite>docker-compose.yml:75, :85-86 · sentinel/ai.py:42, :50</cite></li>
+      <li>Scanarea de secrete trimite regula, fișierul și linia, niciodată valoarea; nicio cheie privată sau certificat. <cite>probe/probe.py:8, :1817, :1932</cite></li>
+      <li>Release-urile sondei se semnează offline; sonda are încredere doar în cheia de la instalare. <cite>sentinel/probereleases.py · probe/updater.py:6-7</cite></li>
+      <li>Nu se păstrează cod de atac: din listele de exploituri doar numele sursei. Pagina web: CSP <code>script-src 'self'</code>. <cite>sentinel/exploits.py:96-104 · sentinel/web.py:246</cite></li>
+    </ul>
+    <h3>Cine îl păzește pe paznic</h3>
+    <p>Pagina Sentinel status (doar owner): sunt la zi scanările, sondele și listele publice?</p>
+    <cite>sentinel/web.py:1927</cite>
+  </aside>
+</section>

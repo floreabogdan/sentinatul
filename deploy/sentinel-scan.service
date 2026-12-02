@@ -1,0 +1,13 @@
+[Unit]
+Description=Sentinel vulnerability scan (Trivy) + import
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=dev
+Group=redwood
+Nice=15
+IOSchedulingClass=idle
+ExecStart=/var/www/utils/sentinel/deploy/sentinel-scan.sh
+TimeoutStartSec=2h

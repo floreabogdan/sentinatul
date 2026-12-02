@@ -1,0 +1,4 @@
+{% from "_ai.html" import aibox with context %}
+{% from "_m2.html" import ic with context %}
+{#- With the AI off and no text written before, one muted line instead of an empty box. -#}
+{% if cfgnote %}{% if cfgnote.on or cfgnote.html %}{{ aibox(cfgnote, title="What to fix first", what="Explain") }}{% else %}<p class="small muted ai-off">{{ ic('ai', 's') }} The AI note on what to change first is off on this server. The facts below do not depend on it.</p>{% endif %}{% endif %}

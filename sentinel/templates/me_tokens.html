@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% block title %}Tokens for your AI agent{% endblock %}
+{% block crumbs %}<b>Tokens for your AI agent</b>{% endblock %}
+{% block content %}
+<div class="sv adm">
+<div class="head">
+  <div><div class="eyebrow">My account</div><h1>Tokens for your AI agent</h1></div>
+  <div class="row"><a class="btn" href="/me">Back to my account</a></div>
+</div>
+{% include "_agent_tokens.html" %}
+</div>
+{% endblock %}

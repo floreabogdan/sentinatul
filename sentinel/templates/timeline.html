@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, pager, empty, save_view with context %}
+{% import "_activity.html" as act with context %}
+{% import "_triage.html" as tri_m with context %}
+{% from "_timeline.html" import tl_rows with context %}
+{% block title %}Activity{% endblock %}
+{% block content %}
+{% set icons = {'scan': 'scan', 'host': 'host', 'action': 'bolt', 'accepted': 'accepted', 'audit': 'audit', 'attacks': 'threats', 'probe': 'server'} %}
+<div class="sv">
+{% call act.head('timeline') %}
+<div class="head-acts">{{ save_view() }}<div class="seg" role="group" aria-label="Period">{% for d in [1, 7, 30, 90] %}<a class="{{ 'on' if days == d }}" href="{{ qs(request, days=d, page=None) }}"{% if days == d %} aria-current="true"{% endif %}>{{ '24 h' if d == 1 else d ~ ' days' }}</a>{% endfor %}</div></div>
+{% endcall %}
+
+<div class="fbar slide" aria-label="Type">
+  <a class="chip{{ ' on' if not typ }}" href="{{ qs(request, type=None, page=None) }}"{% if not typ %} aria-current="true"{% endif %}>All <b>{{ tl.rows|length }}</b></a>
+  {% for t in tl.types %}<a class="chip{{ ' on' if typ == t }}" href="{{ qs(request, type=t, page=None) }}"{% if typ == t %} aria-current="true"{% endif %}>{{ ic(icons.get(t, 'activity'), 's') }} {{ type_labels[t] }} <b>{{ tl.counts[t] }}</b></a>{% endfor %}
+</div>
+{% if tl.triage %}{% set tlinks = {} %}{% for s in ['new', 'investigating', 'resolved', 'false_positive'] %}{% set _ = tlinks.update({s: qs(request, triage=s, page=None)}) %}{% endfor %}
+{{ tri_m.bar(tl.triage, tlinks, tri, qs(request, triage=None, page=None), 'events') }}{% endif %}
+<div class="links-line"><a href="{{ u('/triage') }}">{{ ic('flag', 's') }} Triage queue</a><a href="{{ u('/fixed') }}">{{ ic('check', 's') }} Fixed in the last 90 days</a></div>
+
+<section class="card flush">
+  {% if rows %}
+  {{ tl_rows(rows) }}
+  {% else %}{{ empty('timeline', 'Quiet', 'Nothing recorded for this server in the last ' ~ days ~ ' day' ~ ('' if days == 1 else 's') ~ (' of this type' if typ else '') ~ '.') }}{% endif %}
+</section>
+{{ pager(pg, request, 'entries') }}
+</div>
+{% endblock %}

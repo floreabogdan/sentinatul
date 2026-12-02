@@ -1,0 +1,32 @@
+{#- Shared traffic body (plan 09): t = trafficpages.summary(). Every value is autoescaped; charts are server-side SVG. -#}
+{% from "_m2.html" import ic, sevs, stat %}
+{% from "_soft404.html" import badge %}
+{% macro body(t) %}
+<div class="grid g4 sec-s" data-test="traffic-stats">
+  {{ stat('Requests', '{:,}'.format(t.reqs), 'in this period', '', 'activity') }}
+  {{ stat('Suspicious', '%.1f'|format(t.share) ~ '%', '{:,}'.format(t.suspicious) ~ ' requests', 's3' if t.suspicious else '', 'alert') }}
+  {% if t.not_counted %}{{ stat('Attack hits', 'not counted', 'Answers 200 for any address', 'txt', 'threats') }}{% else %}{{ stat('Attack hits', '{:,}'.format(t.attack_hits), 'requests that match a pattern', 's1' if t.attack_hits else '', 'threats') }}{% endif %}
+  {{ stat('Good bots', '%.1f'|format(t.good_share) ~ '%', 'of address requests', '', 'check') }}
+</div>
+{% if t.soft_sites and not t.not_counted %}<p class="small muted" data-test="soft-sites">Attack hits are not counted for {% for s in t.soft_sites %}<span class="mono">{{ s }}</span>{% if not loop.last %}, {% endif %}{% endfor %}. {{ badge() }}</p>{% endif %}
+<section class="card sec-s"><div class="card-h"><h2>Requests</h2><span class="sub">{% if t.waves %}red bars: scrape-wave hours{% else %}per bar of the period{% endif %}</span></div><div class="chart-x latest">{{ t.chart }}</div></section>
+<section class="card sec-s"><div class="card-h"><h2>Suspicious requests</h2><span class="sub">scored against the dictionary</span></div><div class="chart-x latest">{{ t.chart_susp }}</div></section>
+<div class="grid g2 sec-s">
+  <section class="card flush"><div class="card-h"><h2>Patterns matched</h2></div>
+    {% if t.patterns %}<div class="scroll-x"><table class="t stack"><thead><tr><th>Severity</th><th>Pattern</th><th>Family</th><th class="r">Hits</th><th class="r" title="Requests answered with a 2xx status">Got 2xx</th></tr></thead>
+    <tbody>{% for p in t.patterns %}<tr><td class="lead">{{ sevs(p.severity) }}</td><td class="main mono wrap">{{ p.value }}</td><td class="small nowrap" data-l="Family">{{ p.family }}</td><td class="r num" data-l="Hits">{{ '{:,}'.format(p.hits) }}</td><td class="r num" data-l="Answered 2xx">{{ '{:,}'.format(p.answered) }}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="pad small muted">No dictionary pattern matched in this period.</p>{% endif %}
+  </section>
+  <section class="card flush"><div class="card-h"><h2>Top addresses</h2>{% if t.retention %}<span class="sub">{{ t.retention }}</span>{% endif %}</div>
+    {% if t.addresses %}<div class="scroll-x"><table class="t stack"><thead><tr><th>Address</th><th class="r">Requests</th><th class="r">Max score</th><th>Flags</th></tr></thead>
+    <tbody>{% for a in t.addresses %}<tr><td class="main mono">{% if a.url %}<a href="{{ a.url }}">{{ a.ip }}</a>{% else %}{{ a.ip }}{% endif %}</td><td class="r num" data-l="Requests">{{ '{:,}'.format(a.reqs) }}</td><td class="r num" data-l="Max score">{{ a.score_max }}</td><td>{% for f in a.flags %}<span class="tag">{{ f }}</span> {% endfor %}</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p class="pad small muted">No address rows in this period.</p>{% endif %}
+  </section>
+</div>
+<section class="card flush sec-s"><div class="card-h"><h2>Scrape-wave hours</h2>
+  <span class="sub">a wave: at least {{ t.rule.ips }} addresses in the hour, {{ t.rule.new }}% of them new, {{ t.rule.single }}% with at most 2 requests, more than {{ t.rule.growth }}× the usual requests of that hour, one template or user agent dominating</span></div>
+  {% if t.waves %}<div class="scroll-x"><table class="t stack"><thead><tr><th>Hour (UTC)</th><th class="main">Site</th><th class="r">Addresses</th><th class="r">New</th><th>Top template</th></tr></thead>
+  <tbody>{% for w in t.waves %}<tr><td class="mono small nowrap" data-l="Hour">{{ w.hour }}</td><td class="main wrap">{% if w.site %}<a class="tt" href="{{ w.site_url }}">{{ w.site }}</a>{% else %}<span class="muted">no site name</span>{% endif %}</td><td class="r num" data-l="Addresses">{{ '{:,}'.format(w.ips) }}</td><td class="r num" data-l="New">{{ w.new }}%</td><td class="mono small wrap"{% if w.top_tpl %} data-l="Template"{% endif %}>{{ w.top_tpl or '' }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="pad small muted">No scrape wave in this period.</p>{% endif %}
+</section>
+{% endmacro %}

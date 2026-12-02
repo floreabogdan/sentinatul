@@ -1,0 +1,8 @@
+################################################################
+# abuse.ch SSLBL SSL Certificate Blacklist (SHA1 Fingerprints) #
+################################################################
+#
+# Listingdate,SHA1,Listingreason
+2026-11-26 06:43:06,e3f4ba4c9edce49b6cd05a517115f1c555f35d81,Vidar C&C
+2026-11-25 18:28:00,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,Cobalt Strike C&C
+2026-11-25 18:28:00,not-a-sha1,junk

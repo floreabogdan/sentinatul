@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% set css = ['server', 'project'] %}{% set js = ['server'] %}
+{% from "_m2.html" import ic, cnts, score, empty with context %}
+{% block title %}Projects{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">{{ shell.server.name or shell.server.slug }} · {{ active|length + idle|length }} project{{ '' if (active|length + idle|length) == 1 else 's' }}</div>
+    <h1>Projects</h1>
+    <p class="lead">A project is a directory on the server plus everything that runs from it: its containers and its dependency lockfiles. Worst first.</p>
+  </div>
+  <div class="head-acts"><a class="btn" href="{{ u('/map') }}">{{ ic('map') }} See them on the map</a></div>
+</div>
+
+{% if not active and not idle %}
+<div class="card">{{ empty('projects', 'No projects yet', 'Projects appear here on their own, as soon as the scan finds a folder with containers or a lockfile.') }}</div>
+{% else %}
+<div data-list>
+  <div class="fbar plain">
+    <label class="search"><span class="hidden">Search projects</span>{{ ic('search') }}<input class="inp w260" data-q placeholder="Search name, folder, website" aria-label="Search projects"></label>
+    <button type="button" class="fchip on" data-chip="">All</button>
+    {% set ns = namespace(p1=0) %}{% for a in active %}{% if a.counts[1] %}{% set ns.p1 = ns.p1 + 1 %}{% endif %}{% endfor %}{% set n_p1 = ns.p1 %}
+    {% if n_p1 %}<button type="button" class="fchip" data-chip="p1"><i class="dot bad"></i>Has P1 <span class="n">{{ n_p1 }}</span></button>{% endif %}
+    {% set n_pub = active|selectattr('exposed')|list|length %}
+    {% if n_pub %}<button type="button" class="fchip" data-chip="public">{{ ic('globe') }} Public <span class="n">{{ n_pub }}</span></button>
+    <button type="button" class="fchip" data-chip="internal">{{ ic('lock') }} Internal <span class="n">{{ active|length - n_pub }}</span></button>{% endif %}
+    {% set n_mg = active|selectattr('magento')|list|length %}
+    {% if n_mg %}<button type="button" class="fchip" data-chip="magento">{{ ic('box') }} Magento <span class="n">{{ n_mg }}</span></button>{% endif %}
+    <span class="grow-s"></span>
+    <span class="cnt-t"><b data-count>{{ active|length }}</b> projects · worst first</span>
+  </div>
+
+  <div class="grid g3">
+    {% for a in active %}
+    <a class="card pcard" href="{{ L.project(here, a.key) }}" data-item data-tags="{{ 'p1 ' if a.counts[1] }}{{ 'public' if a.exposed else 'internal' }}{{ ' magento' if a.magento }}">
+      <div class="top-r"><span class="tile {{ 'red' if a.counts[1] else ('org' if a.counts[2] else '') }}">{{ ic('box' if a.containers else 'code') }}</span>
+        <div><div class="nm"><span class="x">{{ a.name }}</span></div><div class="pth mono"{% if a.path %} title="{{ a.path }}"{% endif %}><bdi>{{ a.path or 'no project directory' }}</bdi></div></div>
+        {{ score(a.score, a.level) }}</div>
+      {{ svg.riskbar(a.counts, top) }}{{ cnts(a.counts, true) }}
+      <div class="meta"><span>{{ ic('box', 's') }} {{ a.containers|length }} container{{ '' if a.containers|length == 1 else 's' }}</span><span>{{ ic('code', 's') }} {{ a.lockfiles|length or 'no' }} lockfile{{ '' if a.lockfiles|length == 1 else 's' }}</span><span class="c-ok">{{ ic('fix', 's') }} {{ '{:,}'.format(a.fixable) }} fixable</span></div>
+      <div class="foot">
+        {% if a.exposed %}<span class="chip info"{% if a.vhosts %} title="{{ a.vhosts|join(', ') }}"{% endif %}>{{ ic('globe') }} <span class="x">{{ a.vhosts[0] if a.vhosts else 'public' }}</span>{% if a.vhosts|length > 1 %} <b class="n">+{{ a.vhosts|length - 1 }}</b>{% endif %}</span>{% else %}<span class="chip">{{ ic('lock') }} internal</span>{% endif %}
+        {% if a.magento %}<span class="tag org" title="{{ a.magento }}">{{ 'Mage-OS' if 'mage-os' in a.magento else 'Magento' }} {{ a.magento.split(' ')[-1] }}</span>{% endif %}
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+
+  {% if idle %}
+  <section class="sec card flush" data-group>
+    <div class="card-h"><span class="tile sm">{{ ic('pause', 's') }}</span><h2>Nothing running</h2><span class="sub">{{ idle|length }} director{{ 'y' if idle|length == 1 else 'ies' }} on disk with no container and no lockfile scanned</span></div>
+    {% for a in idle %}
+    <a class="idle-row slim" href="{{ L.project(here, a.key) }}" data-item data-tags="idle">
+      <span class="tile sm">{{ ic('folder', 's') }}</span>
+      <span><b>{{ a.name }}</b><span class="s mono">{{ a.path or '' }}</span></span>
+      <span class="dim">{{ ic('chev-right', 's') }}</span>
+    </a>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <div class="card empty" data-empty>
+    <span class="tile">{{ ic('search') }}</span>
+    <b>No project matches</b>
+    <p>Nothing on {{ shell.server.name or shell.server.slug }} fits this search and filter.</p>
+    <button type="button" class="btn" data-clear>Clear the filter</button>
+  </div>
+</div>
+{% endif %}
+</div>
+{% endblock %}

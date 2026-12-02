@@ -1,0 +1,87 @@
+# Runs behind the shared nginx-proxy (/var/www/utils/nginxProxy) on network "nginx-proxy".
+# The app believes X-Real-IP only from SENTINEL_TRUSTED_PROXIES (default: container proxy-nginx-proxy,
+# resolved by docker DNS on that network); other containers on the network get their own IP. See README.
+# crowdsec: log detection only (no bouncer, nothing is blocked); the app reads its alerts over
+# the private "internal" network.
+services:
+  app:
+    build: .
+    image: redwood/sentinel:local
+    container_name: sentinel
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      VIRTUAL_HOST: ${SENTINEL_HOST:-sentinel.preview.example}
+      VIRTUAL_PORT: "8090"
+      LETSENCRYPT_HOST: ${SENTINEL_HOST:-sentinel.preview.example}
+      LETSENCRYPT_EMAIL: admin@${SENTINEL_HOST:-sentinel.preview.example}
+      SENTINEL_BASE_URL: https://${SENTINEL_HOST:-sentinel.preview.example}
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    networks: [default, internal]
+
+  crowdsec:
+    image: crowdsecurity/crowdsec:v1.8.2-debian
+    container_name: sentinel-crowdsec
+    restart: unless-stopped
+    environment:
+      COLLECTIONS: >-
+        crowdsecurity/linux crowdsecurity/sshd crowdsecurity/nginx crowdsecurity/base-http-scenarios
+        crowdsecurity/http-cve crowdsecurity/whitelist-good-actors crowdsecurity/apache2
+      DISABLE_ONLINE_API: "true"      # no signal sharing, no community blocklist
+      CUSTOM_HOSTNAME: ${CROWDSEC_HOSTNAME:-staging}
+      USE_WAL: "true"
+    volumes:
+      - ./crowdsec/acquis.d:/etc/crowdsec/acquis.d:ro
+      - ./crowdsec/scenarios/magento-admin-bf.yaml:/etc/crowdsec/scenarios/redwood-magento-admin-bf.yaml:ro
+      - ./crowdsec/scenarios/magento-probing.yaml:/etc/crowdsec/scenarios/redwood-magento-probing.yaml:ro
+      - ./crowdsec/parsers/redwood-whitelist.yaml:/etc/crowdsec/parsers/s02-enrich/redwood-whitelist.yaml:ro
+      # logs-part5: logs shipped by the probes of other servers, tagged with their server
+      - ./data/remote-logs:/remote-logs:ro
+      - ./crowdsec/parsers/sentinel-server.yaml:/etc/crowdsec/parsers/s02-enrich/sentinel-server.yaml:ro
+      - ./crowdsec/contexts/sentinel.yaml:/etc/crowdsec/contexts/sentinel.yaml:ro
+      - crowdsec-config:/etc/crowdsec
+      - crowdsec-data:/var/lib/crowdsec/data
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    security_opt: [no-new-privileges:true]
+    mem_limit: 768m
+    networks: [internal, egress]
+
+  # Phase 4: local LLM, CPU only, reachable only from the app over "internal" (no internet).
+  # Off unless COMPOSE_PROFILES=ai; the model file goes to data/models (see README).
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:20db01dc9a92bff54a5b9fe4078caa52be6a0c1fa73859c6449e25b9cb67f998
+    container_name: sentinel-llm
+    profiles: [ai]
+    restart: unless-stopped
+    command: [-m, "/models/${SENTINEL_AI_MODEL:-Qwen3.6-35B-A3B-UD-IQ4_XS.gguf}", --alias, local,
+              --host, 0.0.0.0, --port, "8080", -t, "6", -c, "16384", -np, "1", --reasoning, "off",
+              --temp, "0.6", --top-p, "0.8", --top-k, "20", --no-webui]
+    volumes:
+      - ./data/models:/models:ro
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cpus: 7                 # 6 threads measured fastest on the i5-13500; leaves 13 CPUs to the sites
+    mem_limit: 22g
+    networks: [internal]
+
+volumes:
+  crowdsec-config:
+  crowdsec-data:
+
+networks:
+  default:
+    external: true
+    name: nginx-proxy
+  internal:
+    internal: true          # app <-> crowdsec only, no route out
+  egress: {}                # crowdsec hub downloads (collections) at start

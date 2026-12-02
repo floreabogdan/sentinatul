@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% set css = ['server', 'pages'] %}
+{% from "_m2.html" import ic, stat, cnts, score, empty with context %}
+{% block title %}Inventory{% endblock %}
+{% block content %}
+{% set kicons = {'kernel': 'kernel', 'host': 'host', 'image': 'box', 'lockfile': 'file-text'} %}
+{% set klabels = {'kernel': 'Kernel', 'host': 'Host packages', 'image': 'Images', 'lockfile': 'Lockfiles'} %}
+<div class="sv">
+<div class="head">
+  <div>
+    {% set srvname = shell.server|srvlabel %}<div class="eyebrow">Server · {{ srvname }}{% if meta.hostname and meta.hostname|lower not in srvname|lower %} · {{ meta.hostname }}{% endif %}</div>
+    <h1>Inventory</h1>
+    <p class="lead">Everything the last scan looked at: the kernel, the host packages, every running image and the projects' lockfiles.</p>
+  </div>
+  <div class="head-acts"><a class="btn" href="/software?on={{ here }}" title="Opens the fleet-wide software search">{{ ic('search') }} Search software</a></div>
+</div>
+
+<div class="grid g4" data-test="inventory-stats">
+  {% for k in ['kernel', 'host', 'image', 'lockfile'] %}{% set ts = rows|selectattr('kind', 'eq', k)|list %}
+  {{ stat(klabels[k], ts|length, '{:,}'.format(ts|sum(attribute='pkg_count') or 0) ~ ' packages · ' ~ ts|selectattr('error')|list|length ~ ' failed', 's1' if ts|selectattr('error')|list else '', kicons[k], '#t-' ~ k) }}
+  {% endfor %}
+</div>
+
+<div class="sec" data-tabs>
+  <div class="tabs" role="tablist">
+    <button type="button" class="on" data-tab="targets" role="tab" aria-selected="true">{{ ic('inventory') }} Scanned <span class="n">{{ rows|length }}</span></button>
+    {% if meta.containers %}<button type="button" data-tab="containers" role="tab">{{ ic('box') }} Running containers <span class="n">{{ meta.containers|length }}</span></button>{% endif %}
+    {% if meta.projects %}<button type="button" data-tab="dirs" role="tab">{{ ic('folder') }} Project directories <span class="n">{{ meta.projects|length }}</span></button>{% endif %}
+  </div>
+
+  <div class="panel on" data-panel="targets">
+    <section class="card flush">
+      {% if rows %}
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th class="main">Target</th><th>Project</th><th class="hide-m">OS</th><th class="r">Packages</th><th>Risk</th><th>Open</th></tr></thead>
+        <tbody>
+        {% set ns = namespace(kind='') %}
+        {% for t in rows %}
+        {% if t.kind != ns.kind %}{% set ns.kind = t.kind %}<tr class="grp" id="t-{{ t.kind }}"><td colspan="6">{{ ic(kicons.get(t.kind, 'inventory'), 's') }} {{ klabels.get(t.kind, t.kind) }}</td></tr>{% endif %}
+        {% set h = homes.get(t.id) %}{% set to = L.container(here, h[0], h[1]) if h else L.target(here, t.id) %}
+        <tr class="link" data-href="{{ to }}">
+          <td class="main"><a class="tt" href="{{ to }}">{{ t.name }}</a>{% if t.error %} <span class="tag kev" title="{{ t.error }}">scan failed</span>{% endif %}</td>
+          <td class="inv-proj" data-l="Project">{% if t.area %}<a href="{{ L.project(here, t.area.key) }}">{{ t.area.name }}</a>{% else %}<span class="dim">–</span>{% endif %}</td>
+          <td class="small hide-m inv-os">{{ t.os or '' }}{% if t.eosl %} <span class="tag kev">EOL</span>{% endif %}</td>
+          <td class="r mono small" data-l="Packages">{{ '{:,}'.format(t.pkg_count) if t.pkg_count else '' }}</td>
+          <td data-l="Risk"><span class="rpill {{ {'p1': 'hi', 'p2': 'mid', 'p3': 'lo'}.get(t.level, '') }}">{{ '{:,}'.format(t.score|round|int) if t.score else '0' }}</span></td>
+          <td class="nowrap">{{ cnts(t.counts) }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}{{ empty('inventory', 'Nothing scanned yet', 'The first report of this server has not arrived.') }}{% endif %}
+    </section>
+  </div>
+
+  {% if meta.containers %}
+  <div class="panel" data-panel="containers">
+    <section class="card flush">
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th class="main">Name</th><th>Project</th><th class="hide-m">Image</th><th>Status</th><th class="hide-m">Published ports</th></tr></thead>
+        <tbody>{% for c in meta.containers|sort(attribute='name') %}{% set ca = area_of_container.get(c.name) %}
+          <tr><td class="main">{% if ca %}<a href="{{ L.container(here, ca.key, c.name) }}"><b>{{ c.name }}</b></a>{% else %}<b>{{ c.name }}</b>{% endif %}{% if c.virtual_host %}<span class="sub">{% if c.virtual_host in sites %}<a href="{{ L.site(here, c.virtual_host) }}">{{ c.virtual_host }}</a>{% else %}{{ c.virtual_host }}{% endif %}</span>{% endif %}</td>
+            <td class="inv-proj" data-l="Project">{% if ca %}<a href="{{ L.project(here, ca.key) }}">{{ ca.name }}</a>{% else %}<span class="dim">–</span>{% endif %}</td>
+            <td class="small clip hide-m">{% if c.image %}<a class="mono" href="{{ L.image(here, c.image) }}">{{ c.image }}</a>{% endif %}</td><td class="small muted nowrap" data-l="Status">{{ c.status }}</td><td class="mono small hide-m inv-ports">{{ c.ports or '–' }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </section>
+  </div>
+  {% endif %}
+
+  {% if meta.projects %}
+  <div class="panel" data-panel="dirs">
+    <section class="card flush">
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>Project</th><th class="main">Path</th><th>Magento</th><th class="hide-m">Lockfiles</th></tr></thead>
+        <tbody>{% for p in meta.projects %}{% set pa = area_by_name.get(p.name) %}
+          <tr><td class="first">{% if pa %}<a href="{{ L.project(here, pa.key) }}"><b>{{ p.name }}</b></a>{% else %}<b>{{ p.name }}</b>{% endif %}</td><td class="mono small main">{% if pa %}<a href="{{ L.project(here, pa.key) }}">{{ p.path }}</a>{% else %}{{ p.path }}{% endif %}</td><td class="small nowrap" data-l="Magento">{{ p.magento or '' }}</td>
+            <td class="small hide-m inv-lock">{% for lf in p.lockfiles %}{% set short = lf|replace(p.path ~ '/', '') %}{% if lock_tid.get(lf) %}<a href="{{ L.target(here, lock_tid[lf]) }}">{{ short }}</a>{% else %}{{ short }}{% endif %}{% if not loop.last %}, {% endif %}{% else %}–{% endfor %}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </section>
+  </div>
+  {% endif %}
+</div>
+</div>
+{% endblock %}

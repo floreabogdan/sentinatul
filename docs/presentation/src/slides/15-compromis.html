@@ -1,0 +1,47 @@
+<section class="slide" data-chapter="Configurare" data-flow="colectare">
+  <div class="kicker">dacă cineva a intrat deja</div>
+  <h2>Semne de spargere și semne de boală</h2>
+  <div class="cards twin" style="--cols:2">
+    <div class="card frag" style="--card-accent: var(--p1)">
+      <h3><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.6-3.4 8.2-8 9-4.6-.8-8-4.4-8-9V6z"/><path d="M9 9l6 6M15 9l-6 6"/></svg> Spargere</h3>
+      <ul>
+        <li>fișiere PHP ascunse în folderele de imagini și upload</li>
+        <li>scripturi care fură date de card din pagini</li>
+        <li>sarcini programate și servicii noi, puse „să revină”</li>
+        <li>terminale pornite din PHP sau nginx, mineri de criptomonede</li>
+        <li>fișiere de sistem modificate (sshd, sudo, biblioteci)</li>
+      </ul>
+    </div>
+    <div class="card frag" style="--card-accent: var(--p2)">
+      <h3><svg class="ico" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg> Sănătate</h3>
+      <ul>
+        <li>containere care repornesc în buclă</li>
+        <li>procese oprite pentru că nu mai e memorie</li>
+        <li>backup lipsă sau brusc mult mai mic</li>
+        <li>disc care se umple în mai puțin de 7 zile</li>
+        <li>o protecție care mergea și s-a oprit (firewall, fail2ban)</li>
+      </ul>
+    </div>
+  </div>
+  <p class="foot frag">Sentinel nu repară nimic singur aici: <span class="accent">ridică steagul și explică</span>.</p>
+  <aside class="details">
+    <h3>Semnele de compromitere (sonda 1.4+, pornite din Settings › Collection)</h3>
+    <ul>
+      <li>Zone: crontab, persistență, sistem, procese, rețea, webroot, /tmp, login-uri, baza Magento (layout updates, widget-uri, șabloane de mail, iframe-uri, integrări noi cu acces total), JavaScript, integritate.</li>
+      <li>1.8.0: PHP ofuscat, PHP care nu e punct de intrare în pub/ = high, executabil cu nume de imagine în upload = high, verificare săptămânală a fișierelor de sistem (dpkg md5sums), SUID/SGID, procese (shell din php-fpm/nginx, reverse shell, mineri). 1.7.0: tag PHP în pub/media/custom_options = high (PolyShell).</li>
+      <li>Amprente (sha256) ale fișierelor web noi sau schimbate, max. 5000 pe trimitere; un fișier confirmat „rău” devine critic pe orice server cu același conținut.</li>
+      <li>Reguli YARA opționale (signature-base, bartblaze): potrivire = eveniment critic, fără acțiune.</li>
+      <li>Sonda doar citește, cu limite de timp și de fișiere; env.php e doar „amprentat”, nu trimis.</li>
+      <li>Notă: în copia din {{snapshot_date}} niciun server nu are încă indicatorii porniți, de aceea nu e o captură aici.</li>
+    </ul>
+    <cite>sentinel/indicators.py:26-32, :554-568 · probe/indicators.py:1-11 · probe/CHANGELOG.md (1.7.0, 1.8.0) · sentinel/yarascan.py:25-28</cite>
+    <h3>Sănătate: pragurile</h3>
+    <ul>
+      <li>Container „restarting” sau numărul de reporniri crește: eveniment medium. Procese oprite de lipsa memoriei (OOM): medium.</li>
+      <li>Backup: cel mai nou mai vechi de 26 de ore sau sub jumătate din mediana pe 7 zile. Disc: sub 10% liber sau plin în 7 zile. Ceas decalat peste 60 s.</li>
+      <li>O protecție care mergea și s-a oprit: un eveniment high. Sonda tăcută de peste 26 de ore: lumină roșie.</li>
+      <li>Evenimentele din ±30 de minute de la un deploy primesc eticheta „during deploy”.</li>
+    </ul>
+    <cite>sentinel/health.py:20-34, :243-260 · sentinel/deploys.py:11</cite>
+  </aside>
+</section>

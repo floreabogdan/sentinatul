@@ -1,0 +1,9 @@
+[Unit]
+Description=Sentinel probe updater: the 1 hour watchdog of a new release (and any missed hand-over)
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,45 @@
+<section class="slide" data-chapter="Mailuri" data-flow="actiune">
+  <div class="kicker">cine primește ce</div>
+  <h2>Cinci tipuri de mail, fiecare alege</h2>
+  <table class="kinds">
+    <thead><tr><th>Tip</th><th>Ce conține</th><th>Developer nou</th></tr></thead>
+    <tbody>
+      <tr class="frag" data-step="1"><td><span class="pill p1">Urgente</span></td><td>exploatat în lume, atacat acum, evenimente critice și high</td><td class="on">da</td></tr>
+      <tr class="frag" data-step="1"><td><span class="pill p2">Alte alerte</span></td><td>evenimente medium: port nou, container în buclă, certificat</td><td class="off">nu</td></tr>
+      <tr class="frag" data-step="2"><td><span class="pill p3">Rezumat</span></td><td>ce e nou și urgent, cu un rezumat AI în română</td><td class="on">săptămânal</td></tr>
+      <tr class="frag" data-step="2"><td><span class="pill p4">Aprobări</span></td><td>acțiuni care așteaptă aprobare</td><td class="off">nu</td></tr>
+      <tr class="frag" data-step="2"><td><span class="pill p4">Proiecte</span></td><td>luni la 08:00: proiectele tale ale căror cifre s-au schimbat</td><td class="on">da</td></tr>
+    </tbody>
+  </table>
+  <p class="foot frag" data-step="3">Fiecare primește mailuri doar despre serverele și proiectele lui. <span class="accent">Fereastra de mentenanță</span> oprește temporar alertele, dar nu pe cele critice.</p>
+  <aside class="details">
+    <h3>Implicit</h3>
+    <ul>
+      <li>Urgente: da; alte alerte: da; rezumat: zilnic; aprobări: da; raportul de proiecte: da.</li>
+      <li>Developer nou: urgente da, alte alerte nu, rezumat săptămânal, aprobări nu (le poate porni din setările lui), raportul de proiecte da.</li>
+      <li>Raportul de proiecte (nou în 2.0): un rând pe proiect, doar pentru proiectele pe care le urmărești și doar dacă cifrele s-au schimbat săptămâna trecută.</li>
+      <li>Setările personale: „My mail alerts”; pe server: tab-ul Notifications.</li>
+    </ul>
+    <cite>sentinel/mailkinds.py:14-26 · sentinel/projreports.py:479-556 · sentinel/routes/members.py:318</cite>
+    <h3>Ca să nu devină spam</h3>
+    <ul>
+      <li>Evenimentele se adună, pe server: critic imediat, high la 5 minute. Cele medium pleacă odată cu următorul mail urgent sau singure, cel mult o dată pe zi. Low nu se trimite niciodată pe mail.</li>
+      <li>Plafon: 30 de mailuri imediate pe zi (evenimente și reamintiri), 900 de mailuri pe lună în total. Evenimentele critice și aprobările nu sunt reținute niciodată.</li>
+      <li>Tipurile de eveniment puse pe „mute” nu se trimit.</li>
+      <li>Fereastra de mentenanță: max. 24 de ore, cu motiv; ține medium și high, critice și aprobările pleacă oricum.</li>
+    </ul>
+    <cite>sentinel/mailer.py:502-504, :569-576 · sentinel/config.py:36-37 · sentinel/maintenance.py:18</cite>
+    <h3>Reamintiri</h3>
+    <ul>
+      <li>O aprobare care așteaptă 4 ore: mail la aprobatori (max. 1 pe oră); 12 ore: la owner.</li>
+      <li>Un eveniment critic neconfirmat: o reamintire după 30 de minute (doar evenimente din ultimele 6 ore).</li>
+    </ul>
+    <cite>sentinel/nudges.py:1-10, :28-31</cite>
+    <h3>Alte mailuri</h3>
+    <p>Invitații, login de pe o rețea nouă (cu butonul „This wasn't me”), cereri de acces, ciclul de viață al serverelor (doar owner), raportul lunar (zilele 1–3, cu un paragraf AI etichetat, în engleză). Mailurile au text + HTML și nu încarcă nimic din internet.</p>
+    <cite>sentinel/mailer.py:294-410 · sentinel/loginips.py:21 · sentinel/report.py:27, :326</cite>
+    <h3>Fără mail: pagina Today</h3>
+    <p>„Waiting for you”: ce așteaptă o decizie de la tine, pe toate serverele; un lucru se poate amâna o zi sau o săptămână ori marca rezolvat.</p>
+    <cite>sentinel/web.py:698 · sentinel/inbox.py:18</cite>
+  </aside>
+</section>

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% set css = ['server'] %}
+{% from "_m2.html" import ic, stat, cnts, score, empty, vtable, expo with context %}
+{% block title %}{{ layer.title }}{% endblock %}
+{% block crumbs %}<a href="{{ u('/targets') }}">Inventory</a><b>{{ layer.title }}</b>{% endblock %}
+{% set c = layer.counts %}
+{% block content %}
+<div class="sv lay">
+<div class="head">
+  <div>
+    <div class="eyebrow">Layer · {{ shell.server|srvlabel }}</div>
+    <h1><span class="tile">{{ ic(icon) }}</span> {{ layer.title }}</h1>
+    <p class="lead">{% if layer.kind == 'kernel' and kernel %}Running <span class="mono">{{ kernel }}</span>{% if kernel_info.reboot_required %} · <span class="c-p2">a newer kernel is installed and waits for a reboot</span>{% endif %}.{% else %}{{ layer.desc|capitalize }}.{% endif %} {{ how }}</p>
+  </div>
+  <div class="head-acts">
+    <a class="btn" href="{{ u('/findings?kind=' ~ layer.kind ~ '&p=3') }}">{{ ic('vulns') }} All its vulnerabilities</a>
+    {% if plan and plan.remedies %}<a class="btn primary" href="{{ u('/fixplan') }}">{{ ic('fix') }} Fix plan</a>{% endif %}
+  </div>
+</div>
+
+<nav class="lay-nav" aria-label="Layers">{% for l in layers %}<a class="{{ 'on' if l.kind == layer.kind }}" href="{{ L.layer(here, l.kind) }}"{% if l.kind == layer.kind %} aria-current="page"{% endif %}>{{ ic({'kernel': 'kernel', 'host': 'host', 'image': 'box', 'lockfile': 'code'}[l.kind], 's') }}<span>{{ l.title }}</span><b class="lv-{{ l.level }}">{{ '{:,}'.format(l.score|int) if l.targets else '–' }}</b></a>{% endfor %}</nav>
+
+{% if not layer.targets %}
+<section class="card">{{ empty(icon, 'Nothing scanned in this layer', 'The last scan found no ' ~ {'kernel': 'kernel', 'host': 'host package list', 'image': 'running image', 'lockfile': 'lockfile'}[layer.kind] ~ ' on this server' ~ '.', u('/targets'), 'Open the inventory') }}</section>
+{% else %}
+<div class="grid g4">
+  <div class="card stat {{ {'p1': 's1', 'p2': 's2'}.get(layer.level, 'sok' if layer.level == 'ok' else '') }}"><span class="k">{{ ic('gauge', 's') }}Risk in this layer</span>
+    <div class="v">{{ '{:,}'.format(layer.score|int) }}</div><div class="d">{{ '%.0f'|format(share) }}% of the server's risk</div>{{ svg.meter(share, 'hot' if share >= 50 else '') }}</div>
+  {{ stat('Urgent', '{:,}'.format(c[1] + c[2]), '{:,}'.format(c[1]) ~ ' P1 · ' ~ '{:,}'.format(c[2]) ~ ' P2', 's1' if c[1] else ('s2' if c[2] else 'sok'), 'f-flame', u('/findings?kind=' ~ layer.kind ~ '&p=2')) }}
+  {{ stat('Can be fixed now', '{:,}'.format(layer.fixable), 'vulnerabilities with a fixed version · ' ~ ('{:,}'.format(plan.remedies|length) if plan else '0') ~ ' updates', 'sok' if layer.fixable else '', 'fix', '#clear') }}
+  {{ stat({'kernel': 'Kernels', 'host': 'Hosts', 'image': 'Images', 'lockfile': 'Lockfiles'}[layer.kind], '{:,}'.format(layer.targets), '{:,}'.format(rows|sum(attribute='pkg_count') or 0) ~ ' packages scanned', '', icon, '#targets') }}
+</div>
+
+<div class="grid g-main mt top">
+  <section class="card" id="clear">
+    <div class="card-h"><span class="tile sm grn">{{ ic('fix', 's') }}</span><h2>What clears the most</h2><span class="sub">the first updates of the fix plan in this layer</span></div>
+    {% if plan and plan.remedies %}
+    <div class="feed ev lay-fix">
+      {% for r in plan.remedies[:6] %}
+      <a class="feed-i" href="{{ L.remedy(here, r.rid) }}"><span class="tile sm {{ 'red' if r.by_prio[1] else ('org' if r.by_prio[2] else '') }}">{{ ic(icon, 's') }}</span>
+        <div class="t"><b>{{ r.action }}</b><div class="small muted">{% if r.kev %}<span class="c-p1">{{ ic('f-flame', 's') }} exploited in the wild · </span>{% endif %}{{ r.pkgs|length }} package{{ '' if r.pkgs|length == 1 else 's' }} · {{ '{:,}'.format(r.cves) }} CVE{{ '' if r.cves == 1 else 's' }}{% if r.effort %} · {{ r.effort }} update{% endif %}</div></div>
+        <span class="w">{% if r.by_prio[1] %}<span class="c-p1">{{ r.by_prio[1] }} P1</span>{% elif r.by_prio[2] %}<span class="c-p2">{{ r.by_prio[2] }} P2</span>{% else %}{{ r.by_prio[3] }} P3{% endif %}</span></a>
+      {% endfor %}
+    </div>
+    {% if plan.remedies|length > 6 %}<div class="list-foot"><span>6 of {{ '{:,}'.format(plan.remedies|length) }} updates</span><a class="right" href="{{ u('/fixplan') }}">The whole fix plan {{ ic('arrow', 's') }}</a></div>{% endif %}
+    {% else %}{{ empty('check', 'Nothing to update', 'No open vulnerability of this layer has a fixed version yet.') }}{% endif %}
+  </section>
+  <div class="stack">
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('activity', 's') }}</span><h2>Risk trend</h2><span class="sub">per scan</span>
+        {% if trend|length > 1 %}{% set d = (trend[-1].score - trend[0].score)|int %}<span class="delta {{ 'down' if d <= 0 else 'up' }} right">{{ ic('down' if d <= 0 else 'up', 's') }}{{ '{:+,}'.format(d) }}</span>{% endif %}</div>
+      {% if trend|length > 1 %}{{ svg.score_trend(trend) }}{% else %}<p class="muted small">The trend appears after the second scan.</p>{% endif %}
+    </section>
+    <section class="card">
+      <div class="card-h"><span class="tile sm org">{{ ic('help', 's') }}</span><h2>How this layer gets fixed</h2></div>
+      <p class="lay-how">{{ how }}</p>
+      <p class="small muted">Usually done by {{ who }}.</p>
+    </section>
+  </div>
+</div>
+
+<section class="card flush mt" id="targets">
+  <div class="card-h"><h2>{{ {'kernel': 'Kernel', 'host': 'Host', 'image': 'Images', 'lockfile': 'Lockfiles'}[layer.kind] }}</h2><span class="sub">{% if n_rows > rows|length %}the {{ rows|length }} riskiest of {{ n_rows }}{% else %}{{ n_rows }}, riskiest first{% endif %}</span><a class="more" href="{{ u('/targets') }}#t-{{ layer.kind }}">Inventory {{ ic('arrow', 's') }}</a></div>
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th class="main">Target</th><th>Project</th><th class="hide-m">OS</th><th class="r">Packages</th><th>Risk</th><th>Open</th></tr></thead>
+    <tbody>
+    {% for t in rows %}{% set hm = homes.get(t.id) %}{% set to = L.container(here, hm[0], hm[1]) if hm else L.target(here, t.id) %}
+    <tr class="link" data-href="{{ to }}">
+      <td class="main"><a class="tt" href="{{ to }}">{{ t.name }}</a>{% if t.error %} <span class="tag kev" title="{{ t.error }}">scan failed</span>{% endif %}</td>
+      <td data-l="Project">{% if t.area %}<a href="{{ L.project(here, t.area.key) }}">{{ t.area.name }}</a>{% else %}<span class="dim">–</span>{% endif %}</td>
+      <td class="small hide-m">{{ t.os or '' }}{% if t.eosl %} <span class="tag kev">EOL</span>{% endif %}</td>
+      <td class="r mono small" data-l="Packages">{{ '{:,}'.format(t.pkg_count) if t.pkg_count else '' }}</td>
+      <td data-l="Risk"><span class="rpill {{ {'p1': 'hi', 'p2': 'mid', 'p3': 'lo'}.get(t.level, '') }}">{{ '{:,}'.format(t.score|round|int) if t.score else '0' }}</span></td>
+      <td class="nowrap">{{ cnts(t.counts) }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card flush mt">
+  <div class="card-h"><h2>Fix first in this layer</h2><span class="sub">P1 and P2, most likely to be exploited first</span><a class="more" href="{{ u('/findings?kind=' ~ layer.kind ~ '&p=2') }}">All urgent {{ ic('arrow', 's') }}</a></div>
+  {{ vtable(urgent, empty='No P1/P2 vulnerabilities in this layer.', compact=true) }}
+</section>
+{% endif %}
+</div>
+{% endblock %}

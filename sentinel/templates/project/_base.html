@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch', 'project'] %}{% set js = ['server'] %}
+{% from "_m2.html" import ic with context %}
+{% block title %}{{ a.name }}{% if tab.id %} · {{ tab.label }}{% endif %}{% endblock %}
+{% block crumbs %}<a href="{{ u('/projects') }}">Projects</a>{% if tab.id %}<a href="{{ L.project(slug, key) }}">{{ a.name }}</a><b>{{ tab.label }}</b>{% else %}<b>{{ a.name }}</b>{% endif %}{% endblock %}
+{% block content %}
+<div class="sv">
+{% block head %}
+<div class="head">
+  <div>
+    <div class="eyebrow">Project · {{ shell.server|srvlabel }}{% if a.workloads and rank %} · #{{ rank }} of {{ n_areas }} by risk{% endif %}</div>
+    <h1>{{ a.name }}{% if a.exposed %} <span class="tag pub">public</span>{% endif %}</h1>
+    {% include "_verdict.html" %}
+    <p class="lead mono small">{{ a.path or 'no project directory' }}</p>
+  </div>
+  <div class="head-acts">
+    {% if a.tids %}<a class="btn" href="{{ u('/findings?area=' ~ a.key ~ '&p=3') }}">{{ ic('vulns') }} All vulnerabilities</a>{% endif %}
+    <a class="btn primary" href="{{ L.project(slug, key, 'fix') }}">{{ ic('fix') }} What to update</a>
+  </div>
+</div>
+{% endblock %}
+{% block notes %}
+{% if ind and ind.rows %}
+<div class="note {{ 'bad' if ind.counts.high else 'warn' }} sec">{{ ic('alert', 's') }} The probe found {{ ind.rows|length }} sign{{ 's' if ind.rows|length != 1 }} of compromise in this project{% if ind.counts.high %} ({{ ind.counts.high }} high){% endif %}. <a href="{{ u('/host/indicators?project=' ~ a.key) }}">Look at them</a></div>
+{% endif %}
+{% if exp and exp.rows %}
+{% set exp_hi = exp.counts.critical + exp.counts.high %}<div class="note {{ 'bad' if exp_hi else 'warn' }} sec" data-test="exp-note">{{ ic('globe', 's') }} Seen from the internet: {{ exp.rows|length }} exposure finding{{ 's' if exp.rows|length != 1 }} on this project's sites{% if exp_hi %} ({{ exp_hi }} high or critical){% endif %}. <a href="{{ u('/host/exposure?project=' ~ a.key) }}">Look at the evidence</a></div>
+{% endif %}
+{% endblock %}
+{% block tabbar %}
+<nav class="tabs hub" data-test="hub-tabs" data-hub-base="{{ L.project(slug, key) }}" aria-label="Project sections">
+{%- for e in bar %}
+{%- if e.id == 'more' %}
+<details class="tab-more{{ ' pin' if e.active }}" data-test="hub-more"{% if e.active %} open{% endif %}><summary{% if e.active %} class="on"{% endif %}>{{ ic(e.icon) }} {{ e.label }}{% if e.badge %} <span class="n">{{ e.badge }}</span>{% endif %}</summary>
+<div class="tab-more-menu">{% for k in e.children %}<a href="{{ k.url }}"{% if k.active %} class="on" aria-current="page"{% endif %}>{{ ic(k.icon) }} {{ k.label }}{% if k.badge %} <span class="n">{{ k.badge }}</span>{% endif %}</a>{% endfor %}</div></details>
+{%- else %}
+<a href="{{ e.url }}"{% if e.id == tab.id %} class="on" aria-current="page"{% elif e.active %} class="on"{% endif %}>{{ ic(e.icon) }} {{ e.label }}{% if e.badge %} <span class="n{{ ' hot' if e.id == 'fix' and urgent }}">{{ e.badge }}</span>{% endif %}</a>
+{%- endif %}
+{%- endfor %}
+</nav>
+{% if sub %}<nav class="tabs sub hub-sub" data-test="hub-sub" aria-label="{{ sub.label }}">{% for k in [sub] + sub.children %}<a href="{{ k.url }}"{% if k.id == tab.id %} class="on" aria-current="page"{% endif %}>{{ ic(k.icon) }} {{ k.label }}{% if not loop.first and k.badge %} <span class="n">{{ k.badge }}</span>{% endif %}</a>{% endfor %}</nav>{% endif %}
+{% endblock %}
+{% block tab %}{% endblock %}
+</div>
+{% endblock %}

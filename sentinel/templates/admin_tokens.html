@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "_otp.html" import otp with context %}
+{#- /admin/tokens (plan 10): owner-only API tokens; a new token is shown once, on this answer page only. Autoescaped. -#}
+{% block title %}API tokens{% endblock %}
+{% block content %}
+<div class="sv adm">
+<div class="head">
+  <div><div class="eyebrow">Administration</div><h1>API tokens</h1>
+    <p class="lead">Tokens for the laptop agents (links and fix orders). A links or fix token works only while its maker is an owner; a read token reads what its maker may see (it is for an AI agent, see docs/runbooks/mcp-agent.md); every call it makes is audited as <span class="mono">api:&lt;name&gt;</span>.</p></div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('x' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+{% if error %}<div class="note bad sec-s">{{ ic('x') }}<div>{{ error }}</div></div>{% endif %}
+{% if new_token %}
+<div class="note ok sec-s">{{ ic('key') }}<div><b>Copy this token now. Sentinel shows it only once.</b><br>
+  <code data-test="new-token">{{ new_token }}</code>
+  <button class="btn ghost sm" type="button" data-copy="{{ new_token }}" title="Copy">{{ ic('copy', 's') }} Copy</button></div></div>
+{% endif %}
+
+<section class="card flush sec-s" id="tokens"><div class="card-h"><h2>Tokens</h2><span class="sub">{{ tokens|length }} token(s)</span></div>
+{% if tokens %}
+  <div class="scroll-x"><table class="tbl stack adm-tok">
+    <thead><tr><th>Name</th><th>Scopes</th><th>Created</th><th>Last used</th><th>Expires</th><th>State</th><th></th></tr></thead>
+    <tbody>{% for t in tokens %}<tr>
+      <td class="main"><b>{{ t.name }}</b>{% if t.username %} <span class="sub">{{ t.username }}</span>{% endif %}</td>
+      <td data-l="Scopes">{% for sc in t.scopes %}<span class="tag">{{ sc }}</span> {% endfor %}</td>
+      <td class="mono small nowrap" data-l="Created" title="{{ t.created_at }}">{{ (t.created_at or '')[:16]|replace('T', ' ') }}</td>
+      <td class="mono small nowrap" data-l="Last used" title="{{ t.last_used_at or '' }}">{{ (t.last_used_at or '–')[:16]|replace('T', ' ') }}</td>
+      <td class="mono small nowrap" data-l="Expires" title="{{ t.expires_at }}">{{ (t.expires_at or '')[:16]|replace('T', ' ') }}</td>
+      <td data-l="State">{% if t.live %}<span class="tag ok">live</span>{% elif t.revoked_at %}<span class="tag">revoked</span>{% else %}<span class="tag">expired</span>{% endif %}</td>
+      <td class="adm-acts">{% if t.live %}<form method="post" action="/admin/tokens/{{ t.id }}/revoke"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn ghost sm" type="submit" title="Revoke">{{ ic('trash', 's') }} Revoke</button></form>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+{% else %}
+  {{ empty('key', 'No tokens yet', 'Make one below for the links agent or the fix-orders agent.') }}
+{% endif %}
+</section>
+
+<section class="card sec-s" id="new"><div class="card-h"><h2>New token</h2></div>
+  <form method="post" action="/admin/tokens" class="adm-newtok">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="frow c2">
+      <label class="field" for="tok-name">Name<input id="tok-name" class="inp" type="text" name="name" maxlength="40" required placeholder="links agent"><span class="hint">shows in the audit log as <span class="mono">api:&lt;name&gt;</span></span></label>
+      <label class="field" for="tok-days">Expires after (days)<input id="tok-days" class="inp" type="number" name="days" min="1" max="{{ max_days }}" value="{{ default_days }}"><span class="hint">at most {{ max_days }} days</span></label>
+    </div>
+    <fieldset class="adm-scopes"><legend>Scopes</legend>
+      {% for sc in scopes %}<label class="chip ck"><input type="checkbox" name="scopes" value="{{ sc }}"{% if sc != 'read' %} checked{% endif %}> {{ sc }}</label>{% endfor %}</fieldset>
+    <div class="adm-newtok-f">{{ otp() }} <button class="btn primary" type="submit">{{ ic('key', 's') }} Make token</button></div>
+  </form>
+</section>
+</div>
+{% endblock %}

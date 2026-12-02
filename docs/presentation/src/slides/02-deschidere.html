@@ -1,0 +1,22 @@
+<section class="slide opening" data-chapter="Deschidere">
+  <div class="kicker">mai puțin de 7 zile · un singur server</div>
+  <div class="big-number" data-count>{{rs_attack_ips_all}}</div>
+  <p class="lead">de <dfn data-term="ip">adrese IP</dfn> au căutat o ușă deschisă pe serverul nostru de staging: <b>{{rs_alerts_all}}</b> de alerte de atac și scanare.</p>
+  <p class="then frag">Înainte de Sentinel nu le vedea nimeni.</p>
+  <p class="stamp">date reale · {{rs_name}} · {{snapshot_date}}</p>
+  <aside class="details">
+    <h3>Ce numără cifra</h3>
+    <p>Adresele IP distincte care au declanșat cel puțin o alertă <dfn data-term="crowdsec">CrowdSec</dfn> pe {{rs_name}} de când a început colectarea (23 noiembrie seara) până la copia bazei de date, adică mai puțin de 7 zile: scanări, căutări de fișiere sensibile, încercări de parole pe SSH, sonde specifice Magento.</p>
+    <cite>docs/presentation/scripts/extract_data.py · tabela cs_alerts</cite>
+    <h3>Pe toate serverele</h3>
+    <p>În aceeași perioadă: <b>{{fleet_attack_ips_all}}</b> de adrese IP distincte și <b>{{fleet_alerts_all}}</b> de alerte pe cele două servere care trimit deja alerte CrowdSec (al doilea abia din 26 noiembrie).</p>
+    <h3>Doar ultimele 24 de ore</h3>
+    <p><b>{{rs_attack_ips_24h}}</b> de adrese pe {{rs_name}}, <b>{{fleet_attack_ips_24h}}</b> pe ambele servere.</p>
+    <h3>Ce nu înseamnă</h3>
+    <ul>
+      <li>Nu înseamnă că au intrat. Sentinel le detectează; nu blochează nimic singur.</li>
+      <li>Blocarea unui IP e o acțiune separată, cu aprobarea unui manager (capitolul „Ce facem”).</li>
+    </ul>
+    <cite>sentinel/threats.py:284 (stats: aceeași numărătoare pe zile)</cite>
+  </aside>
+</section>

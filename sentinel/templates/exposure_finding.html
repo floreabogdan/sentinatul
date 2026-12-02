@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, events_feed with context %}
+{#- One exposure finding with its evidence. Context: f (row + ev = evidence dict), area (project key or None),
+    what (why it matters), events (exposure events of this finding), host (may see the whole server page),
+    can_recheck (owner/manager, finding open), storefront (a script/form host finding: link to the site page). -#}
+{% block title %}{{ f.title }}{% endblock %}
+{% set back = '/host/exposure' ~ ('?project=' ~ area if area and not host else '') %}
+{% block crumbs %}<a href="{{ u(back) }}">Exposure</a><b>{{ f.site }}</b>{% endblock %}
+{% block content %}
+{% set ev = f.ev %}
+<div class="sv">
+<a class="backlink" href="{{ u(back) }}">{{ ic('arrow-left', 's') }} Seen from the internet</a>
+<div class="head">
+  <div>
+    <div class="eyebrow">Exposure check · {{ f.site }}{% if area %} · project {{ area }}{% endif %}</div>
+    <h1>{{ f.title }}</h1>
+    <p class="lead"><span class="sev {{ f.severity }}">{{ f.severity }}</span>
+      {% if f.resolved_at %}<span class="chip good">fixed {{ f.resolved_at[:16]|replace('T', ' ') }} UTC</span>{% else %}<span class="chip bad">open</span>{% endif %}
+      {{ f.detail }}</p>
+    {% if f.recheck_result == 'fixed' and f.rechecked_at %}<p class="small" data-test="exp-verified"><span class="chip good">verified fixed at {{ f.rechecked_at[11:16] }}</span> <span class="muted">{{ f.rechecked_at[:10] }} UTC, by a re-check</span></p>
+    {% elif f.recheck_result and f.rechecked_at %}<p class="small muted" data-test="exp-rechecked">Re-checked {{ f.rechecked_at[:16]|replace('T', ' ') }} UTC: {{ 'still open' if f.recheck_result == 'open' else 'the target did not answer' }}.</p>{% endif %}
+  </div>
+  {% if can_recheck %}
+  <form class="head-acts" method="post" action="{{ u('/host/exposure/' ~ f.id ~ '/recheck') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn" type="submit">{{ ic('refresh', 's') }} Re-check this finding now</button>
+  </form>
+  {% endif %}
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec">{{ flash.msg }}</div>{% endif %}
+
+<div class="grid g-main">
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('help', 's') }}</span><h2>Why it matters and what to do</h2></div>
+    <p>{{ what or 'Something a scanner on the internet can see.' }}</p>
+    <dl class="kv">
+      <dt>First seen</dt><dd>{{ f.first_seen[:16]|replace('T', ' ') }} UTC</dd>
+      <dt>Last seen</dt><dd>{{ f.last_seen[:16]|replace('T', ' ') }} UTC</dd>
+      <dt>Re-checked</dt><dd>every night; a finding closes by itself when it is gone{% if can_recheck %}, or now with “Re-check this finding now” (this one target only){% endif %}</dd>
+      {% if storefront %}<dt>Storefront</dt><dd><a href="{{ u('/site/' ~ f.site) }}">every script and form host of {{ f.site }}</a></dd>{% endif %}
+    </dl>
+  </section>
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('activity', 's') }}</span><h2>Changes</h2><span class="sub">found and fixed</span></div>
+    {{ events_feed(events, 'No change recorded.') }}
+  </section>
+</div>
+
+<section class="card flush sec" data-test="exp-evidence">
+  <div class="card-h"><span class="tile sm">{{ ic('file-text', 's') }}</span><h2>Evidence</h2><span class="sub">{% if ev.zone %}what the Cloudflare API reported{% else %}what Sentinel saw from outside · the content itself is never stored{% endif %}</span></div>
+  <div class="scroll-x"><table class="t kvt">
+    <tbody>
+    {% if ev.url %}<tr><td class="mono small nowrap">Request</td><td class="small mono">GET {{ ev.url }}</td></tr>{% endif %}
+    {% if ev.status %}<tr><td class="mono small nowrap">Status</td><td class="small">{{ ev.status }}</td></tr>{% endif %}
+    {% if ev.size %}<tr><td class="mono small nowrap">Size</td><td class="small">{{ '{:,}'.format(ev.size) }} bytes</td></tr>{% endif %}
+    {% if ev.content_type %}<tr><td class="mono small nowrap">Content type</td><td class="small mono">{{ ev.content_type }}</td></tr>{% endif %}
+    {% if ev.sha256_first %}<tr><td class="mono small nowrap">SHA-256</td><td class="small mono">{{ ev.sha256_first }} <span class="muted">(first {{ ev.bytes_hashed }} bytes)</span></td></tr>{% endif %}
+    {% if ev.fingerprint %}<tr><td class="mono small nowrap">Fingerprint</td><td class="small">{{ ev.fingerprint }} <span class="muted">(redacted)</span></td></tr>{% endif %}
+    {% if ev.missing %}<tr><td class="mono small nowrap">Missing headers</td><td class="small">{{ ev.missing|join(', ') }}</td></tr>{% endif %}
+    {% if ev.port %}<tr><td class="mono small nowrap">Connection</td><td class="small mono">TCP {{ (ev.addresses or [ev.address])|join(', ') }} port {{ ev.port }} accepted</td></tr>
+    {% if ev.inside %}<tr><td class="mono small nowrap">Inside</td><td class="small">{{ ev.inside|join(', ') }} <span class="muted">(from the probe)</span></td></tr>{% endif %}
+    {% if ev.service %}<tr><td class="mono small nowrap">Service</td><td class="small">{{ ev.service }} · {{ 'answers without a login' if ev.auth == 'open' else 'asks for a login' }} <span class="muted">(one GET, nothing else sent)</span></td></tr>{% endif %}{% endif %}
+    {% if ev.host %}<tr><td class="mono small nowrap">{{ 'Script' if ev.kind == 'script' else 'Form' }} host</td><td class="small mono">{{ ev.host }}</td></tr>{% endif %}
+    {% if ev.names %}<tr><td class="mono small nowrap">Certificate names</td><td class="small mono">{{ ev.names|join(', ') }}</td></tr>{% endif %}
+    {% if ev.headers %}<tr><td class="mono small nowrap">Headers</td><td class="small mono">{{ ev.headers|join('; ') }}</td></tr>{% endif %}
+    {% if ev.tls %}
+    <tr><td class="mono small nowrap">TLS</td><td class="small">{{ ev.tls.protocol or '–' }}{% if ev.tls.not_after %} · certificate valid until {{ ev.tls.not_after[:10] }}{% endif %}{% if ev.tls.days_left is not none %} ({{ ev.tls.days_left }} days){% endif %}</td></tr>
+    {% if ev.addresses %}<tr><td class="mono small nowrap">Addresses</td><td class="small mono">{{ ev.addresses|join(', ') }}</td></tr>{% endif %}
+    {% if ev.tls.error %}<tr><td class="mono small nowrap">TLS error</td><td class="small">{{ ev.tls.error }}</td></tr>{% endif %}
+    {% if ev.tls.legacy %}<tr><td class="mono small nowrap">Old versions</td><td class="small">{{ ev.tls.legacy|join(', ') }} accepted</td></tr>{% endif %}
+    {% endif %}
+    {% if ev.zone %}<tr><td class="mono small nowrap">Cloudflare zone</td><td class="small mono">{{ ev.zone }}</td></tr>
+    {% if ev.setting %}<tr><td class="mono small nowrap">Setting</td><td class="small mono">{{ ev.setting }} = {{ ev.value if ev.value is string else ('on' if ev.value else 'off') }}</td></tr>{% endif %}
+    {% if ev.records %}<tr><td class="mono small nowrap">DNS-only records</td><td class="small mono">{{ ev.records|join(', ') }}</td></tr>{% endif %}
+    {% if ev.addr %}<tr><td class="mono small nowrap">Origin</td><td class="small mono">{{ ev.addr }}{% if ev.certificate %} <span class="muted">({{ ev.certificate }} certificate)</span>{% endif %}</td></tr>{% endif %}
+    {% if ev.expires %}<tr><td class="mono small nowrap">Certificate</td><td class="small">expires {{ ev.expires[:16]|replace('T', ' ') }} UTC{% if ev.pack %} <span class="muted mono">(pack {{ ev.pack }})</span>{% endif %}</td></tr>{% endif %}
+    {% if ev.issue %}<tr><td class="mono small nowrap">Security Insight</td><td class="small mono">{{ ev.issue }}</td></tr>{% endif %}
+    {% endif %}
+    {% if ev.checked_at %}<tr><td class="mono small nowrap">Checked</td><td class="small">{{ ev.checked_at[:16]|replace('T', ' ') }} UTC</td></tr>{% endif %}
+    </tbody>
+  </table></div>
+</section>
+</div>
+{% endblock %}

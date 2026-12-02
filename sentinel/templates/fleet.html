@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% set css = ['home', 'server'] %}
+{% from "_m2.html" import ic, cnts, score, stat, covline, empty with context %}
+{% block title %}Fleet{% endblock %}
+{% block crumbs %}<b>Fleet</b>{% endblock %}
+{% block content %}
+{% set healthy = n_all - total.attention %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">{{ total.servers }} server{{ '' if total.servers == 1 else 's' }} · {{ at }}</div>
+    <h1>Fleet</h1>
+    <p class="lead">Every server you can see, worst first. Numbers count only what you see on each server (your projects; accepted risks do not count).</p>
+  </div>
+  <div class="head-acts">
+    {% if owner %}<a class="btn" href="/admin/servers">{{ ic('sliders') }} Manage servers</a>
+    {% elif may_request %}<a class="btn" href="/requests">{{ ic('plus') }} Ask for another server</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid g4" data-test="fleet-totals">
+  {{ stat('P1 · act now', '{:,}'.format(uniq.p1), ('different CVEs · on ' ~ uniq.p1_on ~ ' server' ~ ('' if uniq.p1_on == 1 else 's') ~ ' · open the list') if uniq.p1 else 'nothing to do now', 's1', 'vulns', '/urgent?p=1') }}
+  {{ stat('P2 · this week', '{:,}'.format(uniq.p2), ('different CVEs · on ' ~ uniq.p2_on ~ ' server' ~ ('' if uniq.p2_on == 1 else 's') ~ ' · open the list') if uniq.p2 else 'nothing this week', 's2', 'vulns', '/urgent?p=2') }}
+  {{ stat('Exploited in the wild', '{:,}'.format(uniq.kev), ('in the CISA KEV list · on ' ~ uniq.kev_on ~ ' server' ~ ('' if uniq.kev_on == 1 else 's')) if uniq.kev else 'none of them in the CISA KEV list', 's1', 'f-flame', '/urgent?kev=1') }}
+  {{ stat('Servers that need work', total.attention, 'of ' ~ n_all ~ ' · P1, KEV, failed host checks or stale data', 's3', 'server', '/fleet?attention=1') }}
+</div>
+
+{% if fixes %}
+{% set n_fix = fixes|map(attribute='rows')|map('length')|sum %}
+<section class="card flush sec fl-needs" id="probe-attention">
+  <div class="card-h"><span class="tile sm org">{{ ic('h-eye', 's') }}</span><h2>Probes that need attention</h2>
+    <span class="sub">{{ n_fix }} problem{{ '' if n_fix == 1 else 's' }} · Sentinel can only warn about what its probes see, so fix these blind spots first</span></div>
+  {% for f in fixes %}
+  <div class="fl-fix">
+    <div class="fl-fix-h">
+      <span class="tile sm {{ 'red' if f.key == 'silent' else 'org' }}">{{ ic({'silent': 'bell', 'stale': 'clock', 'no-root-audit': 'h-eye', 'old-version': 'download'}[f.key], 's') }}</span>
+      <div class="fl-fix-t"><b>{{ f.title }}</b>
+        <p><span class="dim">What to do:</span> {{ f.todo }}</p></div>
+      <a class="fl-only{{ ' on' if picked and picked.key == f.key }}" href="{{ '/fleet' if picked and picked.key == f.key else '/fleet?attention=' ~ f.key }}">{{ ic('filter', 's') }} {{ 'Show all servers' if picked and picked.key == f.key else 'Only these servers below' }}</a>
+    </div>
+    <div class="fl-rows">
+      {% for r in f.rows %}
+      <a class="fl-row" href="{{ r.url }}">
+        <span class="dot {{ 'bad' if f.key == 'silent' else 'warn' }}"></span>
+        <span class="fl-row-t"><b>{{ r.s|srvlabel }}</b><span class="sub">{{ r.detail }}</span></span>
+        <span class="fl-go">{{ 'Probe settings' if '/settings/' in r.url else 'Hardening' }} {{ ic('arrow', 's') }}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if trend.labels|length > 1 %}
+<section class="card sec">
+  <div class="card-h"><span class="tile sm red">{{ ic('f-trend', 's') }}</span><h2>Urgent vulnerabilities</h2><span class="sub">P1 and P2 per day, last {{ trend.labels|length }} days · added up server by server, so a CVE on two servers counts twice · point at the chart to see a day</span></div>
+  <div class="chart-x">{{ svg.lines(trend.series, trend.labels, 'P1 and P2 per day, last ' ~ trend.labels|length ~ ' days: today P1 ' ~ days[-1].counts[1] ~ ', P2 ' ~ days[-1].counts[2]) }}</div>
+  <div class="chart-legend"><span><i class="bg-p1"></i>P1 act now <b>{{ days[-1].counts[1] }}</b></span><span><i class="bg-p2"></i>P2 this week <b>{{ days[-1].counts[2] }}</b></span><span class="right dim">Backlog (P3 + P4): {{ '{:,}'.format(days[-1].counts[3] + days[-1].counts[4]) }} — not drawn, it hides the signal</span></div>
+  <table class="sr-only"><caption>P1 and P2 per day</caption><thead><tr><th>Day</th><th>P1</th><th>P2</th><th>P3+P4</th></tr></thead>
+    <tbody>{% for d in days|reverse %}<tr><td>{{ d.ts }}</td><td>{{ d.counts[1] }}</td><td>{{ d.counts[2] }}</td><td>{{ d.counts[3] + d.counts[4] }}</td></tr>{% endfor %}</tbody></table>
+</section>
+{% endif %}
+
+<div class="sec-h sec" id="servers">
+  <h2>{% if attention %}Servers that need attention{% elif picked %}Probes: {{ picked.label|lower }}{% else %}Servers{% endif %}</h2>
+  <span class="sub">{{ rows|length }} shown</span>
+  {% if attention or picked %}<a class="more" href="/fleet">Show all servers {{ ic('arrow', 's') }}</a>{% endif %}
+</div>
+<div class="grid g3 fl-cards">
+{% for r in rows %}
+  {% set tone = 'bad' if r.p1 or r.error else ('warn' if r.p2 or r.stale or r.attention else '') %}
+  {% set risk = (10 * r.counts[1] + 3 * r.counts[2] + 0.5 * r.counts[3])|round|int %}
+  <div class="card pcard fl-card link{% if r.attention %} attention{% endif %}" data-href="{{ su(r.s, '/') }}">
+    <div class="top-r"><span class="tile {{ {'bad': 'red', 'warn': 'org', '': 'grn'}[tone] }}">{{ ic('server') }}</span>
+      <div><a class="nm" href="{{ su(r.s, '/') }}">{{ r.s|srvlabel }}</a><div class="pth">{{ r.s.slug }} · {{ r.kind }}{% if r.role and r.role != 'owner' %} · <span class="tag">{{ r.role }}</span>{% endif %}</div></div>
+      {% if r.scanned or risk %}{{ score(risk, 'p1' if r.counts[1] else ('p2' if r.counts[2] else ('p3' if r.counts[3] else 'ok'))) }}{% else %}<span class="score none" title="Not scanned yet"><b>–</b><span>risk</span></span>{% endif %}</div>
+    {% if r.spark|length > 1 %}<div class="fl-spark" title="P1 and P2 over the last {{ r.spark|length }} scans">{{ svg.spark(r.spark, 'p1' if r.p1 else ('p2' if r.p2 else 'ok')) }}</div>{% endif %}
+    {{ cnts(r.counts, true) }}
+    <div class="meta">
+      <span class="row g6"><span class="dot {{ 'bad' if r.error else ('warn' if r.stale else 'ok') }}"></span>{% if r.error %}error{% elif r.stale %}stale: {{ r.fresh.values()|selectattr('stale')|map(attribute='label')|map('lower')|map('replace', 'last ', '')|join(', ') }}{% elif r.scanned %}fresh{% else %}not scanned yet{% endif %}</span>
+      {% if r.kev %}<a class="tag kev" href="{{ su(r.s, '/findings?kev=1') }}" title="exploited in the wild (CISA KEV)">KEV {{ r.kev }}</a>{% endif %}
+      {% if r.host_view and r.audited %}<a class="tag{{ ' red' if r.host_bad }}" href="{{ su(r.s, '/host') }}" title="failed host checks">host {{ r.host_bad }}</a>{% endif %}
+      {% if r.host_view and r.hardening and r.hardening.total %}<a class="tag{{ ' org' if r.hardening.failed }}" href="{{ su(r.s, '/host#hardening') }}" title="hardening controls met" data-test="hardening">Hardening {{ r.hardening.passed }}/{{ r.hardening.total }}</a>{% endif %}
+      {% if r.host_view and r.lights %}<a class="lights" href="{{ su(r.s, '/host#hardening') }}" data-test="lights" aria-label="Protections: {% for l in r.lights %}{{ l.label }} {{ l.state }}{{ ', ' if not loop.last }}{% endfor %}">{% for l in r.lights %}<span class="dot {{ l.state }}" title="{{ l.label }}: {{ l.detail or l.state }}"></span>{% endfor %}</a>{% endif %}
+    </div>
+    {% if r.coverage %}{{ covline(r.coverage, r.s) }}{% endif %}
+    <div class="foot muted small">
+      {% if r.full %}{{ r.mine_n }} project{{ '' if r.mine_n == 1 else 's' }}{% if r.need_work %} · {{ r.need_work }} need{{ 's' if r.need_work == 1 else '' }} work{% endif %}
+      {%- elif r.mine_all %}all projects{% if r.need_work %} · {{ r.need_work }} need work{% endif %}
+      {%- elif r.mine_n %}{{ r.need_work }} of my {{ r.mine_n }} project{{ '' if r.mine_n == 1 else 's' }} need{{ 's' if r.need_work == 1 else '' }} work
+      {%- elif r.mine_host %}host only
+      {%- else %}no projects assigned{% endif %}
+      {% if r.fresh.upload.applies %} · last upload {{ r.fresh.upload.age }}{% endif %}
+    </div>
+  </div>
+{% else %}
+  <div class="card">{% if attention %}{{ empty('check', 'No server needs attention right now', 'Every server you see is fine.', '/fleet', 'Show all servers') }}{% else %}{{ empty('server', 'No servers', 'Nothing to show.') }}{% endif %}</div>
+{% endfor %}
+</div>
+<p class="small muted mt14">Stale data uses the limits of the Status page: scans 30 h, probe uploads 3 h, polls 5 min (only for probes allowed to run actions).</p>
+</div>
+{% endblock %}

@@ -1,0 +1,783 @@
+[
+ {
+  "capacity": 5,
+  "created_at": "2026-11-23T16:21:03Z",
+  "decisions": [
+   {
+    "duration": "3h59m49s",
+    "id": 2,
+    "origin": "crowdsec",
+    "scenario": "redwood/magento-admin-bf",
+    "scope": "Ip",
+    "simulated": false,
+    "type": "ban",
+    "value": "203.0.113.7"
+   }
+  ],
+  "events": [
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "8708"
+     },
+     {
+      "key": "ASNOrg",
+      "value": "Digi Romania S.A."
+     },
+     {
+      "key": "IsInEU",
+      "value": "true"
+     },
+     {
+      "key": "IsoCode",
+      "value": "RO"
+     },
+     {
+      "key": "SourceRange",
+      "value": "203.0.113.0/24"
+     },
+     {
+      "key": "datasource_path",
+      "value": "proxy-nginx-proxy"
+     },
+     {
+      "key": "datasource_type",
+      "value": "docker"
+     },
+     {
+      "key": "http_args_len",
+      "value": "0"
+     },
+     {
+      "key": "http_path",
+      "value": "/admin/"
+     },
+     {
+      "key": "http_status",
+      "value": "404"
+     },
+     {
+      "key": "http_user_agent",
+      "value": "curl/8.23.0"
+     },
+     {
+      "key": "http_verb",
+      "value": "POST"
+     },
+     {
+      "key": "log_type",
+      "value": "http_access-log"
+     },
+     {
+      "key": "service",
+      "value": "http"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.7"
+     },
+     {
+      "key": "target_fqdn",
+      "value": "sentinel.preview.example"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-11-23T16:21:02Z"
+     }
+    ],
+    "timestamp": "2026-11-23 16:21:02 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "8708"
+     },
+     {
+      "key": "ASNOrg",
+      "value": "Digi Romania S.A."
+     },
+     {
+      "key": "IsInEU",
+      "value": "true"
+     },
+     {
+      "key": "IsoCode",
+      "value": "RO"
+     },
+     {
+      "key": "SourceRange",
+      "value": "203.0.113.0/24"
+     },
+     {
+      "key": "datasource_path",
+      "value": "proxy-nginx-proxy"
+     },
+     {
+      "key": "datasource_type",
+      "value": "docker"
+     },
+     {
+      "key": "http_args_len",
+      "value": "0"
+     },
+     {
+      "key": "http_path",
+      "value": "/admin/"
+     },
+     {
+      "key": "http_status",
+      "value": "404"
+     },
+     {
+      "key": "http_user_agent",
+      "value": "curl/8.23.0"
+     },
+     {
+      "key": "http_verb",
+      "value": "POST"
+     },
+     {
+      "key": "log_type",
+      "value": "http_access-log"
+     },
+     {
+      "key": "service",
+      "value": "http"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.7"
+     },
+     {
+      "key": "target_fqdn",
+      "value": "sentinel.preview.example"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-11-23T16:21:02Z"
+     }
+    ],
+    "timestamp": "2026-11-23 16:21:02 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "8708"
+     },
+     {
+      "key": "ASNOrg",
+      "value": "Digi Romania S.A."
+     },
+     {
+      "key": "IsInEU",
+      "value": "true"
+     },
+     {
+      "key": "IsoCode",
+      "value": "RO"
+     },
+     {
+      "key": "SourceRange",
+      "value": "203.0.113.0/24"
+     },
+     {
+      "key": "datasource_path",
+      "value": "proxy-nginx-proxy"
+     },
+     {
+      "key": "datasource_type",
+      "value": "docker"
+     },
+     {
+      "key": "http_args_len",
+      "value": "0"
+     },
+     {
+      "key": "http_path",
+      "value": "/admin/"
+     },
+     {
+      "key": "http_status",
+      "value": "404"
+     },
+     {
+      "key": "http_user_agent",
+      "value": "curl/8.23.0"
+     },
+     {
+      "key": "http_verb",
+      "value": "POST"
+     },
+     {
+      "key": "log_type",
+      "value": "http_access-log"
+     },
+     {
+      "key": "service",
+      "value": "http"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.7"
+     },
+     {
+      "key": "target_fqdn",
+      "value": "sentinel.preview.example"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-11-23T16:21:02Z"
+     }
+    ],
+    "timestamp": "2026-11-23 16:21:02 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "8708"
+     },
+     {
+      "key": "ASNOrg",
+      "value": "Digi Romania S.A."
+     },
+     {
+      "key": "IsInEU",
+      "value": "true"
+     },
+     {
+      "key": "IsoCode",
+      "value": "RO"
+     },
+     {
+      "key": "SourceRange",
+      "value": "203.0.113.0/24"
+     },
+     {
+      "key": "datasource_path",
+      "value": "proxy-nginx-proxy"
+     },
+     {
+      "key": "datasource_type",
+      "value": "docker"
+     },
+     {
+      "key": "http_args_len",
+      "value": "0"
+     },
+     {
+      "key": "http_path",
+      "value": "/admin/"
+     },
+     {
+      "key": "http_status",
+      "value": "404"
+     },
+     {
+      "key": "http_user_agent",
+      "value": "curl/8.23.0"
+     },
+     {
+      "key": "http_verb",
+      "value": "POST"
+     },
+     {
+      "key": "log_type",
+      "value": "http_access-log"
+     },
+     {
+      "key": "service",
+      "value": "http"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.7"
+     },
+     {
+      "key": "target_fqdn",
+      "value": "sentinel.preview.example"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-11-23T16:21:02Z"
+     }
+    ],
+    "timestamp": "2026-11-23 16:21:02 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "8708"
+     },
+     {
+      "key": "ASNOrg",
+      "value": "Digi Romania S.A."
+     },
+     {
+      "key": "IsInEU",
+      "value": "true"
+     },
+     {
+      "key": "IsoCode",
+      "value": "RO"
+     },
+     {
+      "key": "SourceRange",
+      "value": "203.0.113.0/24"
+     },
+     {
+      "key": "datasource_path",
+      "value": "proxy-nginx-proxy"
+     },
+     {
+      "key": "datasource_type",
+      "value": "docker"
+     },
+     {
+      "key": "http_args_len",
+      "value": "0"
+     },
+     {
+      "key": "http_path",
+      "value": "/admin/"
+     },
+     {
+      "key": "http_status",
+      "value": "404"
+     },
+     {
+      "key": "http_user_agent",
+      "value": "curl/8.23.0"
+     },
+     {
+      "key": "http_verb",
+      "value": "POST"
+     },
+     {
+      "key": "log_type",
+      "value": "http_access-log"
+     },
+     {
+      "key": "service",
+      "value": "http"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.7"
+     },
+     {
+      "key": "target_fqdn",
+      "value": "sentinel.preview.example"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-11-23T16:21:02Z"
+     }
+    ],
+    "timestamp": "2026-11-23 16:21:02 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "8708"
+     },
+     {
+      "key": "ASNOrg",
+      "value": "Digi Romania S.A."
+     },
+     {
+      "key": "IsInEU",
+      "value": "true"
+     },
+     {
+      "key": "IsoCode",
+      "value": "RO"
+     },
+     {
+      "key": "SourceRange",
+      "value": "203.0.113.0/24"
+     },
+     {
+      "key": "datasource_path",
+      "value": "proxy-nginx-proxy"
+     },
+     {
+      "key": "datasource_type",
+      "value": "docker"
+     },
+     {
+      "key": "http_args_len",
+      "value": "0"
+     },
+     {
+      "key": "http_path",
+      "value": "/admin/"
+     },
+     {
+      "key": "http_status",
+      "value": "404"
+     },
+     {
+      "key": "http_user_agent",
+      "value": "curl/8.23.0"
+     },
+     {
+      "key": "http_verb",
+      "value": "POST"
+     },
+     {
+      "key": "log_type",
+      "value": "http_access-log"
+     },
+     {
+      "key": "service",
+      "value": "http"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.7"
+     },
+     {
+      "key": "target_fqdn",
+      "value": "sentinel.preview.example"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-11-23T16:21:02Z"
+     }
+    ],
+    "timestamp": "2026-11-23 16:21:02 +0000 UTC"
+   }
+  ],
+  "events_count": 6,
+  "id": 2,
+  "kind": "crowdsec",
+  "labels": null,
+  "leakspeed": "30s",
+  "machine_id": "staging",
+  "message": "Ip 203.0.113.7 performed 'redwood/magento-admin-bf' (6 events over 821.325005ms) at 2026-11-23 16:21:02.854741829 +0000 UTC",
+  "meta": [
+   {
+    "key": "status",
+    "value": "[\"404\"]"
+   },
+   {
+    "key": "target_uri",
+    "value": "[\"/admin/\"]"
+   },
+   {
+    "key": "user_agent",
+    "value": "[\"curl/8.23.0\"]"
+   },
+   {
+    "key": "method",
+    "value": "[\"POST\"]"
+   }
+  ],
+  "remediation": true,
+  "scenario": "redwood/magento-admin-bf",
+  "scenario_hash": "",
+  "scenario_version": "",
+  "simulated": false,
+  "source": {
+   "as_name": "Digi Romania S.A.",
+   "as_number": "8708",
+   "cn": "RO",
+   "ip": "203.0.113.7",
+   "latitude": 46.0653,
+   "longitude": 23.5917,
+   "range": "203.0.113.0/24",
+   "scope": "Ip",
+   "value": "203.0.113.7"
+  },
+  "start_at": "2026-11-23T16:21:02Z",
+  "stop_at": "2026-11-23T16:21:02Z",
+  "uuid": "b2d59a96-24d3-4288-b1c8-862ed24bfc72"
+ },
+ {
+  "capacity": 2,
+  "created_at": "2026-11-23T16:21:02Z",
+  "decisions": [
+   {
+    "duration": "3h59m48s",
+    "id": 1,
+    "origin": "crowdsec",
+    "scenario": "redwood/magento-probing",
+    "scope": "Ip",
+    "simulated": false,
+    "type": "ban",
+    "value": "203.0.113.7"
+   }
+  ],
+  "events": [
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "8708"
+     },
+     {
+      "key": "ASNOrg",
+      "value": "Digi Romania S.A."
+     },
+     {
+      "key": "IsInEU",
+      "value": "true"
+     },
+     {
+      "key": "IsoCode",
+      "value": "RO"
+     },
+     {
+      "key": "SourceRange",
+      "value": "203.0.113.0/24"
+     },
+     {
+      "key": "datasource_path",
+      "value": "proxy-nginx-proxy"
+     },
+     {
+      "key": "datasource_type",
+      "value": "docker"
+     },
+     {
+      "key": "http_args_len",
+      "value": "0"
+     },
+     {
+      "key": "http_path",
+      "value": "/app/etc/env.php"
+     },
+     {
+      "key": "http_status",
+      "value": "404"
+     },
+     {
+      "key": "http_user_agent",
+      "value": "curl/8.23.0"
+     },
+     {
+      "key": "http_verb",
+      "value": "GET"
+     },
+     {
+      "key": "log_type",
+      "value": "http_access-log"
+     },
+     {
+      "key": "service",
+      "value": "http"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.7"
+     },
+     {
+      "key": "target_fqdn",
+      "value": "sentinel.preview.example"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-11-23T16:21:01Z"
+     }
+    ],
+    "timestamp": "2026-11-23 16:21:01 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "8708"
+     },
+     {
+      "key": "ASNOrg",
+      "value": "Digi Romania S.A."
+     },
+     {
+      "key": "IsInEU",
+      "value": "true"
+     },
+     {
+      "key": "IsoCode",
+      "value": "RO"
+     },
+     {
+      "key": "SourceRange",
+      "value": "203.0.113.0/24"
+     },
+     {
+      "key": "datasource_path",
+      "value": "proxy-nginx-proxy"
+     },
+     {
+      "key": "datasource_type",
+      "value": "docker"
+     },
+     {
+      "key": "http_args_len",
+      "value": "0"
+     },
+     {
+      "key": "http_path",
+      "value": "/app/etc/env.php"
+     },
+     {
+      "key": "http_status",
+      "value": "404"
+     },
+     {
+      "key": "http_user_agent",
+      "value": "curl/8.23.0"
+     },
+     {
+      "key": "http_verb",
+      "value": "GET"
+     },
+     {
+      "key": "log_type",
+      "value": "http_access-log"
+     },
+     {
+      "key": "service",
+      "value": "http"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.7"
+     },
+     {
+      "key": "target_fqdn",
+      "value": "sentinel.preview.example"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-11-23T16:21:01Z"
+     }
+    ],
+    "timestamp": "2026-11-23 16:21:01 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "8708"
+     },
+     {
+      "key": "ASNOrg",
+      "value": "Digi Romania S.A."
+     },
+     {
+      "key": "IsInEU",
+      "value": "true"
+     },
+     {
+      "key": "IsoCode",
+      "value": "RO"
+     },
+     {
+      "key": "SourceRange",
+      "value": "203.0.113.0/24"
+     },
+     {
+      "key": "datasource_path",
+      "value": "proxy-nginx-proxy"
+     },
+     {
+      "key": "datasource_type",
+      "value": "docker"
+     },
+     {
+      "key": "http_args_len",
+      "value": "0"
+     },
+     {
+      "key": "http_path",
+      "value": "/app/etc/env.php"
+     },
+     {
+      "key": "http_status",
+      "value": "404"
+     },
+     {
+      "key": "http_user_agent",
+      "value": "curl/8.23.0"
+     },
+     {
+      "key": "http_verb",
+      "value": "GET"
+     },
+     {
+      "key": "log_type",
+      "value": "http_access-log"
+     },
+     {
+      "key": "service",
+      "value": "http"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.7"
+     },
+     {
+      "key": "target_fqdn",
+      "value": "sentinel.preview.example"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-11-23T16:21:01Z"
+     }
+    ],
+    "timestamp": "2026-11-23 16:21:01 +0000 UTC"
+   }
+  ],
+  "events_count": 3,
+  "id": 1,
+  "kind": "crowdsec",
+  "labels": null,
+  "leakspeed": "1m0s",
+  "machine_id": "staging",
+  "message": "Ip 203.0.113.7 performed 'redwood/magento-probing' (3 events over 324.316288ms) at 2026-11-23 16:21:01.697629405 +0000 UTC",
+  "meta": [
+   {
+    "key": "method",
+    "value": "[\"GET\"]"
+   },
+   {
+    "key": "status",
+    "value": "[\"404\"]"
+   },
+   {
+    "key": "target_uri",
+    "value": "[\"/app/etc/env.php\"]"
+   },
+   {
+    "key": "user_agent",
+    "value": "[\"curl/8.23.0\"]"
+   }
+  ],
+  "remediation": true,
+  "scenario": "redwood/magento-probing",
+  "scenario_hash": "",
+  "scenario_version": "",
+  "simulated": false,
+  "source": {
+   "as_name": "Digi Romania S.A.",
+   "as_number": "8708",
+   "cn": "RO",
+   "ip": "203.0.113.7",
+   "latitude": 46.0653,
+   "longitude": 23.5917,
+   "range": "203.0.113.0/24",
+   "scope": "Ip",
+   "value": "203.0.113.7"
+  },
+  "start_at": "2026-11-23T16:21:01Z",
+  "stop_at": "2026-11-23T16:21:01Z",
+  "uuid": "9c8f790c-d4a8-47e0-b756-59ee46f2419a"
+ }
+]

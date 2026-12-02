@@ -1,0 +1,33 @@
+{# Tokens for your AI agent (next6 plan 02). Included by me.html and me_tokens.html. Context: agent, csrf. #}
+{% from "_m2.html" import ic, empty with context %}
+{# without context: this form always asks for a code (the route calls step_up with session=None) #}
+{% from "_otp.html" import otp %}
+<section class="card sec-s" id="agent-tokens">
+  <div class="card-h"><span class="tile sm">{{ ic('key', 's') }}</span><h2>Tokens for your AI agent</h2><span class="sub">read-only · the agent sees what you see</span></div>
+  <p class="small muted">A token lets an AI agent (Claude Code) read Sentinel as you: your servers, projects, alerts and vulnerabilities. It cannot change anything.</p>
+  {% if agent.error %}<div class="note bad sec-s">{{ ic('x') }}<div>{{ agent.error }}</div></div>{% endif %}
+  {% if agent.note %}<div class="note ok sec-s">{{ ic('check') }}<div>{{ agent.note }}</div></div>{% endif %}
+  {% if agent.new_token %}<div class="note ok sec-s">{{ ic('key') }}<div><b>Copy this token now. Sentinel shows it only once.</b><br><code data-test="new-token">{{ agent.new_token }}</code> <button class="btn ghost sm" type="button" data-copy="{{ agent.new_token }}" title="Copy">{{ ic('copy', 's') }} Copy</button></div></div>{% endif %}
+  {% if agent.tokens %}
+  <div class="scroll-x"><table class="tbl stack adm-tok">
+    <thead><tr><th>Name</th><th>Made</th><th>Expires</th><th>Last used</th><th>State</th><th></th></tr></thead>
+    <tbody>{% for t in agent.tokens %}
+      <tr data-test="agent-token">
+        <td data-l="Name"><b>{{ t.name }}</b></td>
+        <td data-l="Made" class="mono small">{{ (t.created_at or '')[:16]|replace('T', ' ') }}</td>
+        <td data-l="Expires" class="mono small">{{ (t.expires_at or '')[:16]|replace('T', ' ') }}</td>
+        <td data-l="Last used" class="mono small">{{ (t.last_used_at or '–')[:16]|replace('T', ' ') }}</td>
+        <td data-l="State">{% if t.live %}<span class="tag ok">live</span>{% elif t.revoked_at %}<span class="tag">revoked</span>{% else %}<span class="tag">expired</span>{% endif %}</td>
+        <td>{% if t.live %}<form method="post" action="/me/tokens/{{ t.id }}/revoke"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost sm" type="submit" title="Revoke">{{ ic('trash', 's') }} Revoke</button></form>{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty('key', 'No tokens yet', 'Make one below and give it to your AI agent.') }}{% endif %}
+  <form method="post" action="/me/tokens" class="adm-newtok">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="frow c2">
+      <label class="field" for="agent-tok-name">Name<input id="agent-tok-name" class="inp" type="text" name="name" maxlength="40" required placeholder="my laptop agent"></label>
+      <label class="field" for="agent-tok-days">Expires after (days)<input id="agent-tok-days" class="inp" type="number" name="days" min="1" max="{{ agent.max_days }}" value="{{ agent.default_days }}"><span class="hint">at most {{ agent.max_days }} days</span></label>
+    </div>
+    <div class="adm-newtok-f">{{ otp() }} <button class="btn primary" type="submit">{{ ic('key', 's') }} Make token</button></div>
+  </form>
+</section>

@@ -1,0 +1,9 @@
+<section class="card sec-s">
+  <div class="card-h"><span class="tile sm">{{ ic('shield', 's') }}</span><h2>What config.json allows</h2></div>
+  <div class="adm-plain">
+    <div>{{ ic('eye', 's') }}<div>reads<span class="s">A read listed in "reads" lets Sentinel ask this server for the last lines of a container log, a fresh audit or inventory, or the data-store checks, without a 2FA code, to people whose role allows it.</span></div></div>
+    <div>{{ ic('terminal', 's') }}<div>run_recipe<span class="s">run_recipe runs a command that the server's admin wrote in config.json; whoever controls Sentinel can start it, so list it in "actions" only if you trust Sentinel with that command.</span></div></div>
+    <div>{{ ic('git', 's') }}<div>deploy_commit<span class="s">deploy_commit fetches a git checkout and moves it forward to a commit chosen in Sentinel, as the owner of the directory, and can run one recipe after it; this is code execution on this server for whoever controls Sentinel.</span></div></div>
+  </div>
+  <p class="small muted">All three stay off until they are listed in config.json on the server.</p>
+</section>

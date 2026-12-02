@@ -1,0 +1,187 @@
+/* Sentinel UI v2: the project pages (/s/<slug>/project/<key>/<tab>), the container page and the Projects list.
+   Loaded after app.css and server.css (project/_base.html, areas.html). Shared components live in app.css. */
+
+/* ---------- Actions tab: one row per container, short buttons ---------- */
+.act-list { display: grid; }
+.act-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; padding: 12px 20px; border-top: 1px solid rgba(29,40,66,.7); }
+.act-row:first-child { border-top: 0; }
+.act-row:hover { background: rgba(255,255,255,.02); }
+.act-nm { flex: 1 1 180px; min-width: 0; font-size: 13px; font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
+.act-nm:hover { color: #fff; text-decoration: underline; }
+.act-btns { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.sv .act-btns form.inline { display: flex; }
+.act-foot { margin: 0; padding: 12px 20px; border-top: 1px solid var(--line); }
+/* an action that stops or cuts off: red outline, never the same look as Restart */
+.btn.risky { color: #ff9aa4; border-color: rgba(255,77,94,.4); background: rgba(255,77,94,.05); }
+.btn.risky:hover { color: #ffd0d5; border-color: rgba(255,77,94,.7); background: rgba(255,77,94,.12); }
+.sv .codeblock.act-json { overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .act-row { padding: 12px 14px; }
+  .act-nm { flex-basis: 100%; }
+}
+
+/* ---------- Config tab ---------- */
+.cfg-lead { margin: 0 0 14px; }
+.cfg-g .card-h h2 { white-space: normal; overflow-wrap: anywhere; min-width: 0; font-size: 14px; }
+.cfg-t td { vertical-align: top; }
+.cfg-t .cfg-k { font-weight: 650; color: var(--text); overflow-wrap: anywhere; }
+.cfg-t .cfg-why { white-space: normal; max-width: 70ch; line-height: 1.45; }
+.cfg-t td.wrap { min-width: 9ch; max-width: 26ch; }
+.cfg-t tr.cfg-bad td:first-child { box-shadow: inset 2px 0 0 var(--p2); }
+.sev.info { color: #a8c5ff; border-color: rgba(138,180,255,.35); background: rgba(138,180,255,.06); }
+.cfg-note { margin: 14px 20px 0; }
+.cfg-snip { display: grid; gap: 10px; justify-items: start; border-top: 1px solid var(--line); }
+.cfg-snip .codeblock { width: 100%; margin: 0; }
+details.cfg-fold > summary { list-style: none; cursor: pointer; border-bottom: 0; }
+details.cfg-fold > summary::-webkit-details-marker { display: none; }
+details.cfg-fold[open] > summary { border-bottom: 1px solid var(--line); }
+details.cfg-fold > summary:hover { background: rgba(255,255,255,.02); }
+.cfg-open { margin-left: auto; color: var(--muted); display: grid; place-items: center; transition: transform .15s; }
+details.cfg-fold[open] .cfg-open { transform: rotate(180deg); }
+@media (max-width: 860px) {
+  .cfg-t.stack tr.cfg-bad { box-shadow: inset 2px 0 0 var(--p2); }
+  .cfg-t tr.cfg-bad td:first-child { box-shadow: none; }
+  .cfg-t.stack td.wrap { max-width: 100%; }
+  .cfg-note { margin: 12px 14px 0; }
+}
+
+/* the AI is off and wrote nothing: one quiet line, not a box */
+.ai-off { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
+.ai-off svg.i { flex: none; color: var(--dim); }
+.card .ai-off { margin: 14px 0 0; }
+
+/* ---------- shared bits of the project pages ---------- */
+.sv .kv > span { min-width: 0; overflow-wrap: anywhere; }
+.sv input[type=checkbox] { accent-color: var(--brand); }
+.sv > .note + .tabs, .sv > .note + .note { margin-top: 14px; }
+/* "show all / show less" pairs: a <details> summary or a checkbox label */
+.pk-close { display: none; }
+details[open] > summary .pk-open, .sheet-tg:checked ~ .sheet-btn .pk-open { display: none; }
+details[open] > summary .pk-close, .sheet-tg:checked ~ .sheet-btn .pk-close { display: inline-flex; }
+.pk-open, .pk-close { align-items: center; gap: 6px; }
+.pk-open { display: inline-flex; }
+details.pk-more > summary, details.h-older > summary { list-style: none; cursor: pointer; display: inline-flex; }
+details.pk-more > summary::-webkit-details-marker, details.h-older > summary::-webkit-details-marker, .h-more > summary::-webkit-details-marker { display: none; }
+details.pk-more[open] > summary > svg.i, details.h-older[open] > summary > svg.i { transform: rotate(180deg); }
+
+/* ---------- Overview ---------- */
+dl.live-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px 24px; padding: 14px 20px; margin: 0 0 18px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.02); }
+.live-strip dt a { color: inherit; }
+.live-strip dt a:hover { color: var(--link); }
+.live-strip dd { font-size: 17px; line-height: 1.3; }
+.sv > p[data-test="live-empty"] { margin: 0 0 18px; }
+.sheet-tg { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.sheet-btn { display: none; }
+@media (max-width: 1180px) {
+  .sheet-fold { display: grid; gap: 10px; justify-items: start; min-width: 0; }
+  .sheet-in { width: 100%; min-width: 0; }
+  .sheet-tg:not(:checked) ~ .sheet-in .aitext { max-height: 11.6em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+  .sheet-tg:not(:checked) ~ .sheet-in .ai-in > :not(.aitext) { display: none; }
+  .sheet-tg:not(:checked) ~ .sheet-in .ai-in { padding-bottom: 6px; }
+  .sheet-btn { display: inline-flex; }
+  .sheet-tg:focus-visible ~ .sheet-btn { outline: 2px solid var(--link); outline-offset: 2px; }
+}
+
+/* ---------- Fix ---------- */
+.pk-feed .feed-i { align-items: center; }
+.pk-feed .feed-i .t { overflow-wrap: anywhere; }
+.pk-more { margin-top: 12px; }
+.pk-more[open] > summary { margin-bottom: 10px; }
+.pk-more .feed-i:first-child { padding-top: 10px; }
+
+/* ---------- Containers and Sites: the live tables ---------- */
+.live-t td.live-sp svg { width: 120px; }
+.live-s td.b { font-weight: 650; }
+.live-s td.live-ch { width: 190px; padding-top: 6px; padding-bottom: 6px; }
+.live-s .live-ch svg.chart { width: 170px; height: 44px; }
+.live-s .live-ch .chart .ax, .live-s .live-ch .chart .grid-l, .live-s .live-ch .chart .mark-t, .live-s .live-ch .chart .hv { display: none; }
+.live-s .live-ch .chart .ln { stroke-width: 1.5; vector-effect: non-scaling-stroke; filter: none; }
+.cf-h { margin: 18px 0 8px; font-size: 13px; }
+.cf-edges li { overflow-wrap: anywhere; }
+
+/* ---------- Logs ---------- */
+.logs-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; }
+.logs-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0; }
+.logs-bar select.inp { width: auto; min-width: 0; max-width: 100%; padding: 6px 26px 6px 10px; font-size: 13px; }
+.sv .logs-bar form.inline { display: flex; }
+.logs-follow:not([hidden]) { display: inline-flex; align-items: center; gap: 6px; }
+.logs-state { margin: 0 0 10px; }
+.logpre { min-height: 64px; max-height: 70vh; overflow-y: auto; }
+.logpre:empty::before { content: attr(data-wait); color: var(--muted); white-space: normal; }
+.why-form label { display: block; margin: 16px 0 6px; }
+.why-form .btn { margin-top: 10px; }
+@media (max-width: 860px) {
+  .logs-pick select.inp:first-child { flex: 1 1 100%; }
+}
+
+/* ---------- Traffic ---------- */
+.tr-bar { margin-bottom: 14px; }
+.tr-all { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; }
+
+/* ---------- Data ---------- */
+ul.ds-checks { gap: 12px; margin-top: 14px; }
+.ds-checks label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; cursor: pointer; }
+.ds-checks li > .muted { margin: 2px 0 0 22px; }
+.ds-weekly { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.ds-by { margin: 10px 0 0; }
+.ds-res h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+
+/* ---------- Git, Reports ---------- */
+.git-files li { overflow-wrap: anywhere; }
+.rep-h { margin: 18px 0 8px; }
+
+/* ---------- History ---------- */
+.h-bar { margin-bottom: 12px; }
+.tl-i .s.hs { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.h-more > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--link); }
+.h-more[open] > summary svg.i { transform: rotate(90deg); }
+ul.h-items { margin-top: 8px; gap: 5px; font-size: 12.5px; }
+.h-items li { overflow-wrap: anywhere; }
+.h-older { margin-top: 14px; }
+.h-older[open] > summary { margin-bottom: 14px; }
+
+/* ---------- Projects list ---------- */
+.sv .pcard .foot .chip { max-width: 100%; min-width: 0; flex: 0 1 auto; }
+.sv .pcard .foot .chip .x { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv .pcard .foot .chip svg.i, .sv .pcard .foot .chip .n, .sv .pcard .foot .tag { flex: none; }
+.idle-row.slim { grid-template-columns: 36px minmax(0, 1fr) 24px; }
+.idle-row.slim > span:nth-child(2) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 4px 14px; align-items: center; min-width: 0; }
+.idle-row.slim b, .idle-row.slim .s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+@media (max-width: 860px) {
+  .idle-row.slim { grid-template-columns: 36px minmax(0, 1fr) 20px; }
+  .idle-row.slim > span:nth-child(2) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Containers: the Workloads table ---------- */
+.wl-t td.main.beside { width: auto; max-width: none; }
+@media (max-width: 860px) {
+  .wl-t.stack td.wl-acts { display: flex; gap: 6px; }
+  .wl-t.stack td.wl-acts:not(:has(form)) { display: none; }
+}
+.tr-bar .sp, .h-bar .sp, #vulns .row > .sp { flex: 1 1 0; }
+
+/* ---------- Containers: "State and health" keeps readable columns on a wide screen ---------- */
+@media (min-width: 861px) {
+  .cm-t td.main { min-width: 20ch; }
+  .cm-t .cm-svc { display: block; }
+  .cm-t td.cm-img { min-width: 26ch; }
+  .cm-t td.cm-ports { min-width: 22ch; max-width: 44ch; }
+}
+/* ---- the tab bar: 8 entries, the More menu, the sub-row (next6 plan 05) ---- */
+.tabs.hub { flex-wrap: wrap; overflow: visible; position: relative; }
+.tabs.hub.more-l, .tabs.hub.more-r { -webkit-mask-image: none; mask-image: none; }
+.tab-more { margin-bottom: -1px; }
+.tab-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13.5px; font-weight: 550; color: var(--muted); border-bottom: 2px solid transparent; white-space: nowrap; }
+.tab-more > summary::-webkit-details-marker { display: none; }
+.tab-more > summary:hover, .tab-more[open] > summary { color: #fff; }
+.tab-more-menu { position: absolute; right: 0; top: 100%; z-index: 30; display: grid; gap: 2px; min-width: 190px; margin-top: 4px; padding: 6px; background: var(--panel2); border: 1px solid var(--line2); border-radius: 10px; box-shadow: var(--shadow); }
+.tabs.hub .tab-more-menu a { margin: 0; padding: 8px 10px; border-bottom: 0; border-radius: 7px; }
+.tabs.hub .tab-more-menu a:hover { background: rgba(255,255,255,.05); }
+.tabs.hub .tab-more-menu a.on { background: rgba(237,65,66,.1); }
+/* a child of More is the open page: More is a row of its own under the bar, like the sub-row of a parent */
+.tab-more.pin[open] { flex: 1 0 100%; margin-bottom: 0; padding: 8px 0 10px; border-top: 1px solid var(--line); }
+.tab-more.pin[open] > summary { float: left; padding: 6px 12px 6px 0; border-bottom: 0; }
+.tab-more.pin[open] > .tab-more-menu { position: static; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+.tabs.hub .tab-more.pin[open] > .tab-more-menu a { padding: 6px 11px; font-size: 13px; border: 1px solid var(--line2); border-radius: 9px; background: rgba(255,255,255,.02); }
+.tabs.hub .tab-more.pin[open] > .tab-more-menu a.on { border-color: rgba(237,65,66,.55); background: rgba(237,65,66,.1); }
+.tabs.hub + .tabs.hub-sub { margin-top: -8px; }

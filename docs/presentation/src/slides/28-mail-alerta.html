@@ -1,0 +1,23 @@
+<section class="slide" data-chapter="Mailuri" data-flow="actiune">
+  <div class="kicker">mail real · urgent</div>
+  <div class="split mailsplit">
+    <div>
+      <h2>„A devenit P1”</h2>
+      <ol class="callouts">
+        <li class="frag"><b>Subiectul spune tot:</b> ce CVE, pe ce server, ce prioritate și de ce.</li>
+        <li class="frag"><b>Pleacă imediat</b> după actualizarea de noapte a listelor CISA, nu așteaptă rezumatul.</li>
+        <li class="frag"><b>Un click</b> și ești pe pagina din Sentinel cu tot contextul.</li>
+      </ol>
+    </div>
+    <figure class="mail" data-mail="p1-alert"><figcaption>Mail primit de la Sentinel, {{snapshot_date}}</figcaption></figure>
+  </div>
+  <aside class="details">
+    <h3>Când pleacă un mail urgent</h3>
+    <ul>
+      <li>După fiecare actualizare a listelor: un CVE de pe server intră în KEV, e folosit de ransomware, e atacat la noi sau SSVC trece pe „activ” → eveniment high + mail „Urgent alerts”.</li>
+      <li>Același motiv pentru același CVE: cel mult o dată la 30 de zile; prima apariție a unui CVE nu face zgomot.</li>
+      <li>Separat, rezumatul de noapte are subiectul „N new urgent vulnerabilities (x P1)”: doar P1/P2 apărute de la ultimul raport, fără riscurile acceptate.</li>
+    </ul>
+    <cite>sentinel/escalate.py:14, :25-29 · sentinel/mailer.py:150, :169</cite>
+  </aside>
+</section>

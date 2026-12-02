@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% set css = ['server', 'pages'] %}
+{% from "_m2.html" import ic, stat, empty with context %}
+{% block title %}End of life{% endblock %}
+{% block content %}
+{% set labels = {'eol': 'EOL', 'ending': 'ends within 6 months', 'supported': 'supported', 'unknown': 'unknown'} %}
+{% set tones = {'eol': 'kev', 'ending': 'org', 'supported': 'ok', 'unknown': ''} %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Fix · {{ shell.server|srvlabel }} · endoflife.date</div>
+    <h1>End of life</h1>
+    <p class="lead">Operating systems, well known images and Magento versions (Mage-OS by the Magento line it is built on) with the end of support of their release branch. A branch without support gets no more security fixes.</p>
+  </div>
+</div>
+
+{% set act = rows|selectattr('status', 'in', ['eol', 'ending'])|list %}
+{% set rest = rows|rejectattr('status', 'in', ['eol', 'ending'])|list %}
+<div class="grid g4" data-test="eol-stats">
+  {{ stat('End of life', counts.eol or 0, 'no more security fixes', 's1' if counts.eol else 'sok', 'eol', '#needs') }}
+  {{ stat('Ending soon', counts.ending or 0, 'support ends within 6 months', 's2' if counts.ending else 'sok', 'clock', '#needs') }}
+  {{ stat('Supported', counts.supported or 0, 'branch still gets fixes', 'sok', 'check', '#rest' if rest else none) }}
+  {{ stat('Unknown', counts.unknown or 0, 'version not matched to a branch', 's4', 'help', '#rest' if rest else none) }}
+</div>
+
+{% macro eolrows(rs) %}{% for r in rs %}
+    <tr>
+      <td class="first"><b class="nowrap">{{ r.item }}</b>{% if r.kind == 'image-os' %}<span class="sub">image OS</span>{% elif r.kind == 'os' %}<span class="sub">host OS</span>{% endif %}</td>
+      <td class="small main">{% set h = homes.get(r.tid) if r.tid else none %}{% set to = L.container(here, h[0], h[1]) if h else (L.target(here, r.tid) if r.tid else (L.project(here, r.area) if r.area else '')) %}{% if to %}<a class="mono" href="{{ to }}">{{ r.where }}</a>{% else %}<span class="mono">{{ r.where }}</span>{% endif %}{% if r.project and r.project != r.where %}<span class="sub">{% if r.area %}<a href="{{ L.project(here, r.area) }}">{{ r.project }}</a>{% else %}{{ r.project }}{% endif %}</span>{% endif %}</td>
+      <td class="mono small" data-l="Version">{{ r.version or '–' }}</td>
+      <td class="mono small hide-m">{{ r.branch or '–' }}</td>
+      <td class="small nowrap" data-l="Support ends">{{ r.eol or ('–' if r.status != 'eol' else 'ended') }}</td>
+      <td class="eol-st"><span class="tag {{ tones[r.status] }}"{% if r.note %} title="{{ r.note }}"{% endif %}>{{ labels[r.status] }}</span>{% if r.note %}<span class="sub">{{ r.note }}</span>{% endif %}</td>
+      <td class="mono small hide-m nowrap">{% if r.latest and r.link %}<a href="{{ r.link }}" rel="noreferrer" target="_blank">{{ r.latest }} {{ ic('external', 's') }}</a>{% else %}{{ r.latest or '–' }}{% endif %}</td>
+    </tr>
+{% endfor %}{% endmacro %}
+{% macro eolhead() %}<thead><tr><th>Item</th><th class="main">Where</th><th>Version</th><th class="hide-m">Branch</th><th>Support ends</th><th>Status</th><th class="hide-m">Latest</th></tr></thead>{% endmacro %}
+<section class="card flush sec" id="needs">
+  <div class="card-h"><span class="tile sm red">{{ ic('eol', 's') }}</span><h2>Needs a plan</h2><span class="sub">support ended or ends within 6 months</span></div>
+  {% if not rows %}{{ empty('eol', 'Nothing with a known lifecycle', 'Nothing with a known lifecycle found on this server yet.') }}
+  {% elif not act %}{{ empty('check', 'All supported', 'Everything with a known lifecycle still gets security fixes.') }}
+  {% else %}<div class="scroll-x"><table class="t stack">{{ eolhead() }}<tbody>{{ eolrows(act) }}</tbody></table></div>{% endif %}
+</section>
+{% if rest %}
+<section class="card flush sec" id="rest">
+  <details class="fold-rows">
+    <summary class="card-h"><span class="tile sm">{{ ic('check', 's') }}</span><h2>Supported and unknown</h2><span class="sub">{{ rest|length }} items · click to show</span></summary>
+    <div class="scroll-x"><table class="t stack">{{ eolhead() }}<tbody>{{ eolrows(rest) }}</tbody></table></div>
+  </details>
+</section>
+{% endif %}
+<p class="small muted mt14">{{ ic('download', 's') }} Data: <a href="https://endoflife.date" rel="noreferrer" target="_blank">endoflife.date</a>
+    {% if feed %}· last fetched {{ (feed.ok_at or 'never')[:16]|replace('T', ' ') }}{% if not feed.ok %} · <span class="c-p1">last download failed: {{ feed.error }}</span>{% endif %}{% else %}· not downloaded yet (runs with the nightly sync){% endif %}</p>
+</div>
+{% endblock %}

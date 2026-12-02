@@ -1,0 +1,135 @@
+{% extends "_layout.html" %}
+{% set preheader = (new|length) ~ " new P1/P2 vulnerabilities on " ~ hostname ~ ". Risk score " ~ '{:,}'.format(score) ~ "." %}
+{% block header_right %}{{ hostname }}<br><span style="color:#5f6a84;">scanned {{ scanned }} UTC</span>{% endblock %}
+{% block body %}
+<p style="margin:0 0 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8d97ad;font-weight:700;">Security digest</p>
+<h1 style="margin:0 0 10px;font-size:24px;line-height:1.25;color:#ffffff;font-weight:800;letter-spacing:-.02em;">
+  {% if n_new %}{{ n_new }} new urgent vulnerabilit{{ 'y' if n_new == 1 else 'ies' }}{% if p1 %} <span style="color:#ff4d5e;">· {{ p1 }} P1</span>{% endif %}
+  {% elif esc %}{{ esc|length }} vulnerabilit{{ 'y' if esc|length == 1 else 'ies' }} became more dangerous
+  {% else %}{{ lapsed|length }} accepted risk{{ '' if lapsed|length == 1 else 's' }} expired{% endif %}
+</h1>
+<p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#b5bfd3;">
+  {% if not n_new and esc %}Nothing new was found, but these open vulnerabilities got riskier (CISA KEV, new exploits, EPSS, attacks).{% elif not n_new %}Nothing new and urgent; these risk decisions ended and the findings count again.{% else %}Found since the last report. {% if p1 %}<strong style="color:#fff;">P1 means exploited in the wild (CISA KEV) or critical and very likely to be (EPSS ≥ 10%) — fix these first.</strong>{% else %}P2 items are critical/high and likely to be exploited soon, or have a public exploit and a fix.{% endif %}{% endif %}
+</p>
+{% if summary %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;background:#121634;border:1px solid #2b3563;border-radius:12px;">
+<tr><td style="padding:12px 16px;">
+  <div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#a99cff;font-weight:700;margin:0 0 4px;">In short · local AI</div>
+  <div style="font-size:14px;line-height:1.6;color:#dfe5f2;">{{ summary }}</div>
+</td></tr>
+</table>
+{% endif %}
+
+<!-- totals -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;">
+<tr>
+  {% for p in [1, 2, 3, 4] %}
+  <td width="25%" style="padding:0 {{ '0' if loop.last else '8px' }} 0 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0c1324;border:1px solid #222c47;border-radius:12px;">
+      <tr><td style="height:3px;background:{{ prio_colors[p][0] }};border-radius:12px 12px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
+      <tr><td style="padding:10px 12px 12px;">
+        <div style="font-size:11px;color:#8d97ad;font-weight:600;">P{{ p }} open</div>
+        <div style="font-size:24px;font-weight:800;color:#ffffff;letter-spacing:-.02em;">{{ '{:,}'.format(totals[p]) }}</div>
+      </td></tr>
+    </table>
+  </td>
+  {% endfor %}
+</tr>
+</table>
+
+{% if esc %}
+<!-- became more dangerous (sentinel/escalate.py) -->
+<p style="margin:0 0 10px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8d97ad;font-weight:700;">Became more dangerous</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border:1px solid #222c47;border-radius:12px;border-collapse:separate;">
+{% for e in esc %}
+<tr><td style="padding:10px 14px;{% if not loop.first %}border-top:1px solid #1c2540;{% endif %}font-size:12.5px;color:#b5bfd3;line-height:1.5;">
+  <a href="{{ link('/vuln/' ~ e.vuln_id) }}" style="color:{{ '#ff9aa4' if e.urgent else '#ffffff' }};font-weight:700;text-decoration:none;">{{ e.title }}</a>
+</td></tr>
+{% endfor %}
+</table>
+{% endif %}
+
+{% if lapsed %}
+<!-- accepted risks that lapsed -->
+<p style="margin:0 0 10px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8d97ad;font-weight:700;">Accepted risks that expired</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border:1px solid #222c47;border-radius:12px;border-collapse:separate;">
+{% for a in lapsed %}
+<tr><td style="padding:10px 14px;{% if not loop.first %}border-top:1px solid #1c2540;{% endif %}font-size:12.5px;color:#b5bfd3;line-height:1.5;">
+  <a href="{{ link('/vuln/' ~ a.vuln_id) }}" style="color:#ffffff;font-weight:700;text-decoration:none;">{{ a.vuln_id }}</a>
+  on {{ a.target or 'all targets' }} · accepted by {{ a.created_by }} until {{ a.expires }}
+  <div style="color:#7d88a2;">{{ a.reason[:160] }} — counts again now.</div>
+</td></tr>
+{% endfor %}
+</table>
+{% endif %}
+
+{% if new %}
+<!-- new vulnerabilities -->
+<p style="margin:0 0 10px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8d97ad;font-weight:700;">What is new</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #222c47;border-radius:12px;border-collapse:separate;">
+{% for r in new %}
+<tr><td style="padding:12px 14px;{% if not loop.first %}border-top:1px solid #1c2540;{% endif %}">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td width="40" valign="top" style="padding-top:2px;">
+      <span style="display:inline-block;background:{{ prio_colors[r.p][0] }};color:{{ prio_colors[r.p][1] }};font-size:11px;font-weight:800;border-radius:6px;padding:2px 7px;">P{{ r.p }}</span>
+    </td>
+    <td valign="top">
+      <a href="{{ link('/vuln/' ~ r.vuln_id) }}" style="color:#ffffff;font-weight:700;font-size:14px;text-decoration:none;">{{ r.vuln_id }}</a>
+      {% if r.ransomware %}<span title="Known ransomware campaign use (CISA KEV): fix first" style="display:inline-block;margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.06em;color:#ffb0b8;border:1px solid #a33a47;border-radius:5px;padding:0 5px;">RANSOMWARE</span>{% endif %}
+      {% if r.kev %}<span style="display:inline-block;margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.06em;color:#ffb0b8;border:1px solid #a33a47;border-radius:5px;padding:0 5px;">KEV</span>{% set kd = kev_deadline(r.kev_due) %}{% if kd and kd.overdue %} <span style="font-size:11px;color:#ffb0b8;">(KEV overdue)</span>{% endif %}{% endif %}
+      {% if r.exploit %}<span title="{{ exploit_label(r.exploit) }}" style="display:inline-block;margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.06em;color:#ffc08a;border:1px solid #9a5a22;border-radius:5px;padding:0 5px;">EXPLOIT</span>{% endif %}
+      {% if r.title %}<div style="font-size:12.5px;color:#b5bfd3;margin-top:3px;line-height:1.45;">{{ r.title[:140] }}</div>{% endif %}
+      <div style="font-size:11.5px;color:#7d88a2;margin-top:5px;line-height:1.5;">
+        <span style="font-family:ui-monospace,Menlo,Consolas,monospace;color:#a9b4cb;">{{ (r.pkgs or '')[:70]|replace(',', ', ') }}</span>
+        &nbsp;→&nbsp; {{ (r.where_ or '')[:90]|replace(',', ', ') }}
+      </div>
+    </td>
+    <td width="96" valign="top" align="right" style="font-size:11.5px;color:#8d97ad;white-space:nowrap;line-height:1.6;">
+      {% if r.epss is not none %}EPSS <b style="color:{{ '#ff9a3c' if r.epss >= 0.1 else '#e6ebf5' }};">{{ '%.1f'|format(r.epss * 100) }}%</b><br>{% endif %}
+      {% if r.has_fix %}<span style="color:#2dd4a7;font-weight:700;">fix available</span>{% else %}<span style="color:#5f6a84;">no fix yet</span>{% endif %}
+    </td>
+  </tr></table>
+</td></tr>
+{% endfor %}
+{% if more %}<tr><td style="padding:12px 14px;border-top:1px solid #1c2540;font-size:12.5px;color:#8d97ad;">… and {{ more }} more in the app.</td></tr>{% endif %}
+</table>
+{% endif %}
+
+{% if areas %}
+<!-- hotspots -->
+<p style="margin:26px 0 10px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8d97ad;font-weight:700;">Most exposed areas</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #222c47;border-radius:12px;border-collapse:separate;">
+{% set top = areas[0].score or 1 %}
+{% for a in areas %}
+<tr><td style="padding:10px 14px;{% if not loop.first %}border-top:1px solid #1c2540;{% endif %}">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td width="150" style="font-size:13px;font-weight:700;"><a href="{{ link('/project/' ~ a.key) }}" style="color:#e6ebf5;text-decoration:none;">{{ a.name }}</a></td>
+    <td style="padding:0 12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#1a2238;border-radius:4px;"><tr>
+        {% set w = [((a.score / top) * 100)|round|int, 3]|max %}
+        <td width="{{ w }}%" style="height:7px;background:{{ '#ff4d5e' if a.counts[1] else ('#ff9a3c' if a.counts[2] else '#f2c94c') }};border-radius:4px;font-size:0;line-height:0;">&nbsp;</td>
+        {% if w < 100 %}<td style="font-size:0;line-height:0;">&nbsp;</td>{% endif %}
+      </tr></table>
+    </td>
+    <td width="120" align="right" style="font-size:11.5px;color:#8d97ad;white-space:nowrap;">
+      <b style="color:#ffffff;font-size:13px;">{{ '{:,}'.format(a.score) }}</b> risk · P1 {{ a.counts[1] }} · P2 {{ a.counts[2] }}
+    </td>
+  </tr></table>
+</td></tr>
+{% endfor %}
+</table>
+{% endif %}
+
+{% for n in log_notes or [] %}
+<p style="margin:14px 0 0;font-size:13px;line-height:1.6;color:#ffcf8a;">{{ n }}</p>
+{% endfor %}
+{% if top_fixes %}
+<p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#dfe5f2;">{{ top_fixes }} (<a href="{{ link('/fixplan') }}" style="color:#8fb4ff;">see Fix plan</a>)</p>
+{% endif %}
+
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 0;"><tr>
+  <td style="border-radius:10px;background:#e43c3d;"><a href="{{ link('/findings?p=2') }}" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Review urgent vulnerabilities →</a></td>
+  <td style="padding-left:10px;"><a href="{{ link('/map') }}" style="display:inline-block;padding:11px 18px;font-size:13.5px;font-weight:600;color:#d4dbea;text-decoration:none;border:1px solid #2b3656;border-radius:10px;">Infrastructure map</a></td>
+</tr></table>
+<p style="margin:18px 0 0;font-size:12px;color:#7d88a2;line-height:1.5;">Risk score {{ '{:,}'.format(score) }} = 10 × P1 + 3 × P2 + 0.5 × P3, counted over distinct CVEs.</p>
+{% endblock %}

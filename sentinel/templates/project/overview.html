@@ -1,0 +1,82 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, cnts, score, empty, vtable, person with context %}
+{% block tab %}
+{% set live = live_strip(hub) %}
+{% include "project/_live_strip.html" %}
+{% include "project/_facts.html" %}
+<div class="grid g-main">
+  <div class="stack">
+    <section class="hero{{ ' calm' if not urgent }}">
+      <div class="hero-grid">
+        <div>
+          <h3>Project risk</h3>
+          <div class="row mt8"><span class="big lv-{{ a.level }}">{{ '{:,}'.format(a.score|int) }}</span></div>
+          <p class="muted small">risk = 10×P1 + 3×P2 + 0.5×P3</p>
+          <p class="say">{% if a.counts[1] %}<b>{{ a.counts[1] }} P1 need attention now.</b>{% elif a.counts[2] %}<b>No P1.</b> {{ a.counts[2] }} P2 to fix this week.{% else %}<b>Nothing urgent here.</b>{% endif %}
+            {% if a.fixable %} {{ '{:,}'.format(a.fixable) }} open vulnerabilities have a fix.{% endif %}</p>
+        </div>
+        <div class="row">
+          {{ svg.donut(a.counts) }}
+          <div class="legend">
+            {% set names = {1: 'Act now', 2: 'This week', 3: 'Plan', 4: 'Backlog'} %}
+            {% for p in [1, 2, 3, 4] %}<a href="{{ L.findings(slug, area=key, p=p) }}"><i class="bg-p{{ p }}"></i><span>P{{ p }} · {{ names[p] }}</span><b>{{ '{:,}'.format(a.counts[p] or 0) }}</b></a>{% endfor %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="card flush">
+      <div class="card-h"><h2>Where the risk comes from</h2><span class="sub">images versus application dependencies</span></div>
+      <div class="pad">
+        <div class="split-r"><span class="tile sm">{{ ic('box', 's') }}</span><span><a href="{{ L.findings(slug, area=key, kind='image') }}"><b>Container images</b></a><span class="s">{{ a.containers|length }} container{{ '' if a.containers|length == 1 else 's' }}</span></span>{{ cnts(a.split.image.counts) }}<span class="rpill {{ 'p1' if a.split.image.counts[1] else ('p2' if a.split.image.counts[2] else 'p3') }}">{{ '{:,}'.format(a.split.image.score|int) }}</span></div>
+        <div class="split-r"><span class="tile sm">{{ ic('code', 's') }}</span><span><a href="{{ L.findings(slug, area=key, kind='lockfile') }}"><b>Dependencies</b></a><span class="s">{{ a.lockfiles|length }} lockfile{{ '' if a.lockfiles|length == 1 else 's' }}</span></span>{{ cnts(a.split.lockfile.counts) }}<span class="rpill {{ 'p1' if a.split.lockfile.counts[1] else ('p2' if a.split.lockfile.counts[2] else 'p3') }}">{{ '{:,}'.format(a.split.lockfile.score|int) }}</span></div>
+      </div>
+    </div>
+    {#- the sheet can be two screens long: on a phone and a tablet it opens with "Read the whole sheet" (no script) -#}
+    {% if sheet and sheet.html %}<div class="sheet-fold"><input type="checkbox" id="sheet-all" class="sheet-tg"><div class="sheet-in">{% include "project/_sheet.html" %}</div>
+      <label for="sheet-all" class="btn sm sheet-btn"><span class="pk-open">{{ ic('chev-down', 's') }} Read the whole sheet</span><span class="pk-close">{{ ic('up', 's') }} Show less</span></label></div>
+    {% else %}{% include "project/_sheet.html" %}{% endif %}
+
+  </div>
+
+  <div class="stack">
+    <div class="card flush">
+      <div class="card-h"><h2>At a glance</h2></div>
+      <div class="mini-stats two">
+        <a href="{{ L.findings(slug, area=key, p=2) }}"><b class="{{ 'c-p1' if urgent else 'c-ok' }}">{{ urgent }}</b><span>urgent open</span></a>
+        <a href="{{ L.project(slug, key, 'fix') }}"><b class="c-ok">{{ '{:,}'.format(a.fixable) }}</b><span>with a fix</span></a>
+        <a href="{{ L.project(slug, key, 'containers') }}"><b>{{ a.containers|length }}</b><span>containers · {{ a.lockfiles|length }} lockfiles</span></a>
+        <a href="{{ L.findings(slug, area=key, p=4, acc=1) }}"><b>{{ n_accepted or 0 }}</b><span>accepted risks</span></a>
+      </div>
+    </div>
+    {% include "project/_links.html" %}
+    {% if mag %}
+    <div class="note{{ ' warn' if mag.open or not mag.checked else '' }}">{{ ic('box') }}<div><b>{{ mag.text }}</b>
+      {% if not mag.loaded %}<div class="small muted">The advisory feed (OSV) has not been downloaded yet.</div>
+      {% elif mag.checked %}<div class="small">{{ mag.open }} Magento advisor{{ 'y' if mag.open == 1 else 'ies' }} open{% if mag.open %} — listed with the source "Magento advisory" in Vulnerabilities{% endif %}</div>{% endif %}
+      {% if mag.behind %}<div class="small">{{ mag.behind }}</div>{% endif %}
+      {% if mag.status and mag.status != 'affected' %}<div class="small muted">{{ mag.status }}</div>{% endif %}</div></div>
+    {% endif %}
+    {% if handled is not none %}
+    <div class="card"><div class="card-h"><h2>Handled by</h2><a class="more" href="{{ L.project(slug, key, 'people') }}">All {{ ic('arrow', 's') }}</a></div>
+      <div class="stack g10">
+        {% for n in handled.managers %}<div class="who-cell"><span class="avatar xs">{{ n[:2]|upper }}</span><div><b>{{ person(n, 'manager') }}</b><span>manager</span></div></div>{% endfor %}
+        {% for n in handled.developers %}<div class="who-cell"><span class="avatar xs">{{ n[:2]|upper }}</span><div><b>{{ person(n, 'developer') }}</b><span>developer{{ ' · you' if n == user.username }}</span></div></div>{% endfor %}
+        {% if not handled.managers and not handled.developers %}<p class="muted small">Nobody is assigned to this project yet.</p>{% endif %}
+      </div></div>
+    {% endif %}
+    <div class="card"><div class="card-h"><h2>Websites</h2><a class="more" href="{{ L.project(slug, key, 'sites') }}">All {{ ic('arrow', 's') }}</a></div>
+      <div class="feed">
+        {% for h in a.vhosts[:3] %}<div class="feed-i"><span class="dot warn mt8"></span><div class="t"><b>{% if exp and h in exp.sites %}<a href="{{ L.site(slug, h) }}">{{ h }}</a>{% else %}{{ h }}{% endif %}</b> <a href="https://{{ h }}" rel="noreferrer" target="_blank" title="Open the site" aria-label="Open {{ h }}">{{ ic('external', 's') }}</a><div class="muted">reachable from the internet</div></div><span class="tag pub">public</span></div>{% endfor %}
+        {% for h in a.vhosts_internal[:2] %}<div class="feed-i"><span class="dot off mt8"></span><div class="t"><b>{% if exp and h in exp.sites %}<a href="{{ L.site(slug, h) }}">{{ h }}</a>{% else %}{{ h }}{% endif %}</b><div class="muted">configured, not reachable from outside</div></div><span class="tag off">closed</span></div>{% endfor %}
+        {% if not a.vhosts and not a.vhosts_internal %}<p class="muted small">No website points to this project.</p>{% endif %}
+      </div></div>
+  </div>
+</div>
+    {% if a.tids %}
+    <div class="card flush mt20">
+      <div class="card-h"><h2>Top vulnerabilities</h2><span class="sub">the 5 most urgent of this project</span><a class="more" href="{{ L.project(slug, key, 'vulns') }}">All {{ ic('arrow', 's') }}</a></div>
+      {{ vtable(rows[:5], empty='No P1–P3 vulnerabilities in this project.', compact=true) }}
+    </div>
+    {% endif %}
+{% endblock %}

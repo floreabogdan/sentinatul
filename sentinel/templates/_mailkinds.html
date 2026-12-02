@@ -1,0 +1,10 @@
+{# how a person gets mail from one server (sentinel/mailkinds.py) #}
+{% macro kinds_row(kinds, KINDS, who='you') %}
+<div class="mk-row" data-test="mail-kinds">
+  {% for k, d in KINDS.items() %}
+  <label class="field mk"><span class="lbl">{{ d[0] }}</span>
+    <select class="inp" name="k_{{ k }}" aria-label="{{ d[0] }}">{% for v in d[2] %}<option value="{{ v }}"{% if kinds[k] == v %} selected{% endif %}>{{ {'on': 'Send', 'off': 'Do not send', 'daily': 'Every day', 'weekly': 'Once a week'}.get(v, v)|capitalize }}</option>{% endfor %}</select>
+    <span class="hint">{{ d[1] }}</span></label>
+  {% endfor %}
+</div>
+{% endmacro %}

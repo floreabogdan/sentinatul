@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty, sec with context %}
+{#- /admin/intel/quality (plan 09): hand-marked traffic samples, miss rate, precision, classifier gate. Autoescaped. -#}
+{% block title %}Traffic quality{% endblock %}
+{% macro sample(rows, title, what) %}
+<section class="card flush sec-s">
+  <div class="card-h"><h2>{{ title }}</h2><span class="sub">{{ rows|length }} row(s) · {{ what }}</span></div>
+  {% if rows %}
+  <div class="scroll-x"><table class="tbl">
+    <thead><tr><th>At</th><th>Site</th><th>Line</th><th class="r">Score</th><th class="r">Status</th><th>Reasons</th><th>Mark</th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td class="mono small">{{ r.at }}</td><td>{{ r.site }}</td><td><code>{{ r.line }}</code></td>
+      <td class="r num">{{ r.score }}</td><td class="r num">{{ r.status }}</td>
+      <td>{% for f in r.feats %}<span class="tag">{{ f }}</span> {% endfor %}</td>
+      <td class="nowrap"><label><input type="radio" name="m{{ r.id }}" value="fine"{% if r.mark == 'fine' %} checked{% endif %}> fine</label>
+        <label><input type="radio" name="m{{ r.id }}" value="suspicious"{% if r.mark == 'suspicious' %} checked{% endif %}> suspicious</label></td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="pad small muted">Nothing in this sample.</p>{% endif %}
+</section>
+{% endmacro %}
+{% block content %}
+<div class="sv adm">
+<div class="head">
+  <div><div class="eyebrow">Administration · <a href="/admin/intel">Intel &amp; traffic</a></div><h1>Traffic quality</h1>
+    <p class="lead">Mark a random draw of the last {{ q.days }} days of samples by hand: {{ q.n }} low-score answered requests (did the score miss an attack?) and {{ q.n }} high-score requests (was the score right?).</p></div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('alert' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+
+{% if not has %}
+{{ empty('activity', 'No samples yet', 'Samples are taken while Sentinel reads shipped web logs.') }}
+{% else %}
+<div class="grid g2 sec-s">
+  <section class="card" id="metrics">{{ sec('Rates', 'activity') }}
+    <div class="kv">
+      <span class="k">Low-score marked</span><span>{{ m.cold_marked }} · {{ m.cold_suspicious }} suspicious</span>
+      <span class="k">Miss rate</span><span>{% if m.miss is none %}<span class="dim">needs {{ q.min }} marks</span>{% else %}<b>{{ '%.1f'|format(m.miss * 100) }}%</b>{% endif %}</span>
+      <span class="k">High-score marked</span><span>{{ m.hot_marked }} · {{ m.hot_suspicious }} suspicious</span>
+      <span class="k">Precision</span><span>{% if m.precision is none %}<span class="dim">needs {{ q.min }} marks</span>{% else %}<b>{{ '%.1f'|format(m.precision * 100) }}%</b>{% endif %}</span>
+    </div>
+  </section>
+  <section class="card" id="gate">{{ sec('Classifier gate', 'shield') }}
+    <p><span class="tag {{ 'org' if g.open else '' }}">{{ 'open' if g.open else 'closed' }}</span> {{ g.reason }}</p>
+    <p class="small muted">The classifier task runs only after {{ q.rounds }} dictionary review rounds, with {{ q.min }} marks in each sample, and when the miss rate is at least {{ '%.0f'|format(q.miss) }}% or the precision below {{ '%.0f'|format(q.prec) }}%.</p>
+  </section>
+</div>
+
+<form method="post" action="/admin/intel/quality/draw" class="sec-s">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="btn" type="submit">{{ ic('refresh', 's') }} New random draw</button>
+  {% if d.at %}<span class="small muted">current draw {{ d.at }}; marks are kept</span>{% endif %}
+</form>
+
+<form method="post" action="/admin/intel/quality/mark" id="marks">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if d.cold or d.hot %}
+  {{ sample(cold, 'Low score, answered', 'should all be fine') }}
+  {{ sample(hot, 'High score', 'should all be suspicious') }}
+  <button class="btn pri" type="submit">{{ ic('check', 's') }} Save marks</button>
+  {% else %}<p class="small muted">No draw yet: start one above.</p>{% endif %}
+</form>
+
+{% if history %}
+<section class="card flush sec-s"><div class="card-h"><h2>Earlier draws</h2></div>
+  <table class="tbl"><thead><tr><th>Draw</th><th class="r">Low marked</th><th class="r">Miss</th><th class="r">High marked</th><th class="r">Precision</th></tr></thead>
+  <tbody>{% for x in history %}<tr><td class="mono small">{{ x.at }}</td><td class="r num">{{ x.cold_marked }}</td>
+    <td class="r num">{% if x.miss is none %}–{% else %}{{ '%.1f'|format(x.miss * 100) }}%{% endif %}</td><td class="r num">{{ x.hot_marked }}</td>
+    <td class="r num">{% if x.precision is none %}–{% else %}{{ '%.1f'|format(x.precision * 100) }}%{% endif %}</td></tr>{% endfor %}</tbody></table>
+</section>
+{% endif %}
+{% endif %}
+
+<section class="card flush sec-s" id="waves"><div class="card-h"><h2>Scrape-wave hours, last 30 days</h2></div>
+  <p class="pad small muted">{{ rule }}</p>
+  {% if waves %}<table class="tbl"><thead><tr><th>Server</th><th>Site</th><th>Hour (UTC)</th><th class="r">Addresses</th><th class="r">New</th><th>Top template</th></tr></thead>
+  <tbody>{% for w in waves %}<tr><td>{{ w.server }}</td><td>{{ w.site }}</td><td class="mono">{{ w.hour }}</td><td class="r num">{{ '{:,}'.format(w.ips) }}</td><td class="r num">{{ w.new }}%</td><td class="mono">{{ w.top_tpl }}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<p class="pad small muted">No scrape wave in the last 30 days.</p>{% endif %}
+</section>
+</div>
+{% endblock %}

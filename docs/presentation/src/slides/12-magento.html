@@ -1,0 +1,32 @@
+<section class="slide" data-chapter="Atacuri" data-flow="colectare">
+  <div class="kicker">reguli scrise pentru noi</div>
+  <h2>Scenariile Magento</h2>
+  <div class="swap grow">
+    <div class="cards scen" style="--cols:2">
+      <div class="card" style="--card-accent: var(--p1)"><h3>Parole ghicite la admin</h3><p>Peste 5 încercări de login în panoul de admin, mai repede de una la 30 de secunde.</p></div>
+      <div class="card" style="--card-accent: var(--p2)"><h3>Parole ghicite pe API</h3><p>Același tipar pe cererile de token REST (admin sau client).</p></div>
+      <div class="card" style="--card-accent: var(--p3)"><h3>Căutare de fișiere secrete</h3><p>env.php, backup-uri, loguri, unelte vechi (magmi, downloader): peste 2 cereri.</p></div>
+      <div class="card" style="--card-accent: var(--brand2)"><h3>Testare de carduri furate</h3><p>Peste 10 plăți încercate rapid prin API-ul de coș.</p></div>
+    </div>
+    <figure class="shot fill frag"><img data-shot="ip-profile" alt="Fișa unui IP atacator"></figure>
+  </div>
+  <p class="foot frag" data-step="1">Fișa unui atacator: tot ce știm despre adresă, <span class="accent">fără să întrebăm pe nimeni din afară</span>.</p>
+  <aside class="details">
+    <h3>Pragurile exacte (CrowdSec „leaky bucket”)</h3>
+    <p>Fiecare adresă are o „găleată”: fiecare cerere potrivită pune o picătură, o picătură se scurge la fiecare interval. Alerta pornește când găleata dă pe dinafară.</p>
+    <ul>
+      <li><code>redwood/magento-admin-bf</code>: POST la login-ul de admin, capacitate 5, scurgere 30 s, pauză 5 min.</li>
+      <li><code>redwood/magento-api-token-bf</code>: POST la rest/…/integration/(admin|customer)/token, 5 / 30 s / 5 min.</li>
+      <li><code>redwood/magento-probing</code>: app/etc/env.php, local.xml, downloader/, magmi, var/backups|export|log, dev/tests, setup/, magento_version…: capacitate 2, scurgere 60 s, pauză 10 min.</li>
+      <li><code>redwood/magento-carding</code>: POST/PUT /V1/guest-carts|carts/mine/…/payment-information: capacitate 10, scurgere 1 min, pauză 10 min.</li>
+    </ul>
+    <cite>crowdsec/scenarios/magento-admin-bf.yaml:4-33 · crowdsec/scenarios/magento-probing.yaml:3-32</cite>
+    <h3>Fișa unui IP</h3>
+    <ul>
+      <li>Blocat acum sau nu, protejat (nu poate fi blocat), alerte CrowdSec, login-uri SSH ratate în 7 zile, pe ce liste publice apare, dacă e un om de-al nostru logat în Sentinel.</li>
+      <li>Ce a făcut pe celelalte servere, acțiunile de blocare propuse, explicația AI.</li>
+      <li>Țara: bază de date locală (DB-IP Lite), fără căutări pe internet.</li>
+    </ul>
+    <cite>sentinel/templates/ip.html:14-102 · sentinel/ipdossier.py:1 · sentinel/geo.py</cite>
+  </aside>
+</section>

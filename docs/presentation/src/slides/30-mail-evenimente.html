@@ -1,0 +1,29 @@
+<section class="slide" data-chapter="Mailuri" data-flow="actiune">
+  <div class="kicker">mailuri reale · evenimente</div>
+  <h2>Ce s-a schimbat pe servere, în timp real</h2>
+  <div class="minis">
+    <div class="mini frag">
+      <figure class="mail" data-mail="ev-mysql"></figure>
+      <p><b>MySQL deschis spre internet</b> pe maplewood.example</p>
+    </div>
+    <div class="mini frag">
+      <figure class="mail" data-mail="ev-root-ssh"></figure>
+      <p><b>Root logat prin SSH</b> pe juniper: de pe VPN-ul Redwood, deci așteptat, dar vizibil</p>
+    </div>
+    <div class="mini frag">
+      <figure class="mail" data-mail="ev-container"></figure>
+      <p><b>Container care repornește în buclă</b> pe elmwood</p>
+    </div>
+  </div>
+  <aside class="details">
+    <h3>Mailurile de evenimente</h3>
+    <ul>
+      <li>Evenimente: schimbări pe server (cheie SSH nouă, sudo, port public nou), alerte CrowdSec, sănătate și protecții, semne de compromitere.</li>
+      <li>Se trimit critical, high și medium; low niciodată. Se adună: critic imediat, high la 5 minute, medium la 15.</li>
+      <li>Fiecare mail spune „Nothing was blocked automatically”: omul decide ce e normal.</li>
+      <li>Evenimentele din ±30 de minute de la un deploy primesc eticheta „during deploy”.</li>
+      <li>În Sentinel, fiecare eveniment poate fi triat: nou, în investigare, rezolvat, alarmă falsă; cu responsabil și note. Pagina Activity arată tot istoricul serverului.</li>
+    </ul>
+    <cite>sentinel/mailer.py:455-467, :588 · sentinel/deploys.py:11 · sentinel/triage.py:18</cite>
+  </aside>
+</section>

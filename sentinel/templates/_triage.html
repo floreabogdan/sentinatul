@@ -1,0 +1,39 @@
+{# Triage (status chips, the status bar of a list) and the mute form; used by timeline, threats, check, triage pages. #}
+{% from "_m2.html" import ic %}
+{% set TRI_TAG = {'new': 'org', 'investigating': 'blu', 'resolved': 'ok', 'false_positive': ''} %}
+{% set TRI_LABEL = {'new': 'New', 'investigating': 'Investigating', 'resolved': 'Resolved', 'false_positive': 'False positive'} %}
+
+{% macro chip(status, href=none) %}{% set s = status or 'new' %}{% if href %}<a class="tag {{ TRI_TAG[s] }}" href="{{ href }}" title="Triage: {{ TRI_LABEL[s] }}">{{ TRI_LABEL[s] }}</a>{% else %}<span class="tag {{ TRI_TAG[s] }}">{{ TRI_LABEL[s] }}</span>{% endif %}{% endmacro %}
+
+{# counts: status -> n; links: status -> url (none = not a link); current: the active status filter #}
+{% macro bar(counts, links, current='', all_href=none, what='items', title=none) %}
+<div class="fbar" data-test="triage-bar" aria-label="Triage status">
+  <span class="small muted">{{ ic('flag', 's') }} {{ title or ('Triage of these ' ~ what) }}</span>
+  {% if all_href %}<a class="chip{{ ' on' if not current }}" href="{{ all_href }}"{% if not current %} aria-current="true"{% endif %}>Any status</a>{% endif %}
+  {% for s in ['new', 'investigating', 'resolved', 'false_positive'] %}
+    {% if links.get(s) %}<a class="chip{{ ' on' if current == s }}" href="{{ links[s] }}"{% if current == s %} aria-current="true"{% endif %}>{{ TRI_LABEL[s] }} <b>{{ counts.get(s, 0) }}</b></a>
+    {% else %}<span class="chip">{{ TRI_LABEL[s] }} <b>{{ counts.get(s, 0) }}</b></span>{% endif %}
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# mute: {"target", "row" (active mute or none)}; back: a server path to return to #}
+{% macro mute_card(target, row, label, back, can) %}
+<section class="card sec" id="mute">
+  <div class="card-h"><span class="tile sm">{{ ic('mute', 's') }}</span><h2>Mute</h2><span class="sub">known and accepted: it stays listed, but leaves the counts, Today and the mails until it expires</span></div>
+  {% if row %}
+  <p><span class="tag blu">{{ ic('mute', 's') }} muted until {{ row.expires }}</span> {{ row.reason }} <span class="dim small">· {{ row.created_by }}, {{ row.created_at[:10] }}</span></p>
+  {% if can %}<form class="inline" method="post" action="{{ u('/mute/' ~ row.id ~ '/revoke') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn sm danger-quiet" type="submit">Unmute</button></form>{% endif %}
+  {% elif can %}
+  <form class="vu-acc" method="post" action="{{ u('/mute') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="target" value="{{ target }}"><input type="hidden" name="back" value="{{ back }}">
+    <label class="field grow"><span>Reason</span><input class="inp" name="reason" required maxlength="300" placeholder="e.g. port 8080 is the client's own admin, behind their VPN"></label>
+    <label class="field"><span>Until (UTC, inclusive; empty = 90 days)</span><input class="inp" type="date" name="expires"></label>
+    <button type="submit" class="btn">{{ ic('mute', 's') }} Mute {{ label }}</button>
+  </form>
+  {% else %}<p class="small muted">Not muted. The owner and the server's managers can mute it.</p>{% endif %}
+</section>
+{% endmacro %}

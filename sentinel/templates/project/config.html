@@ -1,0 +1,52 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, empty, sev with context %}
+{#- Config tab: one card per container and runtime; the rows that need a change come first, a group where every
+    row is fine starts closed. Status is a tag, the reason sits under the setting (phones: a card per row). -#}
+{% macro status(r) %}{% if r.env %}<span class="tag blu">depends on the environment</span>{% elif r.ok is none %}<span class="sev unknown">unknown</span>{% elif r.ok %}<span class="tag ok">ok</span>{% else %}{{ sev(r.severity) }}{% endif %}{% endmacro %}
+{% macro row(r) %}
+      <tr{% if not r.env and r.ok is sameas false %} class="cfg-bad"{% endif %}>
+        <td class="nowrap">{{ status(r) }}</td>
+        <td class="main"><span class="mono cfg-k">{{ r.key }}</span><span class="sub cfg-why">{{ r.why }} <a href="{{ r.source }}" rel="noopener noreferrer" target="_blank">source</a></span></td>
+        <td class="mono wrap" data-l="Now">{{ r.current or '—' }}</td>
+        <td class="mono wrap" data-l="Recommended">{{ r.recommended or '—' }}</td>
+        <td class="small muted" data-l="Origin">{{ r.origin }}</td>
+      </tr>
+{% endmacro %}
+{% macro body(g, bad) %}
+  {% if g.runtime == 'php' and g.flavour == 'cli' %}<p class="small note warn cfg-note">These values come from the CLI php.ini; the website's PHP (FPM or Apache) was not found and may use other values.</p>{% endif %}
+  <div class="scroll-x"><table class="t stack cfg-t">
+    <thead><tr><th>Status</th><th>Setting</th><th>Current</th><th>Recommended</th><th>Origin</th></tr></thead>
+    <tbody>
+    {% for r in g.rows if not r.env and r.ok is sameas false %}{{ row(r) }}{% endfor %}
+    {% for r in g.rows if r.env or r.ok is not sameas false %}{{ row(r) }}{% endfor %}
+    </tbody>
+  </table></div>
+  {% if g.snippet %}
+  <div class="pad cfg-snip"><div class="small muted">Lines to add to the config file</div>
+    <pre id="{{ g.id }}" class="codeblock">{{ g.snippet }}</pre>
+    <button type="button" class="btn sm" data-copy="#{{ g.id }}">{{ ic('copy', 's') }} Copy snippet</button></div>
+  {% endif %}
+{% endmacro %}
+{% macro head(g, bad) %}<span class="tile sm">{{ ic('sliders', 's') }}</span><h2 class="mono">{{ g.container }} · {{ g.runtime }}{% if g.version %} {{ g.version }}{% endif %}</h2><span class="sub">{% if bad %}<b class="c-p2">{{ bad }} to change</b>{% if g.rows|length > bad %} · {% endif %}{% endif %}{% if g.rows|length > bad %}{{ g.rows|length - bad }} fine or not decided{% endif %}</span>{% endmacro %}
+{% block tab %}
+{% if not cfg.groups %}
+{{ empty('sliders', 'No config facts', 'No config facts for this project yet. They come from the probe part configfacts (Sentinel probe 2.0, run as root); an older probe or a plain-user run sends none.') }}
+{% else %}
+{% set ns = namespace(bad=0, quiet=0) %}
+{% for g in cfg.groups %}{% set b = g.rows|rejectattr('env')|selectattr('ok', 'sameas', false)|list|length %}{% set ns.bad = ns.bad + b %}{% if not b %}{% set ns.quiet = ns.quiet + 1 %}{% endif %}{% endfor %}
+<p class="small muted cfg-lead">Config facts of {{ (cfg.at or '')[:16]|replace('T', ' ') }} UTC. {% if ns.bad %}<b class="c-p2">{{ ns.bad }} setting{{ 's' if ns.bad != 1 }} to change</b> in {{ cfg.groups|length - ns.quiet }} of {{ cfg.groups|length }} runtimes; they are listed first.{% else %}Nothing to change in {{ cfg.groups|length }} runtime{{ 's' if cfg.groups|length != 1 }}.{% endif %}{% if not cfg.env %} The environment of this project is not set: rules that need it say "depends on the environment".{% endif %}</p>
+{% include "project/_cfgnote.html" %}
+{% for g in cfg.groups %}{% set bad = g.rows|rejectattr('env')|selectattr('ok', 'sameas', false)|list|length %}{% if bad %}
+<section class="card flush cfg-g">
+  <div class="card-h">{{ head(g, bad) }}</div>
+  {{ body(g, bad) }}
+</section>
+{% endif %}{% endfor %}
+{% for g in cfg.groups %}{% set bad = g.rows|rejectattr('env')|selectattr('ok', 'sameas', false)|list|length %}{% if not bad %}
+<details class="card flush cfg-g cfg-fold">
+  <summary class="card-h">{{ head(g, 0) }}<span class="cfg-open">{{ ic('chev-down', 's') }}</span></summary>
+  {{ body(g, 0) }}
+</details>
+{% endif %}{% endfor %}
+{% endif %}
+{% endblock %}

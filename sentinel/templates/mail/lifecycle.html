@@ -1,0 +1,13 @@
+{% extends "_layout.html" %}
+{% set subject = title %}
+{% block body %}
+<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#ffffff;font-weight:800;">{{ title }}</h1>
+{% if warning %}<p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#ff4d5e;"><strong>{{ warning }}</strong></p>{% endif %}
+{% for line in lines %}<p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#b5bfd3;">{{ line }}</p>
+{% endfor %}
+{% if link %}<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;"><tr>
+  <td style="border-radius:10px;background:#e43c3d;"><a href="{{ link }}" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">{{ button }} →</a></td>
+</tr></table>{% endif %}
+{% endblock %}
+
+{% block footer %}Automated message from Sentinel.{% endblock %}

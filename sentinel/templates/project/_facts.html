@@ -1,0 +1,22 @@
+{# "About this project": the projects row of meta/projects.json (plan 03). Every value is autoescaped. #}
+{% from "_m2.html" import ic, empty with context %}
+{% set fv = PV.facts_view(hub) %}
+{% if fv %}
+<section class="card" data-test="facts">
+  <div class="card-h"><span class="tile sm">{{ ic('layers', 's') }}</span><h2>About this project</h2>{% if fv.manifest %}<span class="sub">{{ fv.manifest.name }}</span>{% endif %}</div>
+  {% if fv.manifest and fv.manifest.description %}<p class="muted">{{ fv.manifest.description }}</p>{% endif %}
+  <dl class="kv">
+    <dt>Kind</dt><dd><span class="tag">{{ fv.kind }}</span></dd>
+    <dt>Path</dt><dd><code>{{ fv.path }}</code></dd>
+    {% if fv.found_by %}<dt>Found by</dt><dd>{{ fv.found_by|join(', ') }}</dd>{% endif %}
+    {% if fv.kinds %}<dt>Stack</dt><dd>{% for k in fv.kinds %}<span class="tag">{{ k }}</span> {% endfor %}</dd>{% endif %}
+    {% if fv.components %}<dt>Components</dt><dd>{% for c in fv.components %}<code>{{ c.rel }}</code> {{ c.kind }}{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
+    {% if fv.git %}<dt>Git</dt><dd>{{ ic('git', 's') }} {% if fv.git.head12 %}<code>{{ fv.git.branch or 'detached' }}</code> at <code>{{ fv.git.head12 }}</code>{% if fv.git.head_at %} · {{ fv.git.head_at[:10] }}{% endif %}{% if fv.git.dirty %} · {{ fv.git.dirty }} changed files{% endif %}{% if fv.git.behind %} · {{ fv.git.behind }} behind{% endif %}{% if fv.git.ahead %} · {{ fv.git.ahead }} ahead{% endif %}{% else %}{{ fv.git.state }}{% endif %}</dd>{% endif %}
+    {% if fv.stores %}<dt>Stores</dt><dd>{% for st in fv.stores %}<span class="tag">{{ st.store }}</span>{% if st.role %} {{ st.role }}{% endif %}{% if st.target %} → <a href="{{ L.container(slug, key, st.target) }}">{{ st.target }}</a>{% elif st.host %} → <code>{{ st.host }}{% if st.port %}:{{ st.port }}{% endif %}</code>{% endif %}{{ '; ' if not loop.last }}{% endfor %}</dd>{% endif %}
+    {% if fv.env_keys %}<dt>Environment</dt><dd>{{ fv.env_keys }} keys{% for k, v in fv.env_values|dictsort %}{% if loop.first %} · {% endif %}<code>{{ k }}={{ v }}</code>{{ ' ' if not loop.last }}{% endfor %}</dd>{% endif %}
+  </dl>
+  {% for d in fv.docs %}<details class="mt8"><summary>{{ ic('file-text', 's') }} {{ d.name }}</summary><pre class="readme">{{ d.text }}</pre></details>{% endfor %}
+</section>
+{% else %}
+{{ empty('layers', 'No project facts yet', "Kind, git and stack come from probe 2.0 part discovery; this server's probe has not sent them.") }}
+{% endif %}

@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, notranslate">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Sentinel watches the Redwood servers around the clock and turns vulnerabilities, live attacks and exposures into a short list of what to fix first.">
+  <title>Sentinel · Security monitoring by Redwood</title>
+  <link rel="icon" href="/static/img/sentinel-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/landing/landing.css?v={{ asset_v }}">
+  <script src="/static/landing/landing.js?v={{ asset_v }}"></script>
+</head>
+<body class="lp">
+<div class="bg" aria-hidden="true"><div class="bg-grid"></div><div class="glow g1"></div><div class="glow g2"></div></div>
+
+<header class="nav" data-nav>
+  <a class="nav-brand" href="/" aria-label="Sentinel home"><img src="/static/img/sentinel-mark.svg" alt=""><span>sentinel</span></a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="#trust">Security</a>
+  </nav>
+  <a class="btn btn-ghost nav-login" href="/login" data-test="landing-login">Log in <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+</header>
+
+<main>
+<!-- ============ HERO ============ -->
+<section class="hero">
+  <div class="hero-copy">
+    <p class="kicker rv"><span class="dot-live"></span> Security monitoring · Redwood</p>
+    <h1 class="rv">Know what's exposed.<br><span class="grad">Fix what matters first.</span></h1>
+    <p class="lead rv">Sentinel watches every server around the clock: vulnerabilities, live attacks, exposed files, keys and health. Every morning it turns all of that into a short, ranked list of what to do today.</p>
+    <div class="cta rv">
+      <a class="btn btn-primary" href="/login">Log in <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+      <a class="btn btn-ghost" href="#features">See what it does</a>
+    </div>
+    <ul class="hero-facts rv">
+      <li><b>24/7</b><span>watching</span></li>
+      <li><b>P1–P4</b><span>one clear order</span></li>
+      <li><b>2FA</b><span>on every action</span></li>
+    </ul>
+  </div>
+
+  <div class="hero-visual rv" aria-hidden="true">
+    <div class="radar"><span></span><span></span><span></span><i class="sweep"></i></div>
+    <div class="win">
+      <div class="win-bar"><i></i><i></i><i></i><span>sentinel · Today</span></div>
+      <div class="win-body">
+        <div class="win-side">
+          <img src="/static/img/sentinel-mark.svg" alt="">
+          <b class="on"></b><b></b><b></b><b></b><b></b>
+        </div>
+        <div class="win-main">
+          <div class="win-h"><span>Waiting for you</span><em>4</em></div>
+          <div class="row r1"><span class="pill p1">P1</span><div><b>Attacked right now</b><small>openssl CVE · 41 attempts in the last hour</small></div><span class="live"></span></div>
+          <div class="row r2"><span class="pill p2">P2</span><div><b>One update fixes 214</b><small>php:8.3-fpm image · web-01, web-02</small></div></div>
+          <div class="row r3"><span class="pill p3">P3</span><div><b>New SSH key, owner unknown</b><small>deploy@web-03 · added 2 h ago</small></div></div>
+          <div class="row r4"><span class="pill ok">OK</span><div><b>Nightly scan finished</b><small>12 servers · 0 new P1</small></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="float f-approve">
+      <div class="fa-h"><span class="pill p1 sm">P1</span> Block 203.0.113.24?</div>
+      <div class="fa-body">
+        <div class="code"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="fa-ok"><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7"/></svg> Approved with 2FA</div>
+      </div>
+    </div>
+    <div class="float f-health">
+      <span>Health</span>
+      <div class="lights"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="warn"></i></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STRIP ============ -->
+<section class="strip rv" aria-label="What Sentinel reads">
+  <p>Every finding is checked against</p>
+  <ul>
+    <li>CISA KEV</li><li>EPSS</li><li>SSVC</li><li>Public exploits</li><li>Magento advisories</li><li>Malicious packages</li><li>Live attacks (CrowdSec)</li>
+  </ul>
+</section>
+
+<!-- ============ FEATURES ============ -->
+<section id="features" class="sec">
+  <div class="sec-h rv">
+    <p class="kicker">What it does</p>
+    <h2>Thousands of findings in.<br><span class="grad">A handful of decisions out.</span></h2>
+    <p class="lead">Scanners produce noise. Sentinel adds what it knows about attacks, exploits and fixes, then gives you the few things worth doing.</p>
+  </div>
+
+  <div class="bento">
+    <article class="card c-wide rv">
+      <div class="card-t">
+        <span class="tag red">Live</span>
+        <h3>Attacked right now</h3>
+        <p>When someone on the internet is trying a vulnerability that one of our servers really has, it jumps to P1 and lands in your inbox. Not tomorrow. Now.</p>
+      </div>
+      <div class="viz v-attack" aria-hidden="true">
+        <svg viewBox="0 0 360 200" class="beams" preserveAspectRatio="none">
+          <path d="M20 30 C 120 40, 150 90, 180 100"/><path d="M30 175 C 110 160, 150 120, 180 100"/>
+          <path d="M340 20 C 260 40, 220 80, 180 100"/><path d="M345 180 C 270 170, 220 130, 180 100"/>
+          <path d="M180 8 C 185 50, 182 70, 180 100"/>
+        </svg>
+        <span class="src s1"></span><span class="src s2"></span><span class="src s3"></span><span class="src s4"></span><span class="src s5"></span>
+        <div class="target"><i></i><i></i><b><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/></svg></b></div>
+        <div class="attack-chip"><span class="pill p1 sm">P1</span> 41 hits · last hour</div>
+      </div>
+    </article>
+
+    <article class="card rv">
+      <div class="card-t">
+        <span class="tag">Fix plan</span>
+        <h3>One update, two hundred fixes</h3>
+        <p>Findings are grouped by the change that fixes them, so the biggest wins come first.</p>
+      </div>
+      <div class="viz v-bars" aria-hidden="true">
+        <div class="bar"><span>update php image</span><b data-count="214">0</b><i class="w1"></i></div>
+        <div class="bar"><span>composer update magento</span><b data-count="63">0</b><i class="w2"></i></div>
+        <div class="bar"><span>update nginx</span><b data-count="12">0</b><i class="w3"></i></div>
+      </div>
+    </article>
+
+    <article class="card rv">
+      <div class="card-t">
+        <span class="tag">Priority</span>
+        <h3>P1 to P4, one fixed rule</h3>
+        <p>No gut feeling. The same rule ranks every server, so everyone reads the list the same way.</p>
+      </div>
+      <div class="viz v-prio" aria-hidden="true">
+        <div><span class="pill p1">P1</span><b>Fix now</b><small>exploited or under attack</small></div>
+        <div><span class="pill p2">P2</span><b>This week</b><small>likely to be exploited</small></div>
+        <div><span class="pill p3">P3</span><b>Planned</b><small>serious, no sign of use</small></div>
+        <div><span class="pill p4">P4</span><b>Can wait</b><small>everything else</small></div>
+      </div>
+    </article>
+
+    <article class="card rv">
+      <div class="card-t">
+        <span class="tag">Outside-in</span>
+        <h3>Seen the way an attacker sees it</h3>
+        <p>Every night Sentinel looks at the sites from outside: open ports, files that should never be public, new scripts on the checkout page.</p>
+      </div>
+      <div class="viz v-scan" aria-hidden="true">
+        <div class="browser"><div class="bb"><i></i><i></i><i></i><span>shop.example.com</span></div>
+          <ul>
+            <li><code>/.env</code><span class="ok">hidden</span></li>
+            <li><code>/.git/</code><span class="ok">hidden</span></li>
+            <li><code>:3306</code><span class="ok">closed</span></li>
+            <li><code>checkout.js</code><span class="warn">new script</span></li>
+          </ul>
+          <i class="scanline"></i>
+        </div>
+      </div>
+    </article>
+
+    <article class="card rv">
+      <div class="card-t">
+        <span class="tag">Health</span>
+        <h3>Eight lights per server</h3>
+        <p>Firewall, CrowdSec, fail2ban, updates, disk, backups and the probe itself. All green means you can stop worrying.</p>
+      </div>
+      <div class="viz v-lights" aria-hidden="true">
+        <div><i></i>CrowdSec</div><div><i></i>Bouncer</div><div><i></i>fail2ban</div><div><i></i>Firewall</div>
+        <div><i class="warn"></i>Updates</div><div><i></i>Indicators</div><div><i></i>Disk, backup</div><div><i></i>Probe</div>
+      </div>
+    </article>
+
+    <article class="card c-wide rv">
+      <div class="card-t">
+        <span class="tag violet">Local AI</span>
+        <h3>Explained in plain words</h3>
+        <p>An AI model that runs on our own server, with no internet access, explains each problem and writes a short daily summary. Nothing leaves the house.</p>
+      </div>
+      <div class="viz v-ai" aria-hidden="true">
+        <div class="q">Why is this one P1?</div>
+        <div class="a"><span class="ai-badge"><svg viewBox="0 0 16 16"><path d="M8 1.5l1.6 4.1 4.4.4-3.4 2.8 1.1 4.3L8 10.8 4.3 13.1l1.1-4.3L2 6l4.4-.4z"/></svg></span><p data-type="It's on the CISA list of exploited bugs, and CrowdSec saw 41 attempts against web-02 tonight. The fix ships in the next php image: one update, about ten minutes, no code changes."></p></div>
+      </div>
+    </article>
+
+    <article class="card rv">
+      <div class="card-t">
+        <span class="tag">Access</span>
+        <h3>Every key has an owner</h3>
+        <p>All SSH keys on all servers, matched to people. A key nobody claims, or one known to be leaked, shows up at once.</p>
+      </div>
+      <div class="viz v-keys" aria-hidden="true">
+        <div><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/></svg><code>ana@laptop · ed25519</code><span>Ana</span></div>
+        <div><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/></svg><code>ci-deploy · ed25519</code><span>Pipeline</span></div>
+        <div class="bad"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/></svg><code>deploy@web-03 · rsa</code><span>no owner</span></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ============ HOW ============ -->
+<section id="how" class="sec">
+  <div class="sec-h rv">
+    <p class="kicker">How it works</p>
+    <h2>From a small probe<br><span class="grad">to a clear decision.</span></h2>
+  </div>
+  <ol class="steps">
+    <li class="step rv">
+      <span class="num">01</span>
+      <div class="step-ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></div>
+      <h3>Watch</h3>
+      <p>A small, signed probe on every server scans packages, images and project dependencies each night, and reports health and attacks all day. It updates itself, with automatic rollback.</p>
+    </li>
+    <li class="step rv">
+      <span class="num">02</span>
+      <div class="step-ic"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg></div>
+      <h3>Understand</h3>
+      <p>Each finding gets exploit data, advisories and live attack traffic, is ranked P1 to P4 and grouped by the fix that solves it.</p>
+    </li>
+    <li class="step rv">
+      <span class="num">03</span>
+      <div class="step-ic"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h3>Act</h3>
+      <p>Block an IP, restart or update a container. Sentinel only proposes; a person approves with a fresh 2FA code, and every step goes to the audit log.</p>
+    </li>
+  </ol>
+</section>
+
+<!-- ============ SHOWCASE ============ -->
+<section class="sec showcase">
+  <div class="sc-copy rv">
+    <p class="kicker">Every morning</p>
+    <h2>One page tells you<br><span class="grad">what to do today.</span></h2>
+    <ul class="ticks">
+      <li>What waits for you, across all servers</li>
+      <li>Mail only when something is really urgent</li>
+      <li>Maintenance windows keep the noise out</li>
+      <li>A monthly report, ready for the client</li>
+    </ul>
+  </div>
+  <div class="sc-visual rv" aria-hidden="true">
+    <div class="mail">
+      <div class="mail-h"><img src="/static/img/sentinel-mark.svg" alt=""><div><b>Sentinel</b><small>to you · 07:00</small></div></div>
+      <h4>Good morning. 2 things need you today.</h4>
+      <div class="m-row"><span class="pill p1 sm">P1</span>Attacked right now on web-02</div>
+      <div class="m-row"><span class="pill p2 sm">P2</span>Update php:8.3-fpm (fixes 214)</div>
+      <div class="m-btn">Open Today</div>
+    </div>
+    <div class="score">
+      <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" class="trk"/><circle cx="60" cy="60" r="50" class="val"/></svg>
+      <div><b data-count="92">0</b><small>hardening</small></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TRUST ============ -->
+<section id="trust" class="sec">
+  <div class="sec-h rv">
+    <p class="kicker">Security</p>
+    <h2>Built as carefully<br><span class="grad">as what it protects.</span></h2>
+  </div>
+  <div class="trust">
+    <div class="t rv"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><h3>2FA, always</h3><p>Password plus authenticator code for everyone. Five wrong tries lock the account.</p></div>
+    <div class="t rv"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/></svg><h3>Nothing acts alone</h3><p>Every change on a server is a proposal first, approved by a person with a fresh code.</p></div>
+    <div class="t rv"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg><h3>Roles, not shared logins</h3><p>Managers, developers and viewers each see only their servers. Invites expire in 72 hours.</p></div>
+    <div class="t rv"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><h3>A full audit trail</h3><p>Who logged in, who approved what, from where. A login from a new place sends a mail with “This wasn't me”.</p></div>
+    <div class="t rv"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/></svg><h3>Least privilege</h3><p>The app runs without root, on a read-only file system, behind a strict content policy.</p></div>
+    <div class="t rv"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg><h3>Data stays home</h3><p>The AI runs locally, without internet. Secrets found in code are reported by location, never copied.</p></div>
+  </div>
+</section>
+
+<!-- ============ CTA ============ -->
+<section class="final rv">
+  <img class="final-mark" src="/static/img/sentinel-mark.svg" alt="">
+  <h2>Already on the team?</h2>
+  <p>Log in with your password and authenticator code. No account yet? Ask your Redwood project lead for an invite.</p>
+  <a class="btn btn-primary btn-lg" href="/login">Log in to Sentinel <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+</section>
+</main>
+
+<footer class="foot">
+  <span class="foot-l"><img src="/static/img/sentinel-mark.svg" alt=""> Sentinel</span>
+</footer>
+</body>
+</html>

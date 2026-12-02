@@ -1,0 +1,40 @@
+<section class="slide" data-chapter="Cine vede ce" data-flow="actiune">
+  <div class="kicker">cine vede ce</div>
+  <h2>Fiecare vede doar ce îi trebuie</h2>
+  <div class="roles">
+    <div class="role frag" style="--c: var(--brand2)" data-step="1"><b>Owner</b><span>tot, pe toate serverele; singurul care schimbă setările unui server</span></div>
+    <div class="role frag" style="--c: var(--p2)" data-step="1"><b>Manager</b><span>tot pe serverele lui: aprobă acțiuni, adaugă oameni, acceptă riscuri</span></div>
+    <div class="role frag" style="--c: var(--p3)" data-step="1"><b>Developer</b><span>vede serverul; acționează doar pe proiectele lui (containere, riscuri)</span></div>
+    <div class="role frag" style="--c: var(--p4)" data-step="1"><b>Viewer</b><span>doar citește proiectele la care a fost adăugat</span></div>
+  </div>
+  <div class="locks frag" data-step="2">
+    <span><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> parolă + <dfn data-term="2fa">2FA</dfn> obligatoriu</span>
+    <span><svg class="ico" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.6-3.4 8.2-8 9-4.6-.8-8-4.4-8-9V6z"/></svg> 5 greșeli = blocat 15 minute</span>
+    <span><svg class="ico" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg> totul scris în jurnalul de audit</span>
+  </div>
+  <figure class="shot fill frag roles-shot" data-step="3"><img data-shot="roles" alt="Roles &amp; permissions: ce poate face fiecare rol pe un server"></figure>
+  <aside class="details">
+    <h3>Rolurile, exact</h3>
+    <ul>
+      <li>Owner = superuser, fără roluri pe server. Pe fiecare server: manager, developer sau viewer. Implicit: acces refuzat.</li>
+      <li>Setările serverului: doar owner. „Ask the AI”: toată lumea (5/oră pentru developer și viewer).</li>
+      <li>Developer: vede tot serverul (sau doar proiectele lui, dacă alege „only mine”); paginile de host le vede, containerele doar pe proiectele lui, acceptă riscuri doar pe țintele lui. Developer și viewer nu pot: acțiuni pe host, membri, jurnalul serverului, cheia sondei, pauza sondei.</li>
+      <li>Viewer: doar proiectele la care a fost adăugat.</li>
+    </ul>
+    <cite>sentinel/access.py:1-19, :87-88, :144-159, :184-213 · sentinel/templates/_roles.html</cite>
+    <h3>Intrarea în Sentinel</h3>
+    <ul>
+      <li>Invitație cu link unic (salvat doar ca hash), valabil 72 de ore; un rol necunoscut în invitație devine viewer („an invite never grants more by error”).</li>
+      <li>Cerere de acces: doar ca developer sau viewer, max. 3 de persoană și server în 24 de ore; o aprobă managerii serverului (sau owner-ul).</li>
+      <li>Parola cu Argon2; după parolă urmează mereu 2FA. 5 încercări greșite = 15 minute blocat (și la parolă, și la cod). Sesiunea durează 8 ore.</li>
+      <li>Login de pe o rețea nouă: mail cu „This wasn't me” (link valabil 7 zile): închide toate sesiunile și blochează contul până când Alix resetează accesul. <cite>sentinel/loginips.py:21, :146-148</cite> VPN-ul Redwood nu se salvează.</li>
+    </ul>
+    <cite>sentinel/invites.py:29, :40 · sentinel/config.py:30-31 · sentinel/access.py:315-320 · sentinel/accessreq.py:13-16 · sentinel/auth.py:16-17 · sentinel/loginips.py:21</cite>
+    <h3>Jurnalul de audit</h3>
+    <p>Cine, când, de unde, ce și pe ce server. Owner-ul vede tot, managerul rândurile serverelor lui, ceilalți doar propriile acțiuni.</p>
+    <cite>sentinel/web.py:1891-1925 · sentinel/db.py:918-922</cite>
+    <h3>Paginile de administrare</h3>
+    <p>„My projects” (proiectele tale), Users (cine are ce rol, pe ce server), iar pe server tab-urile de setări: membri, general, sondă, colectare, acțiuni, notificări, zona periculoasă.</p>
+    <cite>sentinel/menu.py:81, :132 · sentinel/routes/members.py:168</cite>
+  </aside>
+</section>

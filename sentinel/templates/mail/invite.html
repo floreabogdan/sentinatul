@@ -1,0 +1,31 @@
+{% extends "_layout.html" %}
+{% set subject = "Sentinel invitation" %}
+{% set preheader = inviter ~ (" reset your access to Sentinel." if reset else " invited you to Sentinel, Redwood's vulnerability monitor.") %}
+{% block header_right %}{{ 'Access reset' if reset else 'Invitation' }}{% endblock %}
+{% block body %}
+<p style="margin:0 0 4px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8d97ad;font-weight:700;">{{ 'Access reset' if reset else 'You are invited' }}</p>
+<h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;color:#ffffff;font-weight:800;letter-spacing:-.02em;">Hi {{ username }},</h1>
+<p style="margin:0 0 18px;font-size:14.5px;line-height:1.65;color:#c3cbdb;">
+  {% if reset %}<strong style="color:#fff;">{{ inviter }}</strong> reset your access to <strong style="color:#fff;">Sentinel</strong>. Choose a new password and pair your authenticator app again.
+  {% else %}<strong style="color:#fff;">{{ inviter }}</strong> invited you to <strong style="color:#fff;">Sentinel</strong>, Redwood's vulnerability monitor for the staging infrastructure.{% endif %}
+</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#0c1324;border:1px solid #222c47;border-radius:12px;margin:0 0 22px;">
+  <tr>
+    <td style="padding:14px 16px;font-size:12px;color:#8d97ad;">Username<br><b style="font-size:15px;color:#ffffff;font-family:ui-monospace,Menlo,Consolas,monospace;">{{ username }}</b></td>
+    <td style="padding:14px 16px;font-size:12px;color:#8d97ad;">Role<br><b style="font-size:15px;color:#ffffff;">{{ role }}</b></td>
+    <td style="padding:14px 16px;font-size:12px;color:#8d97ad;">Link valid until<br><b style="font-size:15px;color:#ffffff;">{{ expires }} UTC</b></td>
+  </tr>
+</table>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+  <td style="border-radius:10px;background:#e43c3d;"><a href="{{ link }}" style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">{{ 'Reset my access' if reset else 'Accept invitation' }} →</a></td>
+</tr></table>
+<p style="margin:22px 0 6px;font-size:13px;line-height:1.6;color:#b5bfd3;"><b style="color:#fff;">What happens next</b></p>
+<ol style="margin:0;padding-left:20px;font-size:13px;line-height:1.7;color:#b5bfd3;">
+  <li>Set a password (at least 12 characters).</li>
+  <li>Scan the QR code with an authenticator app (Google Authenticator, 1Password, Authy…).</li>
+  <li>From then on, log in with your password + the 6-digit code.</li>
+</ol>
+<p style="margin:20px 0 0;font-size:11.5px;line-height:1.55;color:#6f7a94;">The link works once. If the button does not work, paste this address into your browser:<br>
+<a href="{{ link }}" style="color:#8fb3ff;word-break:break-all;">{{ link }}</a></p>
+{% endblock %}
+{% block footer %}You received this because an administrator invited this address to Sentinel. If you did not expect it, ignore this mail.{% endblock %}

@@ -1,0 +1,4 @@
+{"ID":"CVE-2024-0002","Info":{"Name":"Demo","Severity":"high"},"file_path":"http/cves/2024/CVE-2024-0002.yaml"}
+
+{"ID":"not-a-cve","Info":{"Name":"x"},"file_path":"http/misc/x.yaml"}
+{"ID":"CVE-2023-9999","Info":{"Name":"Other"},"file_path":"http/cves/2023/CVE-2023-9999.yaml"}

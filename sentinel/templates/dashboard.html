@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% set css = ['server'] %}
+{% from "_m2.html" import ic, cnts, score, stat, sec, empty, vtable, covline, prio, sev, sevs with context %}
+{% from "_health.html" import health_strip %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<div class="sv">
+{% if not snap.run %}
+<div class="head"><div><div class="eyebrow">{{ shell.server.name or shell.server.slug }}</div><h1>Security overview</h1></div></div>
+<div class="card">{{ empty('server', 'No data yet',
+  ('Run the collector on the server, then python -m sentinel sync.' if shell.local
+   else (shell.server.name or shell.server.slug) ~ ' has not sent a report yet. Its probe sends the first one a few minutes after it is installed.'),
+  shell.settings_url, 'Open the probe settings') }}</div>
+{% else %}
+{% set c = snap.total.counts %}
+{% set running = snap.areas|selectattr('workloads')|list %}
+
+{% if shell.toggle and not shell.show_all %}
+<div class="dev-banner card">
+  <span class="tile sm grn">{{ ic('user-check', 's') }}</span>
+  <div>You see <b>only your projects</b> on this server{% if running %}: {% for a in running[:3] %}<a href="{{ u('/project/' ~ a.key) }}">{{ a.name }}</a>{{ ', ' if not loop.last }}{% endfor %}{% if running|length > 3 %} and {{ running|length - 3 }} more{% endif %}{% endif %}. Switch to “All projects” in the menu to see the whole server.</div>
+  <a class="btn sm" href="{{ u('/projects') }}">Open my projects {{ ic('arrow', 's') }}</a>
+</div>
+{% endif %}
+
+<div class="head">
+  <div>
+    <div class="eyebrow">{% if not shell.local %}{{ shell.server.name }} · {% endif %}{{ snap.meta.hostname or 'server' }}{% if snap.meta.os %} · {{ snap.meta.os }}{% endif %}</div>
+    <h1>Security overview</h1>
+    {% if cov %}{{ covline(cov, shell.server) }}{% endif %}
+    {% if dnsbl %}<p class="small">{% for b in dnsbl %}<span class="tag {{ b.css }}" title="{{ b.title }}">{{ b.ip }} on Spamhaus {{ b.zone }}</span> {% endfor %}</p>{% endif %}
+  </div>
+  <div class="head-acts">
+    <a class="btn" href="{{ u('/map') }}">{{ ic('map') }} Map</a>
+    <a class="btn" href="{{ u('/report') }}">{{ ic('file-text') }} Monthly report</a>
+    <a class="btn primary" href="{{ u('/findings?p=2') }}">Review urgent {{ ic('arrow', 's') }}</a>
+  </div>
+</div>
+
+<section class="hero{{ ' calm' if not c[1] and not c[2] }}">
+  <img class="mark" src="/static/img/sentinel-mark.svg" alt="">
+  <div class="hero-grid">
+    <div>
+      <h3>Overall risk score</h3>
+      <div class="row mt8"><span class="big lv-{{ snap.total.level }}">{{ '{:,}'.format(snap.total.score|int) }}</span><span class="muted">= 10×P1 + 3×P2 + 0.5×P3</span></div>
+      <p class="say">
+        {% if c[1] %}<b>{{ c[1] }} vulnerabilit{{ 'y' if c[1] == 1 else 'ies' }} need attention now</b> — exploited in the wild or very likely to be.
+        {% elif c[2] %}<b>No P1.</b> {{ c[2] }} high-impact issues are likely to be exploited soon.
+        {% else %}<b>Nothing urgent.</b> Keep the images and lockfiles updated.{% endif %}
+        {% if top_areas and top_areas[0].score %} The most exposed project is <a href="{{ u('/project/' ~ top_areas[0].key) }}">{{ top_areas[0].name }}</a>.{% endif %}
+      </p>
+      <div class="row wrap mt14">
+        {% if kev %}<a class="chip bad" href="{{ u('/findings?kev=1') }}">{{ ic('alert') }} {{ kev }} in CISA KEV</a>{% endif %}
+        {% if fixable %}<a class="chip good" href="{{ u('/findings?p=2&fix=1') }}">{{ ic('fix') }} {{ fixable }} urgent with a fix</a>{% endif %}
+        {% if new_week %}<a class="chip warn" href="{{ u('/findings?p=2&new=7') }}">{{ ic('up') }} {{ new_week }} new urgent this week</a>{% endif %}
+        {% if eosl %}<a class="chip warn" href="{{ u('/eol') }}">{{ ic('eol') }} {{ eosl|length }} end-of-life OS</a>{% endif %}
+        {% if failed %}<a class="chip bad" href="{{ u('/targets') }}">{{ ic('x') }} {{ failed|length }} failed scans</a>{% endif %}
+        {% if shell.stale %}<span class="chip bad">{{ ic('eol') }} scan is older than 36h</span>{% endif %}
+      </div>
+    </div>
+    <div class="row">
+      {{ svg.donut(c) }}
+      <div class="legend">
+        {% set names = {1: 'Act now', 2: 'This week', 3: 'Plan', 4: 'Backlog'} %}
+        {% for p in [1, 2, 3, 4] %}
+        <a href="{{ u('/findings?p=' ~ p) }}"{% if p == 4 %} title="P4 is not drawn in the ring"{% endif %}><i class="bg-p{{ p }}"></i><span>P{{ p }} · {{ names[p] }}{% if p == 4 %}<small>not in chart</small>{% endif %}</span><b>{{ '{:,}'.format(c[p]) }}</b></a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="grid g6 mt20">
+  {{ stat('P1 · act now', '{:,}'.format(c[1]), 'KEV, or critical with EPSS ≥ 10%', 's1', 'vulns', href=u('/findings?p=1')) }}
+  {{ stat('P2 · this week', '{:,}'.format(c[2]), 'critical/high: fix + exploit, or EPSS ≥ 5%', 's2', 'vulns', href=u('/findings?p=2')) }}
+  {{ stat('Urgent & fixable', '{:,}'.format(fixable), 'update the package', 'sok', 'fix', href=u('/findings?p=2&fix=1')) }}
+  {{ stat('New this week', '{:,}'.format(new_week), 'P1/P2 first seen ≤ 7 days', 's3', 'up', href=u('/findings?p=2&new=7')) }}
+  {{ stat('Projects', running|length, (snap.areas|length - running|length) ~ ' with nothing running' if snap.areas|length > running|length else 'projects & services', 's4', 'projects', href=u('/projects')) }}
+  {{ stat('Scanned targets', snap.targets|length, (snap.meta.containers|length if snap.meta.containers else 0) ~ ' running containers', 's4', 'box', href=u('/targets')) }}
+</div>
+
+<section class="sec">
+  <div class="sec-h"><h2>By layer</h2><span class="sub">from the kernel up to the application dependencies</span><a class="more" href="{{ u('/targets') }}">What runs here {{ ic('arrow', 's') }}</a></div>
+  <div class="grid g4 lyr">
+    {% set licon = {'kernel': 'kernel', 'os': 'host', 'host': 'host', 'image': 'box', 'lockfile': 'code'} %}
+    {% for l in snap.layers %}
+    <a class="card pcard" href="{{ L.layer(here, l.kind) }}">
+      <div class="top-r"><span class="tile">{{ ic(licon.get(l.kind, 'layers')) }}</span><div><div class="nm">{{ l.title }}</div><div class="pth">{% if l.kind == 'kernel' and snap.meta.kernel %}{{ snap.meta.kernel }}{% else %}{{ l.desc }}{% endif %}</div></div>
+        {% if l.targets %}{{ score(l.score, l.level) }}{% else %}<span class="score none"><b>–</b><span>risk</span></span>{% endif %}</div>
+      {{ svg.riskbar(l.counts) }}
+      {% if l.targets %}{{ cnts(l.counts) }}
+      <div class="meta dim">{{ l.targets }} target{{ 's' if l.targets != 1 }}{% if l.counts[4] %} · + {{ '{:,}'.format(l.counts[4]) }} P4 backlog{% endif %}{% if l.kind == 'kernel' and kernel_info.reboot_required %} · <span class="c-p2">reboot pending</span>{% endif %}</div>
+      {% else %}<div class="meta"><span class="row">{{ ic('eye-off', 's st-none') }} <span class="muted">Not scanned yet. No number does not mean clean.</span></span></div>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="sec">
+  <div class="sec-h"><h2>Server &amp; attacks</h2><span class="sub">host audit every hour · CrowdSec detection in real time</span></div>
+  {% if hstrip %}<div class="hl-gap">{{ health_strip(hstrip, u('/host#health')) }}</div>{% endif %}
+  <div class="grid g3 top">
+    {% if host_sm %}
+    <div class="card"><div class="card-h"><span class="tile sm org">{{ ic('host', 's') }}</span><h2><a href="{{ u('/host') }}">Hardening</a></h2>
+      {% if host_sm.data %}<a class="chip {{ 'bad' if host_sm.bad else ('warn' if host_sm.warn else 'good') }} right" href="{{ u('/host') }}">{{ host_sm.bad }} bad · {{ host_sm.warn }} warn</a>{% endif %}</div>
+      <div class="feed">
+        {% set bad = host_sm.checks|rejectattr('level', 'equalto', 'good')|list %}
+        {% for ch in bad[:3] %}
+        <a class="feed-i" href="{{ u('/check/' ~ ch.key) if ch.key else u('/host') }}"><span class="dot {{ 'bad' if ch.level == 'bad' else 'warn' }} mt8"></span><div class="t"><b>{{ ch.title }}</b>{% if ch.detail %}<div class="muted">{{ ch.detail[:80] }}</div>{% endif %}</div><span></span></a>
+        {% else %}
+        <div class="feed-i"><span class="dot ok mt8"></span><div class="t">{% if host_sm.data %}<b>{{ host_sm.good }} checks passed.</b>{% else %}No host audit yet.{% endif %}</div><span></span></div>
+        {% endfor %}
+      </div>
+      {% if bad|length > 3 %}<a class="more small mt8" href="{{ u('/host') }}">{{ bad|length - 3 }} more {{ 'warning' if bad|length == 4 else 'warnings' }} {{ ic('arrow', 's') }}</a>{% endif %}
+    </div>
+    <div class="card"><div class="card-h"><span class="tile sm red">{{ ic('threats', 's') }}</span><h2><a href="{{ u('/threats') }}">Attacks · 7 days</a></h2>
+      {% if threat_st and threat_st.by_sev.high %}<a class="chip bad right" href="{{ u('/threats?sev=high') }}">{{ threat_st.by_sev.high }} high</a>{% endif %}</div>
+      {% if threat_st is none %}
+      <div class="nums3"><a class="plain" href="{{ u('/access') }}{{ '#failed' if host_sm.data else '' }}"><div class="big-s">{{ '{:,}'.format(host_sm.failed_24h or 0) }}</div><div class="dim">failed SSH · 24h</div></a></div>
+      <p class="muted small mt8">Attacks are not collected on this server yet.</p>
+      {% else %}
+      <div class="nums3"><a class="plain" href="{{ u('/threats') }}#alerts"><div class="big-s">{{ '{:,}'.format(threat_st.total or 0) }}</div><div class="dim">alerts</div></a><a class="plain" href="{{ u('/threats') }}#attackers"><div class="big-s">{{ '{:,}'.format(threat_st.ips or 0) }}</div><div class="dim">attacker IPs</div></a><a class="plain" href="{{ u('/access') }}{{ '#failed' if host_sm.data else '' }}"><div class="big-s">{{ '{:,}'.format(host_sm.failed_24h or 0) }}</div><div class="dim">failed SSH · 24h</div></a></div>
+      <div class="feed ev mt14">
+        {% for s in threat_st.top_scenarios[:2] %}<a class="feed-i" href="{{ L.attack(here, s.label) }}">{{ sevs(s.severity) }}<div class="t">{{ s.label }}</div><span class="w">{{ s.n }}×</span></a>
+        {% else %}<div class="feed-i"><span class="dot ok mt8"></span><div class="t muted">No attacks detected{% if not threat_st.last %} (CrowdSec not connected yet){% endif %}.</div><span></span></div>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+    <div class="card"><div class="card-h"><span class="tile sm">{{ ic('activity', 's') }}</span><h2>Latest events</h2>{% if host_sm %}<a class="more" href="{{ u('/timeline') }}">All {{ ic('arrow', 's') }}</a>{% endif %}</div>
+      <div class="feed ev">
+        {% for e in events %}
+        {% set es = e.slug or here %}{% if es and e.id %}<a class="feed-i" href="{{ L.event(es, e) }}">{% else %}<div class="feed-i">{% endif %}{{ sevs(e.severity) }}<div class="t">{{ e.title|labels }}</div><span class="w">{{ (e.ts or '')[5:16]|replace('T', ' ') }}</span>{% if es and e.id %}</a>{% else %}</div>{% endif %}
+        {% else %}<div class="feed-i"><span class="dot off mt8"></span><div class="t muted">Nothing happened yet.</div><span></span></div>{% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="grid g-main">
+    <div class="card flush">
+      <div class="card-h"><h2>Most exposed projects</h2><span class="sub">top {{ top_areas|length }} of {{ running|length }} by risk</span><a class="more" href="{{ u('/projects') }}">All projects {{ ic('arrow', 's') }}</a></div>
+      {% set top = (top_areas[0].counts[1] * 10 + top_areas[0].counts[2] * 3 + top_areas[0].counts[3] * 0.5) if top_areas else 1 %}
+      {% for a in top_areas %}
+      <a class="prow" href="{{ u('/project/' ~ a.key) }}">
+        <span class="rk">{{ '%02d'|format(loop.index) }}</span>
+        <span><b>{{ a.name }}</b>{% if a.exposed %} <span class="tag pub">public</span>{% endif %}<span class="s">{{ a.containers|length }} container{{ '' if a.containers|length == 1 else 's' }} · {{ a.lockfiles|length }} lockfile{{ '' if a.lockfiles|length == 1 else 's' }}</span></span>
+        <span class="bars">{{ svg.riskbar(a.counts, top or 1) }}{{ cnts(a.counts) }}</span>
+        <span class="rpill {{ a.level }}">{{ '{:,}'.format(a.score|int) }}</span>
+        <span class="go">{{ ic('chev-right', 's') }}</span>
+      </a>
+      {% else %}
+      {{ empty('projects', 'No projects yet', 'Projects appear after the first scan finds containers or lockfiles.') }}
+      {% endfor %}
+    </div>
+    <div class="stack">
+      <div class="card">
+        <div class="card-h"><h2>Risk trend</h2><span class="sub">per scan</span>
+          {% if trend_pts|length > 1 %}{% set d = (trend_pts[-1].score - trend_pts[0].score)|int %}<span class="delta {{ 'down' if d <= 0 else 'up' }} right">{{ ic('down' if d <= 0 else 'up', 's') }}{{ '{:+,}'.format(d) }}</span>{% endif %}</div>
+        {% if trend_pts|length > 1 %}{{ svg.score_trend(trend_pts) }}
+        {% else %}<p class="muted small">The trend appears after the second scan · {{ trend_pts|length }} scan so far.</p>{% endif %}
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Watch list</h2><span class="sub">not vulnerabilities, still worth a look</span></div>
+        <div class="watch">
+          {% for t in failed %}<a href="{{ u('/targets') }}"><span class="dot bad"></span><span><b>Scan failed for {{ t.name }}</b><span class="m">{{ (t.error or '')[:90] }}</span></span></a>{% endfor %}
+          {% for t in eosl %}<a href="{{ u('/eol') }}"><span class="dot warn"></span><span><b>End-of-life OS in {{ t.name }}</b><span class="m">{{ t.os }} · no more security fixes</span></span></a>{% endfor %}
+          {% if kernel_info.reboot_required and shell.perms.host_view %}<a href="{{ u('/host') }}"><span class="dot warn"></span><span><b>The host waits for a reboot</b><span class="m">to load the patched kernel</span></span></a>{% endif %}
+          {% if shell.stale %}<a href="{{ shell.settings_url or (u('/host') if shell.perms.host_view else u('/')) }}"><span class="dot off"></span><span><b>The last scan is older than 36 hours</b><span class="m">{{ shell.scan }} · check the probe</span></span></a>{% endif %}
+          {% if kernel_info.reboot_required is none and shell.perms.host_view %}<a href="{{ u('/host') }}"><span class="dot off"></span><span><b>Reboot status unknown</b><span class="m">the probe could not check it on this host</span></span></a>{% endif %}
+          {% if not failed and not eosl and not kernel_info.reboot_required and kernel_info.reboot_required is not none and not shell.stale %}<div class="row"><span class="dot ok"></span><span class="muted">All targets scanned, no end-of-life systems.</span></div>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec card flush">
+  <div class="card-h"><h2>Fix first</h2><span class="sub">P1 and P2, most likely to be exploited first</span><a class="more" href="{{ u('/findings?p=2') }}">All urgent {{ ic('arrow', 's') }}</a></div>
+  {{ vtable(urgent, empty='No P1/P2 vulnerabilities. Nice.', compact=true, esc=esc) }}
+  {% if urgent %}<div class="list-foot"><span>{{ urgent|length }} of {{ '{:,}'.format(c[1] + c[2]) }} urgent · sorted by how likely an attack is</span><a class="right" href="{{ u('/fixplan') }}">Open the fix plan {{ ic('arrow', 's') }}</a></div>{% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

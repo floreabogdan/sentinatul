@@ -1,0 +1,5 @@
+{
+ "exploit_multi/http/demo": {"name": "Demo RCE", "fullname": "exploit/multi/http/demo_rce", "references": ["CVE-2024-0001", "URL-https://example.com", "OSVDB-1"], "type": "exploit", "rank": 600, "path": "/modules/exploits/multi/http/demo_rce.rb"},
+ "auxiliary_scanner/demo": {"name": "Demo scanner", "fullname": "auxiliary/scanner/http/demo_scan", "references": ["CVE-2024-0002", "cve-2024-0001"], "type": "auxiliary", "rank": 300, "path": "/modules/auxiliary/scanner/http/demo_scan.rb"},
+ "post_noref": {"name": "No refs", "fullname": "post/linux/gather/x", "references": null, "type": "post"}
+}

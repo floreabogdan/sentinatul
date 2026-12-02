@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% set css = ['server'] %}
+{% from "_m2.html" import ic, empty, stat, pager, prio with context %}
+{% block title %}Fixed in the last {{ fx.days }} days{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Fix · {{ shell.server|srvlabel }}</div>
+    <h1>Fixed in the last {{ fx.days }} days</h1>
+    <p class="lead">Vulnerabilities that were open on this server and are gone since {{ fx.since }}: the package was updated or the image rebuilt.</p>
+  </div>
+  <div class="head-acts"><a class="btn" href="{{ u('/report') }}">{{ ic('file-text') }} Monthly report</a></div>
+</div>
+
+<div class="grid g3">
+  {{ stat('Fixed in ' ~ fx.days ~ ' days', '{:,}'.format(fx.total), 'vulnerabilities that are gone', 'sok', 'check') }}
+  {{ stat('Fixed this month', '{:,}'.format(fx.month), 'since the 1st', 'sok', 'calendar') }}
+  {{ stat('Median days open', fx.median_days if fx.median_days is not none else '–', ('{:,}'.format(fx.urgent) ~ ' of them were P1 or P2') if fx.urgent else 'from first seen to gone', '', 'clock') }}
+</div>
+
+{% if fx.total %}
+<section class="card sec">
+  <div class="card-h"><span class="tile sm grn">{{ ic('activity', 's') }}</span><h2>Fixed per week</h2><span class="sub">click a bar to see what was closed that week</span>{% if week %}<a class="more" href="{{ u('/fixed') }}">{{ ic('x', 's') }} All weeks</a>{% endif %}</div>
+  {% set wl = [] %}{% set wk = [] %}{% set hot = [] %}
+  {% for w, n in fx.weeks %}{% if wl.append(w[8:10] ~ '.' ~ w[5:7]) %}{% endif %}{% if wk.append(u('/fixed?week=' ~ w) if n else none) %}{% endif %}{% if w == week and hot.append(loop.index0) %}{% endif %}{% endfor %}
+  <div class="chart-x latest">{{ svg.bars(fx.weeks|map(attribute=1)|list, wl, 'Vulnerabilities fixed per week, last ' ~ fx.days ~ ' days', hot, wk) }}</div>
+</section>
+{% endif %}
+
+<section class="card flush sec">
+  {% if week %}<div class="fbar fact" aria-label="Active filters"><span class="fact-l">{{ ic('filter', 's') }} Active filters</span><span class="fpill">Fixed in the week of {{ week }} <a href="{{ u('/fixed') }}" aria-label="Remove filter">{{ ic('x', 's') }}</a></span></div>{% endif %}
+  {% if rows %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>Prio</th><th class="main">Vulnerability</th><th class="hide-m">Where</th><th>Open since</th><th>Fixed</th><th class="r">Days open</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr class="link" data-href="{{ u('/vuln/' ~ (r.vuln_id|urlencode)) }}">
+      <td class="lead">{{ prio(r.priority) }}</td>
+      <td class="main"><a class="cve plain" href="{{ u('/vuln/' ~ (r.vuln_id|urlencode)) }}">{{ r.vuln_id }}</a>{% if r.title %}<span class="sub clip">{{ r.title }}</span>{% endif %}</td>
+      <td class="small hide-m fx-where">{{ (r.targets or '')|replace(',', ', ') }}{% if r.pkgs %}<span class="sub mono">{{ r.pkgs|replace(',', ', ') }}</span>{% endif %}</td>
+      <td class="small nowrap" data-l="Open since">{{ (r.first_seen or '')[:10] }}</td>
+      <td class="small nowrap" data-l="Fixed">{{ (r.resolved_at or '')[:10] }}</td>
+      <td class="r mono" data-l="Days open">{{ r.days_open if r.days_open is not none else '–' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {{ pager(pg, request, 'vulnerabilities') }}
+  {% else %}
+  {{ empty('check', 'Nothing fixed yet', 'No vulnerability was fixed on this server in the last ' ~ fx.days ~ ' days.') }}
+  {% endif %}
+</section>
+</div>
+{% endblock %}

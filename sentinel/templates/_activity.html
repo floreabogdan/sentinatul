@@ -1,0 +1,23 @@
+{% from "_m2.html" import ic, person with context %}
+{# the two tabs of Activity: Timeline (what happened) and Actions (what someone asked Sentinel to do) #}
+{% macro head(on) %}
+<div class="head">
+  <div>
+    <div class="eyebrow">Follow up · {{ shell.server|srvlabel }}</div>
+    <h1>{{ 'Actions' if on == 'actions' else 'Activity' }}</h1>
+    <p class="lead">{% if on == 'timeline' %}What happened on this server in the last {{ days }} day{{ '' if days == 1 else 's' }}, newest first: scans, host events, actions, accepted risks and attacks.{% else %}Block or unblock an IP, restart or update a container. Someone proposes it, an admin approves it with a fresh authenticator code, then {% if remote %}the server's probe fetches it at the next poll, checks it again and runs it{% else %}the root agent on the host checks it again and runs it{% endif %}.{% endif %}</p>
+  </div>
+  {{ caller() if caller else '' }}
+</div>
+<nav class="tabs" aria-label="Activity">
+  <a{% if on == 'timeline' %} class="on" aria-current="page"{% endif %} href="{{ u('/timeline') }}">{{ ic('timeline') }} Timeline</a>
+  <a{% if on == 'actions' %} class="on" aria-current="page"{% endif %} href="{{ u('/actions') }}">{{ ic('bolt') }} Actions{% if shell.actions %} <span class="n hot">{{ shell.actions }}</span>{% endif %}</a>
+</nav>
+{% endmacro %}
+
+{% macro status(s) -%}
+<span class="tag {{ {'proposed': 'org', 'queued': 'blu', 'done': 'ok', 'failed': 'kev', 'rejected': '', 'expired': ''}.get(s, '') }}">{{ {'proposed': 'waiting for approval', 'queued': 'approved, running'}.get(s, s) }}</span>
+{%- endmacro %}
+{% macro who(by) -%}
+{% if by == 'ai' %}<span class="tag vio">{{ ic('ai', 's') }} AI</span>{% elif by.startswith('rule:') %}<span class="tag blu">{{ ic('bolt', 's') }} rule</span>{% else %}{{ person(by, 'teammate') }}{% endif %}
+{%- endmacro %}

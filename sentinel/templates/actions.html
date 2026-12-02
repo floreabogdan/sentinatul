@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% import "_activity.html" as act with context %}
+{% block title %}Actions{% endblock %}
+{% block content %}
+<div class="sv">
+{{ act.head('actions') }}
+
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec">{{ flash.msg }}</div>{% endif %}
+{% if remote and not allowed %}
+<div class="note sec">{{ ic('info') }}<div>No actions are enabled on {{ shell.server.name }}: both its probe config and the server settings must enable a kind.</div></div>
+{% elif remote %}
+<div class="note sec">{{ ic('info') }}<div>Enabled on {{ shell.server.name }}: <b>{{ allowed|join(', ') }}</b>. Its probe runs approved actions when it polls (last poll {{ (shell.server.last_poll_at or 'never')[:16]|replace('T', ' ') }}). Proposals expire after {{ hours }} hours.</div></div>
+{% elif not blocklist %}
+<div class="note warn sec">{{ ic('alert') }}<div>The root agent has not reported yet: install the current <code>sentinel-audit</code> on the host (README, phase 5). Until then approved actions wait.</div></div>
+{% elif not blocklist.active %}
+<div class="note bad sec">{{ ic('alert') }}<div>IP blocks are recorded but <b>not enforced</b>: nginx-proxy does not use the deny map yet (<code>vhost/default</code> missing, README phase 5).</div></div>
+{% endif %}
+
+<div class="grid g-main top">
+  <div class="stack">
+    <section class="card flush">
+      <div class="card-h"><h2>Proposals and history</h2><span class="sub">{{ rows|length }} shown · proposals expire after {{ hours }} h</span></div>
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>Proposed (UTC)</th><th class="main">Action</th><th>By</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for a in rows %}
+        <tr class="link" data-href="{{ u('/actions/' ~ (a.id)) }}">
+          <td class="nowrap small mono" data-l="Proposed">{{ a.proposed_at[:16]|replace('T', ' ') }}</td>
+          <td class="main"><a class="tt" href="{{ u('/actions/' ~ (a.id)) }}">{{ a.summary }}</a>{% if a.result %}<span class="sub clip" title="{{ a.result[:300] }}">{{ a.result[:120] }}</span>{% endif %}</td>
+          <td class="small nowrap" data-l="By">{{ act.who(a.proposed_by) }}</td>
+          <td class="nowrap end">{{ act.status(a.status) }}{% if a.decided_by %}<span class="sub">by {{ a.decided_by }}</span>{% endif %}</td>
+        </tr>
+        {% else %}<tr><td colspan="4">{{ empty('bolt', 'Nothing proposed yet', 'Propose from Threats (an IP), from a project (a container) or with the Propose form on this page.') }}</td></tr>{% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+    {% if mw %}
+    <section class="card" id="maintenance">
+      <div class="card-h"><span class="tile sm">{{ ic('clock', 's') }}</span><h2>Maintenance window</h2><span class="sub">{{ 'until ' ~ mw.now.ends_at[11:16] ~ ' UTC' if mw.now else 'off' }}</span></div>
+      {% if mw.now %}
+      <p class="small">{{ mw.now.reason }} <span class="muted">· {{ mw.now.created_by }}</span></p>
+      <p class="muted small">Medium and high event mails of this server are held (still in the bell, Today, the timeline and the digest). Critical ones are mailed.</p>
+      <form method="post" action="{{ u('/actions/maintenance/end') }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn sm" type="submit">End now</button></form>
+      {% else %}
+      <p class="muted small">Working on the server? Hold the medium and high event mails for a while. Critical mails still go; nothing is hidden.</p>
+      <form method="post" action="{{ u('/actions/maintenance/start') }}" class="form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="field"><span>Why</span><input class="inp" type="text" name="reason" maxlength="300" required minlength="3" placeholder="PHP upgrade"></label>
+        <label class="field"><span>For</span><select class="inp" name="hours">{% for h in [1, 2, 4, 8, 12, 24] %}<option value="{{ h }}"{% if h == 2 %} selected{% endif %}>{{ h }} h</option>{% endfor %}</select></label>
+        <button class="btn" type="submit">{{ ic('clock') }} Start the window</button>
+      </form>
+      {% endif %}
+    </section>
+    {% endif %}
+    {% for r in rules %}
+    <section class="card" id="rules">
+      <div class="card-h"><span class="tile sm">{{ ic('bolt', 's') }}</span><h2>Rule: {{ r.rule.label }}</h2><span class="sub">{{ 'on' if r.eff.enabled else 'off' }}</span></div>
+      <p class="muted small">When {{ r.rule.what }}, Sentinel proposes a block for 7 days (30 days the next time). It never blocks by itself: someone approves with an authenticator code. A rejected proposal mutes the rule for that address for 30 days.</p>
+      <form method="post" action="{{ u('/actions/rules') }}" class="form">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="rule" value="{{ r.name }}">
+        <label class="tickline"><input type="checkbox" name="enabled" value="1"{% if r.eff.enabled %} checked{% endif %}{% if not r.eff.fleet.enabled %} disabled{% endif %}> On for this server</label>
+        {% for k, spec in r.rule.params.items() %}
+        <label class="field"><span>At least {{ spec[1] }} <span class="dim">· fleet {{ r.eff.fleet.params[k] }}, only higher here</span></span><input class="inp mono" type="number" min="1" max="50" name="{{ k }}" value="{{ r.eff.params[k] }}"></label>
+        {% endfor %}
+        <button class="btn" type="submit">Save for this server</button>
+      </form>
+      {% if r.owner %}
+      <form method="post" action="{{ u('/actions/rules') }}" class="form form-next">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="rule" value="{{ r.name }}"><input type="hidden" name="level" value="fleet">
+        <label class="tickline"><input type="checkbox" name="enabled" value="1"{% if r.eff.fleet.enabled %} checked{% endif %}> Fleet default: on</label>
+        {% for k, spec in r.rule.params.items() %}
+        <label class="field"><span>Fleet: at least {{ spec[1] }}</span><input class="inp mono" type="number" min="1" max="50" name="{{ k }}" value="{{ r.eff.fleet.params[k] }}"></label>
+        {% endfor %}
+        <button class="btn" type="submit">Save the fleet default</button>
+      </form>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+
+  <aside class="stack">
+    {% if remote and not actions2 %}<p class="muted small">This probe runs only the 1.x actions (it does not report the feature actions2). Update the probe to stop, start, roll back, isolate, run recipes or deploy from here.</p>{% endif %}
+    {% if may_kinds|select('in', kinds)|list %}
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('bolt', 's') }}</span><h2>Propose</h2></div>
+      <form method="post" action="{{ u('/actions/propose') }}" class="form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="field"><span>Action</span><select class="inp" name="kind">{% for k, label in kinds.items() if k in may_kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+        <label class="field"><span>IP or range <span class="dim">· block / unblock</span></span><input class="inp mono" type="text" name="ip" placeholder="203.0.113.7 or 203.0.113.0/24"></label>
+        <label class="field"><span>Block for</span><select class="inp" name="hours">{% for h, label in ban_hours.items() %}<option value="{{ h }}" {% if h == 24 %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+        <label class="field"><span>Container <span class="dim">· restart / update</span></span><select class="inp" name="container"><option value="">–</option>{% for c in containers %}<option>{{ c }}</option>{% endfor %}</select></label>
+        {% if may_kinds|select('in', new_kinds)|list %}
+        <label class="field"><span>Project <span class="dim">· project actions and deploys</span></span><select class="inp" name="project"><option value="">–</option>{% for p in projects %}<option value="{{ p.key }}">{{ p.name }}</option>{% endfor %}</select></label>
+        {% if 'deploy_commit' in may_kinds %}<label class="field"><span>Commit <span class="dim">· the full 40-character id</span></span><input class="inp mono" type="text" name="commit" maxlength="40" pattern="[0-9a-fA-F]{40}" autocomplete="off"></label>{% endif %}
+        {% if recipes %}<label class="field"><span>Recipe <span class="dim">· written in config.json on the server</span></span><select class="inp" name="recipe"><option value="">none</option>{% for r in recipes %}<option value="{{ r.name }}">{{ r.label }} ({{ r.name }})</option>{% endfor %}</select></label>{% endif %}
+        {% endif %}
+        <label class="field"><span>Why</span><input class="inp" type="text" name="reason" maxlength="300"></label>
+        <button class="btn primary" type="submit">{{ ic('bolt') }} Propose</button>
+      </form>
+    </section>
+    {% endif %}
+    <section class="card flush">
+      <div class="card-h"><span class="tile sm red">{{ ic('ban', 's') }}</span><h2>Blocked IPs</h2><span class="sub">{{ (blocklist.entries if blocklist else [])|length }}</span></div>
+      <table class="t"><tbody>
+      {% for b in (blocklist.entries if blocklist else []) %}
+      <tr><td class="wrap"><a class="mono" href="{{ u('/threats?ip=' ~ (b.net)) }}"><b>{{ b.net|ip }}</b></a><span class="sub">until {{ (b.until or 'unblocked by hand')[:16]|replace('T', ' ') }}{% if b.by %} · {{ b.by }}{% endif %}{% if b.net and '/' not in b.net %} · <a href="{{ u('/ip/' ~ (b.net|string|urlencode)) }}">dossier</a>{% endif %}</span></td>
+        <td class="r">{% if 'unban_ip' in may_kinds %}<form method="post" action="{{ u('/actions/propose') }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="unban_ip"><input type="hidden" name="ip" value="{{ b.net }}"><button class="btn sm ghost" type="submit">Unblock</button></form>{% endif %}</td></tr>
+      {% else %}<tr><td class="muted small">No IP is blocked.</td></tr>{% endfor %}
+      </tbody></table>
+    </section>
+    {% if remotes %}
+    <section class="card flush">
+      <div class="card-h"><h2>Other servers</h2><span class="sub">what their probes may run</span></div>
+      <table class="t"><tbody>
+      {% for r in remotes %}
+      <tr class="link" data-href="{{ su(r.srv, '/actions') }}"><td><a href="{{ su(r.srv, '/actions') }}"><b>{{ r.srv|srvlabel }}</b></a>
+        <span class="sub">{{ r.allowed|join(', ') if r.allowed else 'no actions enabled' }}</span>
+        <span class="sub">ban: {{ (r.info.ban or {}).method or r.srv.ban }}{% if (r.info.ban or {}).active %} (active){% elif r.info.ban %} (not active){% endif %} · last poll {{ (r.srv.last_poll_at or 'never')[:16]|replace('T', ' ') }}</span></td></tr>
+      {% endfor %}
+      </tbody></table>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+
+</div>
+{% endblock %}

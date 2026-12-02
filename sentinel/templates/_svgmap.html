@@ -1,0 +1,52 @@
+{#- The SVG pieces both maps share (the server map of map.html and the project diagram): arrowheads, one node
+    box, the diagram itself. Every text is autoescaped; no inline style (CSP) — looks live in server.css. -#}
+{% macro defs() -%}
+<defs>
+  {% for k in ('pub', 'ssh', 'host', 'proxy', 'seen', 'dep', 'net', 'out', 'bad') -%}
+  <marker id="mk-{{ k }}" class="mk {{ k }}" viewBox="0 0 8 8" refX="7.2" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0.6,0.9 L7.4,4 L0.6,7.1 z"/></marker>
+  {% endfor -%}
+</defs>
+{%- endmacro %}
+
+{% macro node(n, ids=false) -%}
+{%- set chip = n.cls.startswith('wk') -%}
+{%- set tx = n.x + (10 if chip else 14) + (20 if n.icon else 0) + (0 if n.icon or chip else 2) -%}
+{%- set inner -%}
+  <rect class="box{% if n.level == 'p1' and n.score and not chip %} glow{% endif %}" x="{{ n.x }}" y="{{ n.y }}" width="{{ n.w }}" height="{{ n.h }}" rx="{{ 8 if chip else 12 }}"/>
+  <rect class="bar fl-{{ n.level }}" x="{{ n.x }}" y="{{ n.y + 7 }}" width="3" height="{{ n.h - 14 }}" rx="1.5"/>
+  {%- if n.icon %}<svg class="ni" x="{{ n.x + (10 if chip else 14) }}" y="{{ n.y + (n.h / 2 - 7 if chip else 10) }}" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><use href="/static/v2/icons.svg?v={{ asset_v }}#i-{{ n.icon }}"/></svg>{% endif %}
+  {%- if chip %}
+  <text class="t" x="{{ tx }}" y="{{ n.y + n.h / 2 + 4 }}">{{ n.title }}</text>
+  {%- else %}
+  <text class="t" x="{{ tx }}" y="{{ n.y + 22 }}">{{ n.title }}</text>
+  {%- if n.sub %}<text class="s" x="{{ n.x + 16 }}" y="{{ n.y + 38 }}">{{ n.sub }}</text>{% endif %}
+  {%- for l in n.lines %}<text class="vh" x="{{ n.x + 16 }}" y="{{ n.y + (53 if n.sub else 38) + loop.index0 * 13 }}">{{ l }}</text>{% endfor %}
+  {%- endif %}
+  {%- if n.score is not none %}
+  {%- set py = n.y + (n.h / 2 if chip else 21) %}
+  <rect class="sc st-{{ n.level }}" x="{{ n.x + n.w - n.pw - 10 }}" y="{{ py - 10 }}" width="{{ n.pw }}" height="20" rx="10"/>
+  <text class="scn fl-{{ n.level }}" x="{{ n.x + n.w - n.pw / 2 - 10 }}" y="{{ py + 4 }}">{{ '{:,}'.format(n.score) }}</text>
+  {%- endif %}
+{%- endset -%}
+<g class="{{ n.cls }} lv-{{ n.level }}"{% if ids and n.id %} id="{{ n.id }}"{% endif %}>
+  <title>{{ n.tip or n.full }}{% if n.score is not none %} — risk {{ n.score }}{% endif %}</title>
+  {%- if n.href %}<a href="{{ n.href }}">{{ inner }}</a>{% else %}{{ inner }}{% endif %}
+</g>
+{%- endmacro %}
+
+{% macro edge(e) -%}
+<path class="{{ e.cls }}" d="{{ e.d }}"{% if e.arrow %} marker-end="url(#mk-{{ e.arrow }})"{% endif %}/>
+{%- endmacro %}
+
+{% macro svgmap(m, label) -%}
+<svg class="map pmap" viewBox="0 0 {{ m.w }} {{ m.h }}" role="img" aria-label="{{ label }}">
+  {{ defs() }}
+  {% for x, h, s in m.cols %}
+  <text class="colh" x="{{ x }}" y="28">{{ h }}</text>
+  <text class="colsub" x="{{ x }}" y="44">{{ s }}</text>
+  {% endfor %}
+  {% for e in m.edges %}{{ edge(e) }}{% endfor %}
+  {% for l in m.labels %}<rect class="plbg" x="{{ l.x - l.w / 2 }}" y="{{ l.y - 10 }}" width="{{ l.w }}" height="14" rx="7"/><text class="plabel {{ l.cls }}" x="{{ l.x }}" y="{{ l.y }}">{{ l.text }}</text>{% endfor %}
+  {% for n in m.nodes %}{{ node(n) }}{% endfor %}
+</svg>
+{%- endmacro %}

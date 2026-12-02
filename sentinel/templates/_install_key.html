@@ -1,0 +1,38 @@
+{# probe-fleet B11: the probe key apart from config.json (flow = "tar": first install from the install bundle;
+   "set-token": a new key for a probe that knows set-token). The key is on this page only, once. UI v2 markup;
+   the ids and class="result" stay (tests and the copy buttons use them). #}
+{% from "_m2.html" import ic with context %}
+<section class="card sec-s" id="probe-key">
+  <div class="card-h"><span class="tile sm red">{{ ic('key', 's') }}</span><h2>Probe key</h2><span class="sub">It will not be shown again</span>
+    <button type="button" class="btn sm ml-auto" data-copy="probe-key-value">{{ ic('copy', 's') }} Copy the key</button></div>
+  <pre id="probe-key-value" class="result">{{ token }}</pre>
+  <p class="small muted">{% if flow == 'tar' %}install.sh asks for it (<code>Probe key (not shown):</code>): paste it there; it is not shown while you type and is never printed.{% else %}<code>set-token</code> asks for it with echo off, checks it with Sentinel and only then writes it into {{ config_path }}; the old key stays until then.{% endif %}</p>
+</section>
+
+{% if flow == 'tar' %}
+<section class="card sec-s" id="commands">
+  <div class="card-h"><span class="tile sm">{{ ic('terminal', 's') }}</span><h2>First install</h2><span class="sub">on the server, in one shell: the config below has no key</span>
+    <button type="button" class="btn sm ml-auto" data-copy="install-commands">{{ ic('copy', 's') }} Copy commands</button></div>
+  <pre id="install-commands" class="result">{{ commands }}</pre>
+  <p class="small muted">The bundle is install-{{ latest_seq }}.tar: the signed release {{ latest_seq }}, sentinel-probe-updater.py, release-key.json, install.sh and the systemd units. It holds no key.</p>
+  <p class="small muted">Its sha256, checked by the commands before anything is extracted: <code id="bundle-sha256">{{ bundle_sha }}</code></p>
+  {% if fingerprint %}<p class="small muted">install.sh prints <code>Signing key fingerprint: …</code>: it must read <code>{{ fingerprint }}</code>.</p>
+  {% else %}<p class="small"><span class="tag org">no release key</span> probe/release-key.json is missing: the installer cannot check the release signature yet.</p>{% endif %}
+  <details class="sec-s"><summary class="small">Older systems, sudo without a terminal</summary>
+  <p class="small muted">{{ python_hint }} On systemd older than 231 (e.g. birch) add <code>--systemd-old</code>. If install.sh cannot ask for the key itself (its stdin is not a terminal, e.g. sudo set up without a tty), replace the last line: your shell reads the key without echo and pipes it to <code>--token-stdin</code>, never on a command line or with echo: <code>cd "$SP" &amp;&amp; { stty -echo; IFS= read -r K; stty echo; printf '%s\n' "$K" | sudo sh install.sh --python /usr/bin/python3 --collect-now --token-stdin; K=; }</code></p></details>
+  {% if not server.ssh_user %}<p class="small muted">Set the SSH user under the server's settings to fill this in.</p>{% endif %}
+</section>
+<section class="card sec-s" id="config">
+  <div class="card-h"><span class="tile sm">{{ ic('file-text', 's') }}</span><h2>config.json</h2><span class="sub">without the key; the installer puts it in {{ config_path }} (mode 600)</span></div>
+  <pre id="probe-config" class="result">{{ config_json }}</pre>
+</section>
+{% else %}
+<section class="card sec-s" id="commands">
+  <div class="card-h"><span class="tile sm">{{ ic('terminal', 's') }}</span><h2>Replace the key on the server</h2>
+    <button type="button" class="btn sm ml-auto" data-copy="install-commands">{{ ic('copy', 's') }} Copy commands</button></div>
+  <p class="small muted">{% if local %}In a shell on {{ server|srvlabel }} itself (Sentinel's host): no ssh from your machine; {% endif %}the probe checks the new key with Sentinel before saving it.</p>
+  <pre id="install-commands" class="result">{{ commands }}</pre>
+  <p class="small muted">The old key stopped working now; the probe reports 401 until you run set-token.</p>
+  {% if local %}<p class="small muted">If set-token is refused or unknown: on this host, <code>server rotate {{ server.slug }}</code> and <code>install.sh --replace-config</code> as in the runbook (docs/runbooks/redwood-staging-probe.md §6); the config file never goes through an editor.</p>{% endif %}
+</section>
+{% endif %}

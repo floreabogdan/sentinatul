@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "_otp.html" import otp with context %}
+{% block title %}Edge blocks · Cloudflare{% endblock %}
+{% block content %}
+<div class="sv adm">
+<div class="head"><div><div class="eyebrow"><a href="/admin/cloudflare">Cloudflare</a></div><h1>Edge blocks</h1>
+  <p class="lead">Addresses Sentinel blocks at Cloudflare, in the IP list <span class="mono">sentinel_block</span> of the account. Every block and every lift needs a second look with an authenticator code.</p></div></div>
+
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('x' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+
+{% if not choices and not open and not active and not history %}
+<section class="card sec-s">
+  {{ empty('ban', 'No Cloudflare connection you may block on', 'Blocking at Cloudflare needs a connection with a write token, and the owner or a manager of every server with a site in that account.') }}
+</section>
+{% endif %}
+
+{% if open %}
+<section class="card flush sec-s" id="open" data-test="cf-blocks-open">
+  <div class="card-h"><h2>Waiting for approval</h2><span class="sub">{{ open|length }}</span></div>
+  <div class="scroll-x"><table class="tbl stack">
+    <thead><tr><th>Address</th><th>Account</th><th>What</th><th>Proposed</th><th></th></tr></thead>
+    <tbody>
+    {% for b in open %}
+    <tr>
+      <td class="main mono">{{ b.net }}</td>
+      <td data-l="Account">{{ b.conn_name }}</td>
+      <td data-l="What">{% if b.kind == 'block' %}Block · {{ ban_hours.get(b.hours, b.hours ~ ' hours') }}{% else %}Lift{% endif %}{% if b.reason %} · {{ b.reason }}{% endif %}</td>
+      <td data-l="Proposed">{{ b.proposed_by }} · {{ b.proposed_at[:16]|replace('T', ' ') }}{% if b.status == 'queued' %} <span class="chip warn">approved, applying</span>{% endif %}</td>
+      <td class="adm-acts">{% if b.status == 'proposed' %}
+        <form method="post" action="/admin/cloudflare-blocks/{{ b.id }}/approve"><input type="hidden" name="csrf" value="{{ csrf }}">{{ otp('cfb-' ~ b.id) }} <button class="btn primary sm" type="submit">{{ ic('check', 's') }} Approve</button></form>
+        <form method="post" action="/admin/cloudflare-blocks/{{ b.id }}/reject"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost sm" type="submit">{{ ic('x', 's') }} Reject</button></form>
+      {% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if active %}
+<section class="card flush sec-s" id="active" data-test="cf-blocks-active">
+  <div class="card-h"><h2>Blocked now</h2><span class="sub">{{ active|length }}</span></div>
+  <div class="scroll-x"><table class="tbl stack">
+    <thead><tr><th>Address</th><th>Account</th><th>Until</th><th></th></tr></thead>
+    <tbody>
+    {% for b in active %}
+    <tr>
+      <td class="main mono">{{ b.net }}</td>
+      <td data-l="Account">{{ b.conn_name }}</td>
+      <td data-l="Until">{{ b.expires_at[:16]|replace('T', ' ') ~ ' UTC' if b.expires_at else 'no end' }}{% if b.result and b.result != 'blocked' %} <span class="chip warn">{{ b.result }}</span>{% endif %}</td>
+      <td class="adm-acts"><form method="post" action="/admin/cloudflare-blocks"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="conn_id" value="{{ b.conn_id }}"><input type="hidden" name="ip" value="{{ b.net }}"><input type="hidden" name="kind" value="unblock"><button class="btn ghost sm" type="submit">Lift</button></form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if choices %}
+<section class="card sec-s" id="new" data-test="cf-block-new">
+  <div class="card-h"><h2>Propose a block</h2></div>
+  <form method="post" action="/admin/cloudflare-blocks" class="adm-newtok">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="block">
+    <div class="frow c2">
+      <label class="field" for="cfb-ip">Address or range<input id="cfb-ip" class="inp mono" type="text" name="ip" required maxlength="50" placeholder="203.0.113.7"><span class="hint">At most a /24 (IPv4) or a /48 (IPv6). The never-block list of the server block applies.</span></label>
+      <label class="field" for="cfb-conn">Account<select id="cfb-conn" class="inp" name="conn_id">{% for id, name in choices %}<option value="{{ id }}">{{ name }}</option>{% endfor %}</select></label>
+    </div>
+    <div class="frow c2">
+      <label class="field" for="cfb-hours">For<select id="cfb-hours" class="inp" name="hours">{% for h, t in ban_hours.items() %}<option value="{{ h }}">{{ t }}</option>{% endfor %}</select></label>
+      <label class="field" for="cfb-why">Why<input id="cfb-why" class="inp" type="text" name="reason" maxlength="300"></label>
+    </div>
+    <div class="adm-newtok-f"><button class="btn primary" type="submit">{{ ic('ban', 's') }} Propose</button></div>
+  </form>
+</section>
+{% endif %}
+
+{% if history %}
+<section class="card flush sec-s" id="history">
+  <div class="card-h"><h2>History</h2><span class="sub">last {{ history|length }}</span></div>
+  <div class="scroll-x"><table class="tbl stack">
+    <thead><tr><th>Address</th><th>What</th><th>Account</th><th>By</th><th>Result</th></tr></thead>
+    <tbody>
+    {% for b in history %}
+    <tr>
+      <td class="main mono">{{ b.net }}</td>
+      <td data-l="What">{{ 'Block' if b.kind == 'block' else 'Lift' }} · {{ b.status }}</td>
+      <td data-l="Account">{{ b.conn_name }}</td>
+      <td data-l="By">{{ b.decided_by or b.proposed_by }} · {{ (b.done_at or b.decided_at or b.proposed_at)[:16]|replace('T', ' ') }}</td>
+      <td data-l="Result" class="small">{{ b.result or '–' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

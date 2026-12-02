@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% set css = ['server'] %}
+{% from "_m2.html" import ic, stat, empty, sevs with context %}
+{% set is_attack = v.kind == 'attack' %}
+{% block title %}{{ v.value if is_attack else 'Attacks from ' ~ v.value }}{% endblock %}
+{% block crumbs %}<a href="{{ shell.back.url if shell.back else u('/threats') }}">Threats</a><b>{{ v.value }}</b>{% endblock %}
+{% block content %}
+<div class="sv atk">
+<div class="head">
+  <div>
+    <div class="eyebrow">{{ 'Attack type' if is_attack else 'Country' }} · {{ shell.server|srvlabel }}</div>
+    <h1>{% if is_attack %}{{ v.value }}{% else %}Attacks from <span class="tag cc-big">{{ v.value }}</span>{% endif %} <span class="sev {{ v.severity }}">{{ v.severity }}</span></h1>
+    <p class="lead">{% if is_attack %}{{ about.what }}{% else %}Everything CrowdSec raised on this server for addresses registered in {{ v.value }}. A country says where the address is rented, not who is behind it.{% endif %}</p>
+  </div>
+  <div class="head-acts">
+    <span class="seg" role="group" aria-label="Period">{% for p in periods %}<a class="{{ 'on' if p == v.days }}" href="{{ self_url }}?days={{ p }}"{% if p == v.days %} aria-current="true"{% endif %}>{{ p }} days</a>{% endfor %}</span>
+    <a class="btn" href="{{ all_url }}">{{ ic('threats') }} All {{ '{:,}'.format(v.total) }} alerts</a>
+  </div>
+</div>
+
+<div class="grid g4" data-test="attack-facts">
+  {{ stat('Alerts · ' ~ v.days ~ ' days', '{:,}'.format(v.total), ('{:,}'.format(v.prev) ~ ' in the ' ~ v.days ~ ' days before') if v.prev else ('first seen ' ~ (v.first or '')[:10]), 's1' if v.severity == 'high' and v.total else ('s2' if v.severity == 'medium' and v.total else 's4'), 'threats', all_url, delta=('{:+,}'.format(v.delta) if v.prev and v.delta else none), delta_dir=('up' if v.delta > 0 else 'down')) }}
+  {{ stat('Addresses', '{:,}'.format(v.ips), 'different IPs behind them', '', 'globe', '#who') }}
+  {{ stat('Banned by CrowdSec', '{:,}'.format(v.banned), ('%d%% of the alerts ended in a ban'|format(100 * v.banned / v.total)) if v.total else 'nothing in this period', 'sok' if v.total and v.banned == v.total else '', 'ban') }}
+  {{ stat('Last seen', v.last_day, 'at ' ~ (v.last or '')[11:16] ~ ' UTC · ' ~ '{:,}'.format(v.ever) ~ ' since ' ~ (v.first or '')[:10], '', 'clock') }}
+</div>
+
+<div class="grid g-main mt top">
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('activity', 's') }}</span><h2>{{ 'Per week' if v.days > 31 else 'Per day' }}</h2><span class="sub">{% if v.days > 31 %}weeks start on Monday{% else %}click a bar for the alerts of that day{% endif %}</span></div>
+    {% if v.total %}<div class="chart-x latest">{{ chart }}</div>
+    {% else %}{{ empty('shield', 'Quiet in the last ' ~ v.days ~ ' days', 'Last seen on ' ~ (v.last or '')[:10] ~ '. Choose a longer period to see it.') }}{% endif %}
+  </section>
+  {% if is_attack %}
+  <section class="card atk-about">
+    <div class="card-h"><span class="tile sm org">{{ ic('help', 's') }}</span><h2>Should I worry?</h2></div>
+    <dl class="atk-qa">
+      <dt>{{ ic('alert', 's') }} How much it matters</dt><dd>{{ about.worry }}</dd>
+      <dt>{{ ic('fix', 's') }} What to do</dt><dd>{{ about.do }}</dd>
+      {% if v.scenarios %}<dt>{{ ic('scan', 's') }} Raised by</dt><dd>{% for s in v.scenarios %}<span class="mono small">{{ s.name }}</span>{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
+    </dl>
+  </section>
+  {% else %}
+  <section class="card">
+    <div class="card-h"><span class="tile sm red">{{ ic('threats', 's') }}</span><h2>What they try</h2><span class="sub">attack types</span></div>
+    <div class="feed ev">{% for o in v.others %}<a class="feed-i" href="{{ L.attack(here, o.name) }}?days={{ v.days }}"><span class="dot warn mt8"></span><div class="t">{{ o.name }}{{ svg.meter(100 * o.n / ([v.others[0].n, 1]|max)) }}</div><span class="w">{{ '{:,}'.format(o.n) }}</span></a>{% else %}<p class="dim small">nothing in this period</p>{% endfor %}</div>
+  </section>
+  {% endif %}
+</div>
+
+<div class="grid g3 mt top" id="who">
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('globe', 's') }}</span><h2>Who does it</h2><span class="sub">top addresses</span></div>
+    <div class="feed ev">{% for e in v.top_ips %}<a class="feed-i" href="{{ L.ip(here, e.ip) }}"><span class="tag">{{ e.country or '?' }}</span><div class="t"><span class="mono">{{ e.ip|ip }}</span><div class="small muted">{{ e.as_name or 'unknown network' }}</div></div><span class="w">{{ e.n }}×</span></a>{% else %}<p class="dim small">nothing in this period</p>{% endfor %}</div>
+  </section>
+  {% if is_attack %}
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('map', 's') }}</span><h2>From where</h2><span class="sub">countries</span></div>
+    <div class="feed ev">{% for o in v.others %}<a class="feed-i cc" href="{{ L.country(here, o.name) }}?days={{ v.days }}"><span class="tag">{{ o.name }}</span><div class="t">{{ svg.meter(100 * o.n / ([v.others[0].n, 1]|max)) }}</div><span class="w">{{ '{:,}'.format(o.n) }}</span></a>{% else %}<p class="dim small">no country known</p>{% endfor %}</div>
+  </section>
+  {% endif %}
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('link', 's') }}</span><h2>Against what</h2><span class="sub">sites and addresses hit</span></div>
+    <div class="feed ev">{% for s in v.sites %}{% if s.name in known_sites %}<a class="feed-i" href="{{ L.site(here, s.name) }}">{% else %}<div class="feed-i">{% endif %}<span class="dot off mt8"></span><div class="t mono">{{ s.name }}</div><span class="w">{{ '{:,}'.format(s.n) }}</span>{% if s.name in known_sites %}</a>{% else %}</div>{% endif %}{% else %}<p class="dim small">no target recorded (SSH and port attacks name none)</p>{% endfor %}</div>
+  </section>
+  {% if not is_attack %}
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('terminal', 's') }}</span><h2>With what</h2><span class="sub">the tools named themselves</span></div>
+    <ul class="plain atk-list">{% for a in v.agents %}<li><span class="mono small">{{ a.name[:90] }}</span><b>{{ a.n }}×</b></li>{% else %}<li class="dim small">no user agent recorded</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+</div>
+
+{% if v.paths or (is_attack and v.agents) %}
+<div class="grid g-main mt top">
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('code', 's') }}</span><h2>What they asked for</h2><span class="sub">most frequent requests and the server's answer</span></div>
+    <ul class="plain atk-list">{% for p in v.paths %}{% set code = p.name.rsplit(' ', 1)[-1] %}<li><span class="mono small">{{ p.name }}</span>{% if code[:1] == '2' %}<span class="tag kev" title="The server answered with content: check this path">answered {{ code }}</span>{% endif %}<b>{{ p.n }}×</b></li>{% else %}<li class="dim small">no request recorded</li>{% endfor %}</ul>
+  </section>
+  {% if is_attack %}
+  <section class="card">
+    <div class="card-h"><span class="tile sm">{{ ic('terminal', 's') }}</span><h2>With what</h2><span class="sub">the tools named themselves</span></div>
+    <ul class="plain atk-list">{% for a in v.agents %}<li><span class="mono small">{{ a.name[:90] }}</span><b>{{ a.n }}×</b></li>{% else %}<li class="dim small">no user agent recorded</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+</div>
+{% endif %}
+
+<section class="card flush mt" id="latest">
+  <div class="card-h"><h2>Latest alerts</h2><span class="sub">{{ v.rows|length }} of {{ '{:,}'.format(v.total) }}</span><a class="more" href="{{ all_url }}">All of them {{ ic('arrow', 's') }}</a></div>
+  {% if v.rows %}
+  <div class="scroll-x"><table class="t stack">
+    <thead><tr><th>When (UTC)</th><th class="main">{{ 'From' if is_attack else 'Attack' }}</th><th class="hide-m">Target</th><th class="hide-m">Evidence</th><th class="r">Events</th><th></th></tr></thead>
+    <tbody>
+    {% for a in v.rows %}
+    <tr class="link" data-href="{{ u('/triage/alert/' ~ a.id) }}">
+      <td class="small nowrap" data-l="When">{{ a.created_at[:10] }} {{ a.created_at[11:16] }}</td>
+      <td class="main">{% if is_attack %}<a class="mono" href="{{ L.ip(here, a.ip) }}">{{ a.ip|ip }}</a><div class="small muted">{{ a.country or '?' }}{% if a.as_name %} · {{ a.as_name }}{% endif %}</div>{% else %}<b>{{ a.label }}</b><div class="small muted"><a class="mono" href="{{ L.ip(here, a.ip) }}">{{ a.ip|ip }}</a>{% if a.as_name %} · {{ a.as_name }}{% endif %}</div>{% endif %}</td>
+      <td class="small wrap hide-m">{{ a.targets|join(', ') or '–' }}</td>
+      <td class="mono small clip hide-m">{% for p in a.paths[:2] %}<div class="clip">{{ p }}</div>{% endfor %}</td>
+      <td class="r" data-l="Events">{{ a.n_events or a.events_count }}</td>
+      <td class="go"><a href="{{ u('/triage/alert/' ~ a.id) }}" aria-label="Open the alert">{{ ic('chev-right', 's') }}</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}{{ empty('shield', 'Nothing in the last ' ~ v.days ~ ' days', 'Choose a longer period above.') }}{% endif %}
+</section>
+</div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{#- Facts of one container from meta/topology.json (plan 03). Context: x = projectview.container_context(). -#}
+{% if x.row is none %}
+<p class="muted">No facts yet: they come from probe 2.0 part topology.</p>
+{% else %}
+{% set f = x.row %}
+<div class="kv">
+  <span class="k">State</span><span>{{ f.state or '–' }}{% if f.health %} · {{ f.health }}{% endif %}{% if f.restarts %} · {{ f.restarts }} restarts{% endif %}</span>
+  <span class="k">Restart policy</span><span>{{ f.restart_policy or '–' }}</span>
+  <span class="k">User</span><span class="mono small">{{ f.user or 'root (image default)' }}</span>
+  <span class="k">Memory limit</span><span>{% if f.mem_limit %}{{ (f.mem_limit / 1048576)|round(0)|int }} MiB{% else %}none{% endif %}</span>
+  <span class="k">CPUs</span><span>{{ f.cpus if f.cpus else 'no limit' }}</span>
+  <span class="k">Health check</span><span>{{ 'yes' if f.healthcheck else 'no' }}</span>
+  {% if f.networks %}<span class="k">Networks</span><span>{% for n in f.networks %}<div><b>{{ n.name }}</b>{% if n.ip %} <span class="mono small">{{ n.ip }}</span>{% endif %}{% if n.aliases %} <span class="muted small">{{ n.aliases|join(', ') }}</span>{% endif %}</div>{% endfor %}</span>{% endif %}
+  {% if f.ports %}<span class="k">Ports</span><span class="mono small">{% for p in f.ports %}{% if p.host_port %}{{ p.host_ip or '0.0.0.0' }}:{{ p.host_port }}→{% endif %}{{ p.port }}/{{ p.proto }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}
+  {% if f.mounts %}<span class="k">Mounts</span><span>{% for m in f.mounts %}<div class="mono small">{{ m.type }} {{ m.source }} → {{ m.dest }}{% if not m.rw %} <span class="tag">read-only</span>{% endif %}</div>{% endfor %}</span>{% endif %}
+  {% if f.compose and (f.compose.project or f.compose.service) %}<span class="k">Compose</span><span class="mono small">{{ f.compose.project }}{% if f.compose.service %} / {{ f.compose.service }}{% endif %}</span>{% endif %}
+  {% if f.depends_on %}<span class="k">Depends on</span><span>{{ f.depends_on|join(', ') }}</span>{% endif %}
+</div>
+{% endif %}
+{% if x.edges %}
+<h3 class="cf-h">Connections</h3>
+<ul class="plain cf-edges">
+  {% for e in x.edges %}
+  <li><span class="tag">{{ e.kind }}</span> <span class="muted" title="{{ 'comes from' if e.dir == 'in' else 'goes to' }}">{{ '←' if e.dir == 'in' else '→' }}</span> {% if e.href %}<a href="{{ e.href }}">{{ e.other }}</a>{% else %}<span class="mono small">{{ e.other }}</span>{% endif %}{% if e.detail %} <span class="muted small">{{ e.detail }}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endif %}

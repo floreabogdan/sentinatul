@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "_otp.html" import otp with context %}
+{% block title %}Probe releases{% endblock %}
+{% block content %}
+{% set active = rows|rejectattr('yanked_at')|list %}
+<div class="sv adm st">
+<div class="head">
+  <div><div class="eyebrow">Administration · Servers</div><h1>Probe releases</h1>
+    <p class="lead">New probe versions are signed on Alix's laptop, committed to <code>probe/releases/</code> and imported here at deploy (startup) and sync; the servers fetch them from Sentinel.
+      The probe accepts only releases signed by Alix's key; Sentinel cannot change the code.</p></div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('alert' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+
+<div class="grid g3 sec-s">
+  <div class="stat"><div class="k">{{ ic('download', 's') }} Latest</div><div class="v sm mono">{{ active[0].version if active else '—' }}</div><div class="d">{% if active %}seq {{ active[0].seq }} · on {{ active[0].servers_on }} server{{ 's' if active[0].servers_on != 1 }}{% else %}no active release{% endif %}</div></div>
+  <div class="stat"><div class="k">{{ ic('key', 's') }} Release key</div><div class="v sm">{% if key_error %}<span class="c-p1">not valid</span>{% elif fingerprint %}<span class="c-ok">set</span>{% else %}<span class="c-p1">missing</span>{% endif %}</div><div class="d">probe/release-key.json, in the image</div></div>
+  <div class="stat"><div class="k">{{ ic('refresh', 's') }} Last import</div><div class="v sm">{{ last_import.at[:10] if last_import else 'never' }}</div><div class="d">{% if last_import %}{{ last_import.at[11:16] }} · imported {{ last_import.imported|length }} · unchanged {{ last_import.unchanged|length }} · refused {{ last_import.refused|length }}{% else %}No import yet.{% endif %}</div></div>
+</div>
+
+{% if key_error %}<div class="note bad sec-s">{{ ic('alert') }}<div>The release key is not valid: {{ key_error }}</div></div>
+{% elif not fingerprint %}<div class="note bad sec-s">{{ ic('alert') }}<div>No release key configured: run <code>python3 tools/probe_release.py keygen</code> on your laptop and commit <code>probe/release-key.json</code>.</div></div>
+{% else %}<div class="note sec-s">{{ ic('key') }}<div>Fingerprint <code class="wrap">{{ fingerprint }}</code><span class="sub">Compare it with <code>python3 tools/probe_release.py fingerprint</code> on the laptop.</span></div></div>{% endif %}
+{% if last_import and last_import.refused|length == 1 %}{% for name, why in last_import.refused %}<div class="note bad sec-s">{{ ic('alert') }}<div>probe/releases/{{ name }} refused: {{ why }}</div></div>{% endfor %}
+{% elif last_import and last_import.refused %}<div class="note bad sec-s">{{ ic('alert') }}<div><b>{{ last_import.refused|length }} release files were refused at the last import.</b> The servers are not offered them.
+  <details class="adm-refused"><summary>Show the files and the reason</summary>
+    <ul class="plain">{% for name, why in last_import.refused %}<li><span class="mono">probe/releases/{{ name }} refused:</span> {{ why }}</li>{% endfor %}</ul></details></div></div>{% endif %}
+
+<section class="card flush sec">
+  <div class="card-h"><h2>Releases</h2><span class="n">{{ rows|length }}</span><span class="sub">newest first; click a row for its changelog</span></div>
+  {% if rows %}
+  <div class="adm-rels">
+  {% for r in rows %}
+  <details class="adm-rel{{ ' yanked' if r.yanked_at }}">
+    <summary>
+      <span class="mono dim">#{{ r.seq }}</span>
+      <span class="v"><b class="mono">{{ r.version }}</b>{% if r.needs_reinstall %} <span class="tag org">needs reinstall</span>{% endif %}</span>
+      <span class="small muted mono">{{ (r.released_at or '')[:16]|replace('T', ' ') }}</span>
+      <span class="small"><b>{{ r.servers_on }}</b> <span class="muted">server{{ 's' if r.servers_on != 1 }}</span></span>
+      <span>{% if r.yanked_at %}<span class="tag kev">yanked</span>{% else %}<span class="tag ok">active</span>{% endif %}</span>
+      <span class="go">{{ ic('chev-down', 's') }}</span>
+    </summary>
+    <div class="adm-rel-b">
+      <pre class="adm-chlog">{{ r.changelog }}</pre>
+      <dl class="kv small">
+        <dt>sha256</dt><dd class="mono wrap">{{ r.sha256 }}</dd>
+        <dt>Size</dt><dd>{{ r.size }} bytes · Python ≥ {{ r.min_python }} · updates from seq {{ r.min_from_seq }}</dd>
+        <dt>Imported</dt><dd>{{ r.uploaded_at[:16]|replace('T', ' ') }}{% if r.uploaded_by %} by {{ r.uploaded_by }}{% endif %}</dd>
+        {% if r.yanked_at %}<dt>Yanked</dt><dd>{{ r.yanked_at[:16]|replace('T', ' ') }} {{ r.yanked_by or '' }}</dd>{% endif %}
+      </dl>
+      {% if r.yanked_at %}
+      <form class="set-row bt" method="post" action="/admin/probe-releases/{{ r.seq }}/restore" data-confirm="Restore probe {{ r.version }} (seq {{ r.seq }})? It is offered again to every server at once; servers that rolled it back stay blocked from it.">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="l"><b>Restore {{ r.version }}</b><span>Undoes the yank: the release is offered again to every server at once. Earlier confirmations on the canary still count; servers that rolled it back stay blocked from it.</span></div>
+        <div class="c">{{ otp() }}<button type="submit" class="btn sm">Restore</button></div>
+      </form>
+      {% else %}
+      <form class="set-row bt adm-yank" method="post" action="/admin/probe-releases/{{ r.seq }}/yank" data-confirm="Yank probe {{ r.version }} (seq {{ r.seq }})? Servers are no longer offered it; servers already on it keep running it. You can restore it.">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="l"><b>Yank (withdraw)</b><span>Yank withdraws a release: servers are no longer offered it; servers already on it keep running it. You can restore it.</span></div>
+        <div class="c"><label class="small muted">Type the version ({{ r.version }}) <input class="inp sm mono" name="confirm" autocomplete="off" required></label>{{ otp() }}<button type="submit" class="btn sm danger-quiet">Yank {{ r.version }}</button></div>
+      </form>
+      {% endif %}
+    </div>
+  </details>
+  {% endfor %}
+  </div>
+  {% else %}<div class="pad">{{ empty('download', 'No release imported yet', 'Releases come from probe/releases/ at deploy.') }}</div>{% endif %}
+</section>
+</div>
+{% endblock %}

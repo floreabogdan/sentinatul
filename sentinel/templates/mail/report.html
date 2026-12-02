@@ -1,0 +1,39 @@
+{% extends "_layout.html" %}
+{% set rk = r.risk %}
+{% set preheader = 'Risk ' ~ rk.risk_start ~ ' → ' ~ rk.risk_end ~ ' · ' ~ r.fixed.total ~ ' fixed · ' ~ r.urgent.total ~ ' urgent open' %}
+{% block header_right %}{{ r.label }}{% endblock %}
+{% macro tile(label, value, note='', color='#ffffff') %}
+<td width="25%" valign="top" style="padding:12px 10px;background:#0c1224;border:1px solid #222c47;border-radius:10px;">
+  <div style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#8d97ad;">{{ label }}</div>
+  <div style="font-size:22px;font-weight:800;color:{{ color }};margin-top:4px;">{{ value }}</div>
+  {% if note %}<div style="font-size:11px;color:#8d97ad;margin-top:2px;">{{ note }}</div>{% endif %}
+</td>
+{% endmacro %}
+{% block body %}
+<h1 style="margin:0 0 6px;font-size:22px;line-height:1.3;color:#ffffff;font-weight:800;">Security report · {{ r.server }}</h1>
+<p style="margin:0 0 18px;font-size:13px;line-height:1.6;color:#b5bfd3;">{{ r.label }}{% if r.projects is not none %} · projects: {{ r.projects|join(', ') or 'none' }}{% endif %}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="6" border="0"><tr>
+  {{ tile('Risk score', rk.risk_end, 'was ' ~ rk.risk_start ~ ' at the start', '#34d399' if rk.direction == 'down' else ('#f87171' if rk.direction == 'up' else '#ffffff')) }}
+  {{ tile('Fixed', r.fixed.total, r.fixed.urgent ~ ' urgent') }}
+  {{ tile('Urgent open', r.urgent.total, r.urgent.kev ~ ' exploited in the wild', '#f87171' if r.urgent.total else '#34d399') }}
+  {{ tile('Accepted risks', r.accepted|length) }}
+</tr></table>
+<ul style="margin:18px 0 22px;padding-left:18px;font-size:13px;line-height:1.7;color:#b5bfd3;">
+  {% if r.attacks %}<li>Attacks seen: <b style="color:#fff;">{{ r.attacks.total }}</b> from {{ r.attacks.ips }} address(es); blocked: <b style="color:#fff;">{{ r.attacks.blocked + r.attacks.bans }}</b>.</li>{% endif %}
+  {% if r.hardening and r.hardening.total %}<li>Hardening: <b style="color:#fff;">{{ r.hardening.passed }} of {{ r.hardening.total }}</b> controls pass.</li>{% endif %}
+  {% if r.exposure %}<li>Seen from the internet: <b style="color:#fff;">{{ r.exposure.total }}</b> open finding(s){% if r.exposure.closed %}, {{ r.exposure.closed }} closed this month{% endif %}.</li>{% endif %}
+  {% for s in r.next %}<li>Next: {{ s.action }} on {{ s.target }} ({{ s.cves }} CVE{{ '' if s.cves == 1 else 's' }}).</li>{% endfor %}
+</ul>
+{% if ai_paras %}
+<div style="margin:0 0 22px;padding:12px 14px;border:1px solid #3b3566;border-radius:10px;background:#141a33;">
+  <div style="font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#a78bfa;margin-bottom:6px;">Summary · AI text</div>
+  {% for p in ai_paras %}<p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#d5dbe8;white-space:pre-line;">{{ p }}</p>{% endfor %}
+  <p style="margin:6px 0 0;font-size:11px;color:#8d97ad;">{{ ai_label }}</p>
+</div>
+{% endif %}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+  <td style="border-radius:10px;background:#e43c3d;"><a href="{{ report_link }}" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">Open the full report →</a></td>
+</tr></table>
+<p style="margin:14px 0 0;font-size:12px;color:#8d97ad;">The page prints to PDF (A4) from the browser.</p>
+{% endblock %}
+{% block footer %}Monthly security report from Sentinel, sent on the first days of each month.{% endblock %}

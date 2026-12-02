@@ -1,0 +1,21 @@
+<section class="slide" data-chapter="Flota" data-flow="servere">
+  <div class="kicker">toate serverele</div>
+  <h2>Flota dintr-o privire</h2>
+  <p class="lead-sm"><b class="c-p1">{{p1_open_fleet}}</b> vulnerabilități P1 și <b class="c-p2">{{p2_open_fleet}}</b> P2 pe toate cele {{servers_total}} servere, fiecare numărată o singură dată. Și unde nu vede bine Sentinel: sonde tăcute sau fără root.</p>
+  <figure class="shot fill"><img data-shot="fleet" alt="Pagina Fleet: P1 și P2 pe toate serverele, sondele care au nevoie de atenție"></figure>
+  <aside class="details">
+    <h3>Paginile „Across servers”</h3>
+    <ul>
+      <li><b>Fleet</b>: fiecare server, cel mai rău primul, cu evoluția ultimelor 14 importuri și cele 8 lumini de sănătate (CrowdSec, bouncer, fail2ban, firewall, actualizări, indicatori, sănătate, sondă).</li>
+      <li><b>Urgent everywhere</b>: un rând pe CVE, cu serverele pe care apare; filtre P1+P2, P1, KEV.</li>
+      <li><b>Where do we run…</b>: cauți un pachet, o imagine sau un produs EOL și vezi pe ce servere și proiecte rulează. Util a doua zi după o știre de securitate.</li>
+      <li><b>Map</b> (pe server): internet → puncte de intrare → proiecte → containere, cu scorul de risc pe fiecare.</li>
+      <li>Căutare rapidă (Ctrl K) și „vederi salvate” pe liste.</li>
+      <li>Fiecare om vede doar serverele lui; viewerul doar proiectele lui.</li>
+    </ul>
+    <cite>sentinel/menu.py:84-87 · sentinel/fleet.py:16-17 · sentinel/crossfind.py:11 · sentinel/software.py · sentinel/mapview.py · sentinel/routes/search.py:121 · sentinel/views.py:16</cite>
+    <h3>Pe fiecare server</h3>
+    <p>Pagina Overview: scorul de risc, P1–P4, ce e în CISA KEV, acoperirea scanării, pe straturi (kernel, sistem, imagini, dependențe).</p>
+    <cite>sentinel/menu.py:106</cite>
+  </aside>
+</section>

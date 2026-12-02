@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% set css = ['home', 'server'] %}
+{% from "_m2.html" import ic, prio, epss, empty, fv, fvi, xpill_list, save_view, esc_tag, expo, pager with context %}
+{% block title %}Urgent everywhere{% endblock %}
+{% block crumbs %}<a href="/fleet">Fleet</a><b>Urgent everywhere</b>{% endblock %}
+{% macro tab(key, label, count, href) %}<a class="{{ 'on' if kind == key }}" href="{{ href }}"{% if kind == key %} aria-current="page"{% endif %}>{{ label }} <span class="n{{ ' hot' if key in ('p1', 'kev') and count }}">{{ '{:,}'.format(count) }}</span></a>{% endmacro %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Across {{ n_servers }} server{{ '' if n_servers == 1 else 's' }}</div>
+    <h1>Urgent everywhere</h1>
+    <p class="lead">Each vulnerability once, with every server it sits on. Only what you see on each server counts; accepted risks do not.</p>
+  </div>
+  <div class="head-acts">{{ save_view() }}<a class="btn" href="/fleet">{{ ic('fleet') }} Fleet</a></div>
+</div>
+
+<nav class="tabs sec" aria-label="Which list">
+  {{ tab('urgent', 'P1 + P2', uniq.p1 + uniq.p2, qs(request, p=None, kev=None)) }}
+  {{ tab('p1', 'P1 · act now', uniq.p1, qs(request, p=1, kev=None)) }}
+  {{ tab('p2', 'P2 · this week', uniq.p2, qs(request, p=2, kev=None)) }}
+  {{ tab('kev', 'Exploited in the wild', uniq.kev, qs(request, p=None, kev=1)) }}
+</nav>
+
+<form class="fbar" method="get" action="/urgent">
+  {% if kind == 'p1' %}<input type="hidden" name="p" value="1">{% elif kind == 'p2' %}<input type="hidden" name="p" value="2">{% elif kind == 'kev' %}<input type="hidden" name="kev" value="1">{% endif %}
+  {% if group == 'server' %}<input type="hidden" name="group" value="server">{% endif %}
+  {% if pkg %}<input type="hidden" name="pkg" value="{{ pkg }}">{% endif %}
+  {% if only %}<input type="hidden" name="srv" value="{{ only.slug }}">{% endif %}
+  {% for k, v in xpairs(request, 'urgent') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <span class="rel grow-s"><input class="inp" type="search" name="q" value="{{ q }}" placeholder="CVE or package" aria-label="Search CVE or package"></span>
+  <label class="chip ck"><input type="checkbox" name="fix" value="1"{{ ' checked' if fix }} data-autosubmit> has a fix</label>
+  <button class="btn sm" type="submit">Filter</button>
+  <span class="seg right">
+    <a class="{{ 'on' if group == 'cve' }}" href="{{ qs(request, group=None) }}">By CVE</a>
+    <a class="{{ 'on' if group == 'server' }}" href="{{ qs(request, group='server') }}">By server</a>
+  </span>
+</form>
+{% if pkg or only or xp %}<div class="fbar fact" aria-label="Active filters"><span class="fact-l">{{ ic('filter', 's') }} Active filters</span>
+  {% if pkg %}<span class="fpill">Package: {{ pkg }} <a href="{{ qs(request, pkg=None) }}" aria-label="Remove filter">{{ ic('x', 's') }}</a></span>{% endif %}
+  {% if only %}<span class="fpill">Server: {{ only|srvlabel }} <a href="{{ qs(request, srv=None) }}" aria-label="Remove filter">{{ ic('x', 's') }}</a></span>{% endif %}
+  {{ xpill_list(xp) }}
+</div>{% endif %}
+
+{% if group == 'server' %}
+<section class="card flush">
+  <div class="scroll-x"><table class="t stack ur-s">
+    <thead><tr><th>Server</th><th class="r">CVEs</th><th class="r">P1</th><th class="r">KEV</th><th class="r hide-m">Findings on targets</th><th></th></tr></thead>
+    <tbody>{% for a in per_server %}
+      {% set href = su(a.s, '/findings?' ~ ({'p1': 'p=1', 'p2': 'p=2', 'kev': 'kev=1&p=4', 'urgent': 'p=2'}[kind]) ~ ('&fix=1' if fix else '') ~ ('&q=' ~ (q|urlencode) if q else '') ~ ('&pkg=' ~ (pkg|urlencode) if pkg else '')) %}
+      <tr class="link" data-href="{{ href }}">
+        <td class="main"><span class="row g8 wrap"><span class="tile sm {{ 'red' if a.p1 else 'org' }}">{{ ic('server', 's') }}</span><a href="{{ href }}"><b>{{ a.s|srvlabel }}</b></a> <span class="fv"><a class="fv-in small muted" href="{{ fadd(request, 'srv', a.s.slug) }}" title="Show only this server">only this server</a><a class="fv-x" href="{{ fnot(request, 'srv', a.s.slug) }}" title="Hide this server" aria-label="Hide this server">{{ ic('f-minus', 's') }}</a></span></span></td>
+        <td class="r num" data-l="CVEs"><b>{{ a.cves }}</b></td>
+        <td class="r num" data-l="P1">{% if a.p1 %}<span class="c-p1">{{ a.p1 }}</span>{% else %}<span class="dim">0</span>{% endif %}</td>
+        <td class="r num" data-l="KEV">{% if a.kev %}<span class="tag kev">{{ a.kev }}</span>{% else %}<span class="dim">0</span>{% endif %}</td>
+        <td class="r num hide-m"><a href="{{ href }}">{{ a.targets }}</a></td>
+        <td class="go">{{ ic('chev-right', 's') }}</td>
+      </tr>
+    {% else %}<tr><td colspan="6">{{ empty('check', 'Nothing in this list', 'No server you see has one.') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% else %}
+<section class="card flush">
+  <div class="card-h"><span class="tile sm red">{{ ic('vulns', 's') }}</span><h2>{{ kinds[kind][0] }}</h2><span class="sub">{{ '{:,}'.format(n) }} CVE{{ '' if n == 1 else 's' }}{% if pg.pages > 1 %} · worst first{% endif %}</span></div>
+  <div class="scroll-x"><table class="t stack ur-t">
+    <thead><tr><th>Prio</th><th>CVE</th><th>Package</th><th>Servers</th><th class="r hide-m">Targets</th><th class="r">EPSS</th><th>Fix</th><th></th></tr></thead>
+    <tbody>{% for o in items %}{% set to = L.cve(o.servers[0].s.slug, o.vuln_id) if o.servers|length == 1 else L.cve(None, o.vuln_id) %}
+      <tr class="link" data-href="{{ to }}">
+        <td class="lead">{{ prio(o.priority) }}</td>
+        <td class="main"><a class="mono" href="{{ to }}"><b>{{ o.vuln_id }}</b></a>{% if o.kev %} <span class="tag kev">KEV</span>{% endif %}{% if o.ransomware %} <span class="tag kev" title="Known ransomware campaign use (CISA KEV): first inside P1">ransomware</span>{% endif %}{% if o.exposure %} {{ expo(o.exposure) }}{% endif %}{% if o.esc %} {{ esc_tag(o.esc) }}<span class="sub esc-why clip" title="{{ o.esc.reasons|join('; ') }}">{{ o.esc.reasons|join('; ') }}</span>{% endif %}{% if o.first_seen %}<span class="sub muted">first seen {{ o.first_seen[:10] }}</span>{% endif %}</td>
+        <td class="mono small clip ur-pkg" data-l="Package">{% for x in o.pkgs[:2] %}<a href="/software?q={{ x|urlencode }}">{{ x }}</a>{{ fvi('pkg', x) }}{{ ', ' if not loop.last }}{% endfor %}{% if o.pkgs|length > 2 %} <span class="muted">+{{ o.pkgs|length - 2 }}</span>{% endif %}</td>
+        <td class="full ur-on"><span class="ur-srvs">{% for x in o.servers[:3] %}<span class="fv"><a class="chip" href="{{ su(x.s, '/vuln/' ~ (o.vuln_id|urlencode)) }}">{{ x.s.name or x.s.slug }} <b>{{ x.n }}</b></a><a class="fv-x" href="{{ fnot(request, 'srv', x.s.slug) }}" title="Hide this server" aria-label="Hide {{ x.s.name or x.s.slug }}">{{ ic('f-minus', 's') }}</a></span>{% endfor %}{% if o.servers|length > 3 %}<span class="muted small">+{{ o.servers|length - 3 }}</span>{% endif %}</span></td>
+        <td class="r num hide-m">{% if o.servers|length == 1 %}<a href="{{ to }}#where">{{ o.targets }}</a>{% else %}{{ o.targets }}{% endif %}</td>
+        <td class="r" data-l="EPSS">{{ epss(o.epss) }}</td>
+        <td class="nowrap" data-l="Fix">{% if o.fix %}<span class="tag ok">fix</span>{% else %}<span class="dim">none yet</span>{% endif %}</td>
+        <td class="go">{{ ic('chev-right', 's') }}</td>
+      </tr>
+    {% else %}<tr><td colspan="8">{{ empty('check', 'Nothing in this list', 'No server you see has one' ~ (' that matches' if q or fix or pkg or only or xp else '') ~ '.') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {{ pager(pg, request, 'CVEs') }}
+</section>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+{#- Cleaned log lines of a tail read (plan 05): text only, autoescaped; stderr lines get class err.
+    wait: the text an empty box shows (CSS :empty::before reads data-wait; logs.js updates it). -#}
+{% macro logpre(lines, wait='No lines.') %}<pre class="codeblock logpre" data-test="logpre" data-wait="{{ wait }}">{% for l in lines %}<span class="ln{{ ' err' if l.s == 'e' }}" data-t="{{ l.t }}">{{ l.m }}</span>{% if not loop.last %}
+{% endif %}{% endfor %}</pre>{% endmacro %}

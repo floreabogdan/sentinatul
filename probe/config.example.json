@@ -1,0 +1,31 @@
+{
+ "server": "my-server",
+ "url": "https://sentinel.example.com",
+ "token": "sp_REPLACE",
+ "project_roots": [
+  "/var/www"
+ ],
+ "docker": true,
+ "max_upload_mb": 50,
+ "actions": [],
+ "protected_ips": [
+  "203.0.113.7"
+ ],
+ "protected_keys": [],
+ "ban": "none",
+ "updates": "manual",
+ "indicators": {
+  "enabled": false,
+  "send_samples": false,
+  "magento_db": false,
+  "expected_ports": [
+   22,
+   80,
+   443
+  ]
+ },
+ "logs": [],
+ "image_libs": true,
+ "image_libs_max_new": 5,
+ "backups": []
+}

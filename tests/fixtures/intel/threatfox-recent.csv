@@ -1,0 +1,12 @@
+################################################################
+# ThreatFox IOCs: recent (test fixture, made-up values)
+# Last updated: 2026-11-27 10:00:00 UTC
+#
+# "first_seen_utc","ioc_id","ioc_value","ioc_type","threat_type","fk_malware","malware_alias","malware_printable","last_seen_utc","confidence_level","reference","tags","anonymous","reporter"
+"2026-11-27 09:00:00", "1001", "c2-01.test", "domain", "botnet_cc", "win.test_rat", "None", "Test RAT", "", "75", "None", "None", "0", "tester"
+"2026-11-27 09:01:00", "1002", "198.18.0.9:4443", "ip:port", "botnet_cc", "win.test_rat", "None", "Test RAT", "", "75", "None", "None", "0", "tester"
+"2026-11-27 09:02:00", "1003", "https://drop-01.test/gate.php", "url", "payload_delivery", "js.test_skimmer", "None", "Test Skimmer", "", "100", "None", "None", "0", "tester"
+"2026-11-27 09:03:00", "1004", "http://198.18.0.10/x", "url", "payload_delivery", "js.test_skimmer", "None", "Test Skimmer", "", "100", "None", "None", "0", "tester"
+"2026-11-27 09:04:00", "1005", "0000000000000000000000000000000000000000000000000000000000000000", "sha256_hash", "payload", "win.test_rat", "None", "Test RAT", "", "50", "None", "None", "0", "tester"
+"2026-11-27 09:05:00", "1006", "short-row.test"
+"2026-11-27 09:06:00", "1007", "a,""b", "domain", "botnet_cc", "win.test_rat", "None", "Test RAT", "", "75", "None", "None", "0", "tester"

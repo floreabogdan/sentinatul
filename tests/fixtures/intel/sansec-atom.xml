@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Sansec research (test fixture)</title>
+  <id>https://sansec.io/</id>
+  <updated>2026-11-20T10:00:00Z</updated>
+  <entry>
+    <title>Test skimmer hits Magento stores</title>
+    <link href="https://sansec.io/research/test-skimmer-magento"/>
+    <id>https://sansec.io/research/test-skimmer-magento</id>
+    <published>2026-11-20T09:00:00Z</published>
+    <updated>2026-11-20T09:30:00Z</updated>
+    <content type="text">A made-up skimmer campaign used only in tests. It injects a loader into Magento checkout pages through CVE-2025-54236 and sends card data to a lookalike analytics host. Patch now...</content>
+  </entry>
+  <entry>
+    <title>Test plugin backdoor in WooCommerce shops</title>
+    <link rel="alternate" href="https://sansec.io/research/test-woo-plugin"/>
+    <id>https://sansec.io/research/test-woo-plugin</id>
+    <published>2026-11-18T08:00:00Z</published>
+    <updated>2026-11-18T08:00:00Z</updated>
+    <content type="text">A made-up plugin backdoor used only in tests. Attackers abuse a vulnerable WooCommerce add-on to plant a web shell and steal admin sessions from shop owners around the world...</content>
+  </entry>
+  <entry>
+    <title>Somewhere else</title>
+    <link href="https://evil.test/research/x"/>
+    <id>https://evil.test/research/x</id>
+    <published>2026-11-17T08:00:00Z</published>
+    <updated>2026-11-17T08:00:00Z</updated>
+    <content type="text">This entry points off the Sansec site and must be skipped by the parser...</content>
+  </entry>
+</feed>

@@ -1,0 +1,23 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "_svgmap.html" import svgmap with context %}
+{% block tab %}
+{% if not m %}
+{{ empty('map', 'No diagram yet', 'The project diagram is drawn from probe 2.0 part topology.') }}
+{% else %}
+<div class="card mapcard">
+  <div class="mapbar">
+    <span class="lg"><span class="lnk"></span> from the internet</span>
+    <span class="lg"><span class="lnk c-proxy"></span> proxied to</span>
+    <span class="lg"><span class="lnk c-seen"></span> connection seen, with its port</span>
+    <span class="lg"><span class="lnk c-dep"></span> depends on</span>
+    <span class="lg"><span class="lnk c-net"></span> {{ 'same server' if m.host else 'same network, no connection seen' }}</span>
+    {% if not m.host %}<span class="lg"><span class="lnk c-out"></span> outside address</span>
+    <span class="sep"></span>
+    <span class="lg"><span class="sw dash"></span> another project or stopped</span>{% endif %}
+  </div>
+  {{ svgmap(m, a.name ~ " diagram") }}
+</div>
+{% if m.host %}<p class="note mt-s">{{ ic("info", "s") }} This project runs on the host itself, without containers: the diagram shows the sites of the host's web server and the stores that listen on this server, not observed connections.</p>{% endif %}
+{% endif %}
+{% endblock %}

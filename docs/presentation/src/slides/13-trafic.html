@@ -1,0 +1,30 @@
+<section class="slide" data-chapter="Atacuri" data-flow="colectare">
+  <div class="kicker">tot traficul, nu doar alertele</div>
+  <h2>Cine bate la ușă, pe fiecare site</h2>
+  <p class="lead-sm">Din <dfn data-term="log">logurile</dfn> web trimise de sonde, Sentinel numără <b>fiecare cerere</b>, pe site și pe oră, și o compară cu un <b>dicționar de atacuri</b>. Un tipar nou contează doar <b>după ce îl aprobă un om</b>.</p>
+  <figure class="shot fill"><img data-shot="traffic" alt="Pagina Traffic: numărul de cereri, procentul suspect, tiparele de atac nimerite și adresele cele mai active"></figure>
+  <aside class="details">
+    <h3>Ce se numără</h3>
+    <ul>
+      <li>Cereri, procentul suspect, cererile care nimeresc un tipar („attack hits”), boții buni și orele cu val de cereri, pe 24 de ore, 7 sau 30 de zile.</li>
+      <li>Pe pagina serverului și pe tab-ul Traffic al fiecărui proiect: un site ține de proiectul al cărui vhost este.</li>
+      <li>Nicio linie de log nu se păstrează în forma ei brută. Un site e recunoscut doar dacă e unul dintre vhost-urile serverului: „an attacker-chosen Host header never becomes a site”.</li>
+      <li>Graficele sunt SVG desenat pe server, fără niciun script.</li>
+    </ul>
+    <cite>sentinel/traffic.py:1-4 · sentinel/trafficpages.py:1-4, :17</cite>
+    <h3>Dicționarul</h3>
+    <ul>
+      <li>Căi de exploit, fișiere secrete, unelte de scanare: tipare literale (cale, prefix, sufix, „conține”, user agent), niciodată expresii regulate venite din date; familii: exploit Magento, PHP, WordPress, web shell, fișier sensibil, scanner.</li>
+      <li>Propunerile (AI, șabloane nuclei) intră ca „proposed”; se potrivesc doar cele aprobate. La 30 noiembrie: 54 aprobate, 91 care așteaptă.</li>
+      <li>Surse noi din 2.0: articolele și indicatorii Sansec, URLhaus, ThreatFox. AI-ul citește un articol bucată cu bucată; o valoare e păstrată doar dacă apare literal în text.</li>
+      <li>La aprobarea unui tipar, logurile păstrate (30 de zile) sunt recitite: „did this new pattern hit us before?”.</li>
+    </ul>
+    <cite>sentinel/trafficdict.py:1-7, :21-26 · sentinel/intelfeeds.py:1-3 · sentinel/intelai.py:1-5 · sentinel/backscan.py:1-6</cite>
+    <h3>Și pe server</h3>
+    <ul>
+      <li>Sonda ține dicționarul local și îl compară cu logurile de acces chiar pe server; pleacă doar numărul de potriviri.</li>
+      <li>Un fișier de proiect care numește un domeniu de skimmer sau un ID GTM din dicționar = eveniment critic, o dată la 7 zile.</li>
+    </ul>
+    <cite>probe/CHANGELOG.md:21 · sentinel/dicthits.py:1-3, :13</cite>
+  </aside>
+</section>

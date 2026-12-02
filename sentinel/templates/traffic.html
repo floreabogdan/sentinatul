@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% set css = ['server', 'watch'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "_traffic.html" import body with context %}
+{% from "_soft404.html" import not_counted %}
+{#- /s/<slug>/traffic (plan 09): every site of this server the user may see. Every value is autoescaped. -#}
+{% block title %}Traffic{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Attacks · web logs</div>
+    <h1>Traffic</h1>
+    <p class="lead">Requests to the sites of this server, scored against the approved dictionary, per hour.</p>
+  </div>
+  {% if t %}<div class="head-acts"><nav class="seg" aria-label="Period">{% for p, url in period_links %}<a{% if p == period %} class="on" aria-current="page"{% endif %} href="{{ url }}">{{ {'24h': '24 h', '7d': '7 days', '30d': '30 days'}.get(p, p) }}</a>{% endfor %}</nav></div>{% endif %}
+</div>
+{% if site %}<div class="fbar plain"><span class="fpill">Site: {{ site }} <a href="{{ all_link }}" aria-label="Remove filter">{{ ic('x', 's') }}</a></span></div>{% endif %}
+{% if not t %}
+<section class="card">{{ empty('activity', 'No traffic yet', 'Traffic appears once this server ships its web logs (Settings → Logs).') }}</section>
+{% else %}
+{% if per_site %}
+<section class="card flush sec-s"><div class="card-h"><span class="tile sm">{{ ic('globe', 's') }}</span><h2>Sites</h2><span class="sub">{{ per_site|length }} with requests in this period</span></div>
+  <div class="scroll-x"><table class="t stack"><thead><tr><th class="main">Site</th><th class="r">Requests</th><th class="r">Suspicious</th><th class="r">Attack hits</th><th class="r">Wave hours</th><th></th></tr></thead>
+  <tbody>{% for s in per_site %}<tr><td class="main wrap">{% if s.site %}<a class="tt" href="{{ s.url }}">{{ s.site }}</a>{% else %}<span class="muted">no site name</span>{% endif %}</td><td class="r num" data-l="Requests">{{ '{:,}'.format(s.reqs) }}</td><td class="r num" data-l="Suspicious">{{ '%.1f'|format(s.share) }}%</td><td class="r num" data-l="Attack hits">{% if s.soft404 %}{{ not_counted() }}{% else %}{{ '{:,}'.format(s.attack_hits) }}{% endif %}</td><td class="r num" data-l="Wave hours">{{ s.waves }}</td><td class="r nowrap end"><a class="btn sm" href="{{ s.filter }}">{{ ic('filter', 's') }} Only this site</a></td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+{{ body(t) }}
+{% endif %}
+</div>
+{% endblock %}

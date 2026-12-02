@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty with context %}
+{#- /admin/links (plan 10): review the links agent's suggestions; server environments. Autoescaped. -#}
+{% block title %}Links{% endblock %}
+{% block content %}
+<div class="sv adm">
+<div class="head">
+  <div><div class="eyebrow">Administration</div><h1>Links</h1>
+    <p class="lead">Suggestions from the links agent and from Sentinel. Nothing changes until you approve it.</p></div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('x' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+
+{% if not groups %}
+<section class="card sec-s">{{ empty('link', 'Nothing to review', 'New suggestions appear here after the monthly links agent runs.') }}</section>
+{% else %}
+<form method="post" action="/admin/links/decide" id="decide">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for g in groups %}
+  <section class="card flush sec-s">
+    <div class="card-h"><h2><a href="{{ L.project(g.slug, g.key) }}">{{ g.name }}</a></h2><span class="sub">{{ g.server_name }} · <span class="mono">{{ g.key }}</span></span></div>
+    <div class="scroll-x"><table class="tbl stack adm-lk">
+      <thead><tr><th>Field</th><th>Now</th><th>Suggested</th><th>Evidence</th><th>Source</th><th>Pick</th><th></th></tr></thead>
+      <tbody>{% for i in g["items"] %}<tr>
+        <td class="mono small main"><b>{{ i.field }}</b></td>
+        <td class="wrap" data-l="Now">{% if i.now %}<code>{{ i.now }}</code>{% else %}<span class="dim">–</span>{% endif %}</td>
+        <td class="wrap full" data-l="Suggested"><code>{{ i.value }}</code></td>
+        <td class="small wrap full" data-l="Evidence">{{ i.evidence }}</td>
+        <td class="small" data-l="Source">{{ i.source }}</td>
+        <td data-l="Pick"><input type="checkbox" name="ids" value="{{ i.id }}" aria-label="Pick {{ i.field }}"></td>
+        <td class="nowrap adm-acts"><button class="btn ghost sm" type="submit" name="one" value="approve:{{ i.id }}" title="Approve" aria-label="Approve {{ i.field }}">{{ ic('check', 's') }}</button>
+          <button class="btn ghost sm" type="submit" name="one" value="reject:{{ i.id }}" title="Reject" aria-label="Reject {{ i.field }}">{{ ic('x', 's') }}</button></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endfor %}
+  <div class="sec-s row g8 wrap">
+    <button class="btn pri" type="submit" name="do" value="approve">{{ ic('check', 's') }} Approve selected</button>
+    <button class="btn" type="submit" name="do" value="reject">{{ ic('x', 's') }} Reject selected</button>
+  </div>
+</form>
+{% endif %}
+
+<section class="card flush sec-s" id="envs"><div class="card-h"><h2>Server environments</h2></div>
+  <div class="scroll-x"><table class="tbl stack adm-env"><thead><tr><th>Server</th><th>Environment</th></tr></thead>
+  <tbody>{% for s in servers %}<tr><td class="main"><b>{{ s.name or s.slug }}</b> <span class="sub mono">{{ s.slug }}</span></td>
+    <td><form method="post" action="/admin/links/server-env" class="row g8">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="server_id" value="{{ s.id }}">
+      <select class="inp" name="env" aria-label="Environment of {{ s.slug }}"><option value=""{% if not s.env %} selected{% endif %}></option>
+        {% for e in envs %}<option value="{{ e }}"{% if s.env == e %} selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+      <button class="btn sm" type="submit">Save</button></form></td></tr>{% endfor %}</tbody></table></div>
+</section>
+</div>
+{% endblock %}

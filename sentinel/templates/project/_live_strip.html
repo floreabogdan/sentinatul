@@ -1,0 +1,8 @@
+{#- The live strip of the Overview: dt/dd pairs in <div>s (dl.strip, app.css); a number that is not fine is coloured. -#}
+{% if live.on %}<dl class="strip live-strip" data-test="live-strip">
+<div><dt><a href="{{ L.project(slug, key, 'sites') }}">Sites up</a></dt><dd{% if live.sites_total and live.sites_up < live.sites_total %} class="c-p1"{% endif %} data-test="live-sites">{{ live.sites_up }} / {{ live.sites_total }}</dd></div>
+<div><dt><a href="{{ L.project(slug, key, 'containers') }}">Containers up</a></dt><dd{% if live.total and live.up < live.total %} class="c-p2"{% endif %} data-test="live-up">{{ live.up }} / {{ live.total }}</dd></div>
+<div><dt>Last deploy</dt><dd data-test="live-deploy">{{ live.deploy or "—" }}</dd></div>
+<div><dt>New errors</dt><dd{% if live.errors %} class="c-p2"{% endif %} data-test="live-errors">{{ live.errors }}</dd></div>
+<div><dt>Attack hits 24 h</dt><dd data-test="live-attacks">{{ live.attacks }}</dd></div></dl>
+{% else %}<p class="muted" data-test="live-empty">No live data yet: this server's probe does not send the <code>{{ live.word }}</code> (Probe 2.0).</p>{% endif %}

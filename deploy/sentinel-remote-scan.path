@@ -1,0 +1,9 @@
+[Unit]
+Description=Scan a remote server's inventory as soon as its probe uploads one
+
+[Path]
+PathExistsGlob=/var/www/utils/sentinel/data/scan-queue/*.json
+Unit=sentinel-remote-scan.service
+
+[Install]
+WantedBy=multi-user.target

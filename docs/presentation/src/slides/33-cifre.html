@@ -1,0 +1,22 @@
+<section class="slide mid" data-chapter="Proiectul">
+  <div class="kicker">proiectul în cifre · 10 zile non-stop</div>
+  <h2>Construit în 240 de ore, cu AI</h2>
+  <div class="numbers">
+    <div class="num"><b>2</b><span>conturi Claude</span></div>
+    <div class="num"><b data-count>{{project_commits}}</b><span>commit-uri</span></div>
+    <div class="num"><b data-count>{{python_lines}}</b><span>linii de Python</span></div>
+    <div class="num"><b data-count>{{tests_count}}</b><span>teste automate</span><small>toate rulează în aproape 2 ore</small></div>
+  </div>
+  <p class="foot frag" data-step="1">Rulează doar pe unelte open source: Trivy, CrowdSec, llama.cpp, Python, SQLite. <span class="ok">0 lei licențe.</span></p>
+  <aside class="details">
+    <h3>Cum sunt numărate</h3>
+    <ul>
+      <li>Ore: 10 zile de lucru non-stop, zi și noapte, cu agenți AI porniți de pe două conturi Claude (10 × 24).</li>
+      <li>Commit-uri: din git; primul commit e din 23 noiembrie 2026, după primele zile de proiectare.</li>
+      <li>Linii de Python: fișierele din <code>sentinel/</code>.</li>
+      <li>Teste: tot ce găsește <code>pytest --collect-only</code>. Toată suita rulează la fiecare commit în CI pipeline și durează acolo cam 105 minute.</li>
+      <li>Sonda a ajuns la versiunea 2.0.1, a 10-a versiune semnată.</li>
+    </ul>
+    <cite>docs/presentation/scripts/extract_data.py · ci-pipeline.yml:31, :43 · probe/releases.txt</cite>
+  </aside>
+</section>

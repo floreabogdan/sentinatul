@@ -1,0 +1,15 @@
+{% extends "project/_base.html" %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "_traffic.html" import body with context %}
+{#- Project → Traffic (plan 09): t = trafficpages.summary() over this project's sites, or None. -#}
+{% block tab %}
+<div class="row wrap tr-bar"><div class="seg" role="group" aria-label="Period">{% for p in periods %}<a class="{{ 'on' if p == period }}" href="?period={{ p }}"{% if p == period %} aria-current="page"{% endif %}>{{ {'24h': '24 h', '7d': '7 days', '30d': '30 days'}.get(p, p) }}</a>{% endfor %}</div>
+  <span class="sp"></span><a class="tr-all" href="{{ all_url }}">All sites of this server {{ ic('arrow', 's') }}</a></div>
+{% if not t %}
+{% if shell.settings_url %}{{ empty('activity', 'No traffic yet', 'Traffic appears once this server ships its web logs.', action_url=u('/settings/collect'), action_label='Open the collection settings') }}
+{% else %}{{ empty('activity', 'No traffic yet', 'Traffic appears once this server ships its web logs (Settings → Logs).') }}{% endif %}
+{% else %}
+<p class="small muted">Sites: {% for s in sites %}<span class="mono">{{ s }}</span>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+{{ body(t) }}
+{% endif %}
+{% endblock %}

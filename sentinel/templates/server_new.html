@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic with context %}
+{% block title %}Add server{% endblock %}
+{% set start = {'identity': 1, 'probe': 2, 'collection': 2, 'actions': 2, 'manager': 3}.get(error.section, 1) %}
+{% macro err(section) %}{% if error.section == section %}<div class="note bad sec-s" role="alert">{{ ic('alert') }}<div>{{ error.msg }}</div></div>{% endif %}{% endmacro %}
+{% block content %}
+<div class="sv adm st">
+<div class="head">
+  <div><div class="eyebrow">Administration · Servers</div><h1>Add server</h1>
+    <p class="lead">Four short steps. Nothing is created until you press Add server; then you get the probe key, once, and the install commands.</p></div>
+  <div class="head-acts"><a class="btn ghost" href="/admin/servers">{{ ic('x') }} Cancel</a></div>
+</div>
+
+<form method="post" action="/admin/servers/add" class="wiz adm-end-5 sec" data-wizard data-start="{{ start }}" autocomplete="off">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <ol class="stepper card">
+    <li class="on"><span class="n">1</span><div><b>Name it</b><span>name, address, SSH</span></div></li>
+    <li><span class="n">2</span><div><b>What to watch</b><span>probe, projects, actions</span></div></li>
+    <li><span class="n">3</span><div><b>People</b><span>a manager, optional</span></div></li>
+    <li><span class="n">4</span><div><b>Review &amp; add</b><span>nothing exists before this</span></div></li>
+    <li><span class="n">5</span><div><b>Install the probe</b><span>key shown once, then the first report</span></div></li>
+  </ol>
+
+  <div class="card">
+    <div class="step-panel on">
+      <div class="step-h"><h2>Which server is it?</h2><p>The name people see, and how to reach it to install the probe.</p></div>
+      {{ err('identity') }}
+      <div class="fsecs" id="sec-identity">
+        <div class="fsec"><div class="fsec-l"><b>{{ ic('server', 's') }} Name</b><p>How the server appears on pages, in filters and in mails.</p></div>
+          <div class="frow c2">
+            <label class="field">Display name<input class="inp" name="name" value="{{ f.name }}" maxlength="80" placeholder="elmwood.example"><span class="hint">its real hostname or main domain</span></label>
+            <label class="field">Alias<input class="inp" name="alias" value="{{ f.alias }}" maxlength="40" placeholder="meridian"><span class="hint">your own short name for it</span></label>
+          </div></div>
+        <div class="fsec"><div class="fsec-l"><b>{{ ic('globe', 's') }} Connection</b><p>Used in the install commands; the SSH port is also added to the expected public ports.</p></div>
+          <div class="frow c3">
+            <label class="field">Address<input class="inp mono" name="address" value="{{ f.address }}" required placeholder="11.22.33.55"><span class="hint">public IP</span></label>
+            <label class="field">SSH user<input class="inp" name="ssh_user" value="{{ f.ssh_user }}" placeholder="alix"></label>
+            <label class="field">SSH port<input class="inp mono" name="ssh_port" value="{{ f.ssh_port }}" required inputmode="numeric" pattern="[0-9]{1,5}" placeholder="22"></label>
+          </div></div>
+        <div class="fsec"><div class="fsec-l"><b>{{ ic('file-text', 's') }} Note</b><p>Optional: the client, the hosting, anything useful.</p></div>
+          <div class="frow"><label class="field">Note<input class="inp" name="note" value="{{ f.note }}" placeholder="client OAKDALE, hosted at Hetzner"></label></div></div>
+        <div class="fsec"><div class="fsec-l"><b>{{ ic('link', 's') }} Domains</b><p>The probe finds them itself; type only the ones it may miss.</p></div>
+          <div class="frow"><label class="field"><span class="adm-lbl">Extra domains <span class="dim">(optional)</span></span><textarea class="inp mono" name="extra_domains" rows="3" placeholder="shop.example.com&#10;api.example.com">{{ f.extra_domains or '' }}</textarea><span class="hint">one per line. The probe finds the rest in the containers' <span class="mono">VIRTUAL_HOST</span> and the web server's config; you see them on each project after the first report.</span></label></div></div>
+        <details class="fsec-adv"{% if f.slug %} open{% endif %}><summary>{{ ic('chev-down', 's') }} Advanced: server ID</summary>
+          <div class="fsec"><div class="fsec-l"><b>Server ID (slug)</b><p>The short name in this server's links, e.g. <span class="mono">/s/meridian/</span>, and on disk. It is not a domain and it never changes.</p></div>
+            <div class="frow c2"><label class="field"><span class="adm-lbl">Server ID <span class="dim">(optional)</span></span><input class="inp mono" name="slug" value="{{ f.slug }}" pattern="[a-z0-9][a-z0-9\-]{1,39}" placeholder="made from the alias"><span class="hint">leave empty: Sentinel makes one from the alias (meridian), or the name</span></label></div></div>
+        </details>
+      </div>
+    </div>
+
+    <div class="step-panel">
+      <div class="step-h"><h2>What should Sentinel watch?</h2><p>You can change all of this later under the server's ⚙ settings.</p></div>
+      {{ err('probe') }}
+      <h3 class="adm-sub" id="sec-probe">{{ ic('download', 's') }} Probe</h3>
+      <div class="fgrid">
+        <label class="field">Probe variant<select class="inp" name="variant">{% for v in ('full', 'lite') %}<option value="{{ v }}" {% if f.variant == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+          <span class="hint">full: everything; lite: no root-only checks</span></label>
+        <label class="field">Probe updates<select class="inp" name="update_policy">{% for p in policies %}<option value="{{ p }}" {% if f.update_policy == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select>
+          <span class="hint">off: never offered; manual: only when someone presses Update now (2FA)</span></label>
+      </div>
+      {{ err('collection') }}
+      <h3 class="adm-sub" id="sec-collection">{{ ic('folder', 's') }} Projects</h3>
+      <div class="fgrid">
+        <label class="field wide">Project roots<input class="inp mono" name="roots" value="{{ f.roots }}" placeholder="/var/www, /home/meridian/projects">
+          <span class="hint">Absolute paths, comma-separated; * or ? within one level, e.g. /home/*/projects</span></label>
+      </div>
+      {{ err('actions') }}
+      <h3 class="adm-sub" id="sec-actions">{{ ic('bolt', 's') }} Actions</h3>
+      <div class="fgrid">
+        <label class="field">Ban method<select class="inp" name="ban">{% for b in bans %}<option value="{{ b }}" {% if f.ban == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select>
+          <span class="hint">how a blocked IP is enforced on the server</span></label>
+      </div>
+      <fieldset class="plain sec-s"><legend class="small muted">What Sentinel may ask the probe to run (each one still needs an approval with a 2FA code)</legend>
+        <div class="adm-ticks">{% for k in kinds %}<label class="check-l"><input type="checkbox" name="actions" value="{{ k }}" {% if k in f.actions %}checked{% endif %}> {{ k|replace('_', ' ') }}{% if k in code_kinds %}<span class="hint">runs code; also list it in config.json on the server</span>{% endif %}</label>{% endfor %}</div>
+        <span class="hint">Nothing ticked = read-only: Sentinel only watches.</span>
+      </fieldset>
+    </div>
+
+    <div class="step-panel">
+      <div class="step-h"><h2>Who runs this server?</h2><p>Optional. A manager handles its people, mail and host actions. Leave both empty to do it yourself.</p></div>
+      {{ err('manager') }}
+      <div class="fgrid" id="sec-manager">
+        <label class="field">An existing user<select class="inp" name="manager_user"><option value="">— none —</option>{% for u in candidates %}<option value="{{ u.id }}" {% if f.manager_user == u.id|string %}selected{% endif %}>{{ u.username }}</option>{% endfor %}</select></label>
+        <label class="field">or invite: username<input class="inp" name="manager_username" value="{{ f.manager_username }}" placeholder="ana"></label>
+        <label class="field">E-mail<input class="inp" name="manager_email" type="email" value="{{ f.manager_email }}" placeholder="name@redwood.example"><span class="hint">The invitation is mailed when mail is set up; otherwise you get the link</span></label>
+      </div>
+    </div>
+
+    <div class="step-panel">
+      <div class="step-h"><h2>Review and add</h2><p>Go back to change anything. When you press Add server:</p></div>
+      <div class="adm-plain">
+        <div>{{ ic('key', 'yes') }}<div>Sentinel makes a probe key for this server<span class="s">You see it once, on the next page; Sentinel keeps only a fingerprint.</span></div></div>
+        <div>{{ ic('terminal', 'yes') }}<div>You get the install commands, ready to copy<span class="s">The bundle is signed with the release key; the commands check its sha256 first.</span></div></div>
+        <div>{{ ic('activity', 'yes') }}<div>The server appears on Fleet after the probe's first report<span class="s">Usually a few minutes after install.sh; until then it shows as new, not silent.</span></div></div>
+      </div>
+    </div>
+
+    <div class="wiz-foot">
+      <button type="button" class="btn" data-back>{{ ic('arrow-left', 's') }} Back</button>
+      <span class="hint">Nothing is saved until you press Add server.</span>
+      <button type="button" class="btn primary right adm-not-last" data-next>Continue {{ ic('arrow', 's') }}</button>
+      <button type="submit" class="btn primary right adm-when-last">{{ ic('plus', 's') }} Add server</button>
+    </div>
+  </div>
+</form>
+</div>
+{% endblock %}

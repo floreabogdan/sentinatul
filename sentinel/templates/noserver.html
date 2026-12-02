@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_m2.html" import ic, empty with context %}
+{% block title %}No servers{% endblock %}
+{% block crumbs %}<b>No servers yet</b>{% endblock %}
+{% block content %}
+<div class="sv">
+<div class="head"><div><div class="eyebrow">Access</div><h1>No servers yet</h1>
+  <p class="lead">Your account works, but no server is assigned to you right now, so there is nothing to show.</p></div></div>
+<section class="card">{{ empty('server', 'Ask the person who invited you to add you to a server.', '') }}
+  <p class="center small">You can still see <a href="/me">your account</a>.</p></section>
+</div>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% set css = ['server', 'admin'] %}
+{% from "_m2.html" import ic, empty with context %}
+{% from "_otp.html" import otp with context %}
+{% block title %}Teams alerts{% endblock %}
+{% block content %}
+<div class="sv adm">
+<div class="head"><div><div class="eyebrow">Administration</div><h1>Teams alerts</h1>
+  <p class="lead">Sentinel posts a card to a Microsoft Teams channel when an alert appears. A link is the address of one Teams workflow.</p></div></div>
+
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ ic('x' if flash.kind == 'bad' else 'check') }}<div>{{ flash.msg }}</div></div>{% endif %}
+{% if error %}<div class="note bad sec-s">{{ ic('x') }}<div>{{ error }}</div></div>{% endif %}
+
+<section class="card flush sec-s" id="links">
+  <div class="card-h"><h2>Links</h2><span class="sub">{{ hooks|length }}</span></div>
+  {% if hooks %}
+  <div class="scroll-x"><table class="tbl stack">
+    <thead><tr><th>Name</th><th>Link</th><th>Alerts</th><th>Goes to</th><th>State</th><th></th></tr></thead>
+    <tbody>
+    {% for k in hooks %}
+    <tr>
+      <td class="main"><a href="/admin/teams/{{ k.id }}">{{ k.name }}</a></td>
+      <td class="mono small" data-l="Link">{{ k.masked }}</td>
+      <td data-l="Alerts">{{ 'Critical, high and medium' if k.min_severity == 'medium' else 'Critical and high' }}{% if k.approvals %}, approvals{% endif %}</td>
+      <td data-l="Goes to">{% if k.all_servers %}All servers{% elif k.routes %}{% for r in k.routes %}{{ r.server }}{% if not r.whole %}: {{ r['keys']|join(', ') }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}{% else %}Nothing yet{% endif %}</td>
+      <td data-l="State">{% if not k.enabled %}<span class="tag mono">off</span>{% elif k.fails %}<span class="tag kev">failing</span> <span class="small muted">{{ k.last_error }}</span>{% else %}<span class="tag ok">on</span>{% endif %}</td>
+      <td class="adm-acts"><a class="btn ghost sm" href="/admin/teams/{{ k.id }}">Open</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {{ empty('bell', 'No Teams link yet', 'In Teams, make a workflow from the template "Send webhook alerts to a channel", copy its link and add it below. Every step is in docs/runbooks/teams-notifications.md.') }}
+  {% endif %}
+</section>
+
+<section class="card sec-s" id="new">
+  <div class="card-h"><h2>New link</h2></div>
+  <form method="post" action="/admin/teams" class="adm-newtok">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="frow c2">
+      <label class="field" for="tm-name">Name<input id="tm-name" class="inp" type="text" name="name" maxlength="60" required placeholder="ops channel"><span class="hint">The Teams channel the cards go to.</span></label>
+      <label class="field" for="tm-url">Link<input id="tm-url" class="inp" type="text" name="url" maxlength="2000" required autocomplete="off" placeholder="https://..."><span class="hint">The workflow's link, copied from Teams. It is a secret: Sentinel never shows it again.</span></label>
+    </div>
+    <div class="frow c2">
+      <label class="field" for="tm-sev">Alerts<select id="tm-sev" class="inp" name="min_severity"><option value="high">Critical and high</option><option value="medium">Critical, high and medium</option></select></label>
+    </div>
+    <fieldset class="adm-scopes"><legend>Also</legend>
+      <label class="chip ck"><input type="checkbox" name="approvals" value="1"> Actions that wait for approval</label>
+      <label class="chip ck"><input type="checkbox" name="all_servers" value="1"> All servers</label>
+    </fieldset>
+    <p class="small muted">Without "All servers" you choose the servers and projects on the next page. Approval cards go only to links that have the whole server.</p>
+    <div class="adm-newtok-f">{{ otp('tm-new-code') }} <button class="btn primary" type="submit">{{ ic('plus', 's') }} Add link</button></div>
+  </form>
+</section>
+</div>
+{% endblock %}

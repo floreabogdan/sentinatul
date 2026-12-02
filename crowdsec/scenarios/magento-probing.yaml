@@ -1,0 +1,41 @@
+# Requests for files and tools that only an attacker looks for on a Magento shop.
+type: leaky
+name: redwood/magento-probing
+description: "Magento sensitive files / known tool probing"
+filter: |
+  evt.Meta.log_type == 'http_access-log' &&
+  Lower(evt.Meta.http_path) matches '^/(index\\.php/)?(app/etc/(env\\.php|local\\.xml|config\\.php)|downloader/|magmi|var/(backups|export|log)/|pub/errors/local\\.xml|dev/tests/|setup/(index\\.php)?|update/|magento_version|rss/catalog/notifystock|admin/cms_wysiwyg/directive)'
+groupby: evt.Meta.source_ip
+capacity: 2
+leakspeed: 60s
+blackhole: 10m
+labels:
+  service: http
+  confidence: 2
+  spoofable: 0
+  classification:
+    - attack.T1595
+  behavior: "http:scan"
+  label: "Magento probing"
+  remediation: true
+---
+# Card testing: many payment attempts from one IP through the guest checkout API.
+type: leaky
+name: redwood/magento-carding
+description: "Magento card testing via guest payment API"
+filter: |
+  evt.Meta.log_type == 'http_access-log' && evt.Meta.http_verb in ['POST', 'PUT'] &&
+  Lower(evt.Meta.http_path) matches '/v1/(guest-carts|carts/mine)/[^/]+/(payment-information|set-payment-information)'
+groupby: evt.Meta.source_ip
+capacity: 10
+leakspeed: 1m
+blackhole: 10m
+labels:
+  service: http
+  confidence: 2
+  spoofable: 0
+  classification:
+    - attack.T1110
+  behavior: "http:abuse"
+  label: "Magento card testing"
+  remediation: true

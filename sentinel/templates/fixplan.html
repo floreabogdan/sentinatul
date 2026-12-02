@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% set css = ['server', 'pages'] %}
+{% from "_m2.html" import ic, stat, cnts, epss, empty, expo with context %}
+{% block title %}Fix plan{% endblock %}
+{% macro closes(bp) -%}
+<span class="cnts">
+  {%- if bp[1] %}<span class="cnt"><i class="bg-p1"></i>P1 <b>{{ bp[1] }}</b></span>{% endif -%}
+  {%- if bp[2] %}<span class="cnt"><i class="bg-p2"></i>P2 <b>{{ bp[2] }}</b></span>{% endif -%}
+  {%- if bp[3] and not (bp[1] or bp[2]) %}<span class="cnt"><i class="bg-p3"></i>P3 <b>{{ bp[3] }}</b></span>{% endif -%}
+  {%- if bp[3] and (bp[1] or bp[2]) %}<span class="fx-oth">+{{ bp[3] }} P3</span>{% endif -%}
+  {%- if not (bp[1] or bp[2] or bp[3]) and bp[4] %}<span class="cnt"><i class="bg-p4"></i>P4 <b>{{ bp[4] }}</b></span>{% endif -%}
+</span>
+{%- endmacro %}
+{% block content %}
+{% set rems = plan.remedies %}
+{% set rem = rems if top is none else rems[:top] %}
+{% set ns = namespace(urgent=0, kev=0, kevfix=0, quick=0, maxr=1, left=[], cur=snap.total.score|float) %}
+{% for r in rems %}
+  {% if r.by_prio[1] or r.by_prio[2] %}{% set ns.urgent = ns.urgent + 1 %}{% endif %}
+  {% if r.kev %}{% set ns.kev = ns.kev + r.kev %}{% set ns.kevfix = ns.kevfix + 1 %}{% endif %}
+  {% if r.effort == 'patch' %}{% set ns.quick = ns.quick + 1 %}{% endif %}
+  {% set rr = 10 * r.by_prio[1] + 3 * r.by_prio[2] + 0.5 * r.by_prio[3] %}
+  {% if rr > ns.maxr %}{% set ns.maxr = rr %}{% endif %}
+{% endfor %}
+{% set ns.left = burn %}
+{% set urgent_open = (snap.total.counts[1] or 0) + (snap.total.counts[2] or 0) %}
+
+<div class="sv">
+<div class="head">
+  <div>
+    <div class="eyebrow">Fix · {{ shell.server|srvlabel }}</div>
+    <h1>Fix plan</h1>
+    <p class="lead">One line per thing to update. Each one closes many vulnerabilities at once: most P1 first, then exploited, then the most CVEs.</p>
+  </div>
+  <div class="head-acts">
+    <a class="btn" href="{{ u('/findings?p=2') }}">{{ ic('vulns') }} All vulnerabilities</a>
+  </div>
+</div>
+
+<section class="hero calm fx-hero">
+  <div class="hero-grid">
+    <div>
+      <div class="fx-big-row"><b class="big">{{ '{:,}'.format(ns.urgent) }}</b><span class="txt">fix{{ '' if ns.urgent == 1 else 'es' }} close the urgent vulnerabilities{% if shell.toggle and not shell.show_all %} on your projects{% endif %}</span></div>
+      <p class="say">{% if rems %}<b>{{ '{:,}'.format(rems|length) }} updates</b> clear <b>{{ '{:,}'.format(plan.cleared) }}</b> of {{ '{:,}'.format(plan.total) }} open findings, P1: {{ '{:,}'.format(plan.p1_cleared) }} of {{ '{:,}'.format(plan.p1_total) }}. Start at the top.{% else %}Nothing to fix: no open finding has a fixed version.{% endif %}</p>
+      <div class="row wrap mt14">
+        {% if kev_cves %}<a class="chip bad" href="{{ L.findings(here, kev=1, p=4, fix=1) }}">{{ ic('f-flame') }} {{ '{:,}'.format(kev_cves) }} exploited in the wild · {{ ns.kevfix }} fix{{ '' if ns.kevfix == 1 else 'es' }} close them</a>{% endif %}
+        {% if plan.nofix_findings %}<a class="chip warn" href="#tab=nofix">{{ ic('f-hour') }} {{ '{:,}'.format(plan.nofix_findings) }} findings have no fix yet</a>{% endif %}
+        {% if plan.accepted_findings %}<a class="chip" href="{{ u('/accepted') }}">{{ ic('accepted') }} {{ '{:,}'.format(plan.accepted_findings) }} accepted, not counted</a>{% endif %}
+      </div>
+    </div>
+    {% if ns.left|length > 1 and ns.left[0] %}
+    <div class="fx-burnbox">
+      <h3>{{ ic('f-trend', 's') }} <span>Risk left after each fix ·</span><span>first {{ ns.left|length - 1 }} in order</span></h3>
+      {{ svg.burn(ns.left, 4 if ns.left|length > 5 else none) }}
+      <div class="fx-burn-leg">
+        <div><b class="c-p1">{{ '{:,}'.format(ns.left[0]|int) }}</b>today</div>
+        {% if ns.left|length > 5 %}<div><b>{{ '{:,}'.format(ns.left[4]|int) }}</b>after the first 4</div>{% endif %}
+        <div><b class="c-ok">{{ '{:,}'.format(ns.left[-1]|int) }}</b>after the first {{ ns.left|length - 1 }}</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<div class="grid g4 sec">
+  {{ stat('Urgent with a fix', '{:,}'.format(urgent_open), 'P1 + P2 open · ' ~ ns.urgent ~ ' fixes close them', 'sok', 'fix', u('/findings?p=2&fix=1')) }}
+  {{ stat('Exploited in the wild', '{:,}'.format(kev_cves or 0), 'known attacks · ' ~ ns.kevfix ~ ' fixes close them', 's1', 'f-flame', u('/findings?p=4&kev=1&fix=1')) }}
+  {{ stat('Patch updates', '{:,}'.format(ns.quick), 'only a patch version, low risk of breaking', 's4', 'bolt', '#tab=todo') }}
+  {{ stat('No fix yet', '{:,}'.format(plan.nofix_findings), '{:,}'.format(plan.nofix|length) ~ ' packages wait for their vendor', 's2', 'f-hour', '#tab=nofix') }}
+</div>
+
+{#- a target name opens its container page when it has one, else its vulnerability list -#}
+{% macro tgt_to(tid) %}{% set h = homes.get(tid) %}{{ L.container(here, h[0], h[1]) if h else L.target(here, tid) }}{% endmacro %}
+<div data-tabs class="sec">
+  <div class="tabs" role="tablist">
+    <button type="button" class="on" data-tab="todo" role="tab" aria-selected="true">{{ ic('fix') }} To do <span class="n hot">{{ '{:,}'.format(rems|length) }}</span></button>
+    <button type="button" data-tab="nofix" role="tab">{{ ic('f-hour') }} No fix yet <span class="n">{{ '{:,}'.format(plan.nofix|length) }}</span></button>
+  </div>
+
+  <div data-panel="todo" class="on">
+    <div class="card flush">
+      <div class="fx-fix-h"><span>Fix</span><span>Effort</span><span>Closes</span><span>Risk removed</span><span></span></div>
+      <div class="fx-list">
+        {% for r in rem %}{% set a = area_of.get(r.tid) %}{% set rr = 10 * r.by_prio[1] + 3 * r.by_prio[2] + 0.5 * r.by_prio[3] %}
+        <div class="fx-fix link" data-href="{{ u('/fixplan/' ~ r.rid) }}">
+          <span class="rank"></span>
+          <span class="tile {{ 'red' if r.by_prio[1] else ('org' if r.kev or r.by_prio[2] else '') }}">{{ ic({'image': 'box', 'lockfile': 'code', 'host': 'host', 'kernel': 'host'}.get(r.kind, 'fix')) }}</span>
+          <div>
+            <a class="tt" href="{{ u('/fixplan/' ~ r.rid) }}">{{ r.action }}</a>{% if r.exposure %} {{ expo(r.exposure) }}{% endif %}
+            <div class="s">
+              {% if r.kev %}<span class="fx-why c-p1">{{ ic('f-flame') }} {% if r.kev > 1 %}{{ r.kev }} {% endif %}exploited in the wild</span>{% endif %}
+              <span>{{ r.kind }} <a class="mono" href="{{ tgt_to(r.tid) }}">{{ r.target }}</a>{% if a %} · <a href="{{ L.project(here, a.key) }}">{{ a.name }}</a>{% elif r.project %} · {{ r.project }}{% endif %}</span>
+              <span class="nowrap">{{ '{:,}'.format(r.pkgs|length) }} package{{ '' if r.pkgs|length == 1 else 's' }} · {{ '{:,}'.format(r.cves) }} CVE{{ '' if r.cves == 1 else 's' }}{% if r.epss is not none %} · EPSS {{ epss(r.epss) }}{% endif %}</span>
+              <span class="tag fx-eff{{ ' org' if r.effort == 'major' else '' }}" title="{{ {'major': 'may break things', 'minor': 'new features', 'patch': 'bug fixes only'}.get(r.effort, 'version unknown') }}">{{ (r.effort ~ ' update') if r.effort else 'effort unknown' }}</span>
+            </div>
+          </div>
+          <div class="eff"><b>{{ r.effort or '–' }}</b><span>{{ {'major': 'may break things', 'minor': 'new features', 'patch': 'bug fixes only'}.get(r.effort, 'version unknown') }}</span></div>
+          <div class="cl">{{ closes(r.by_prio) }}</div>
+          <div class="risk">{% set rn = rr|round|int %}<b>{% if rn %}−{{ '{:,}'.format(rn) }}{% elif rr %}&lt;1{% else %}0{% endif %}<span class="m-lbl"> risk</span></b>{{ svg.meter(rr / ns.maxr * 100) }}</div>
+          <span class="go">{{ ic('chev-right', 's') }}</span>
+        </div>
+        {% else %}
+        {{ empty('check', 'Nothing to fix', 'No open finding has a fixed version.') }}
+        {% endfor %}
+      </div>
+      <div class="fx-foot">
+        <span class="fx-sortnote">{{ ic('f-info', 's') }}</span>
+        <span>Order: most P1 first, then exploited, then the most CVEs. A fix counts as done when a scan no longer finds the old version.</span>
+        {% if top is not none and rems|length > top %}<a class="btn sm right" href="{{ qs(request, all=1) }}">Show all {{ '{:,}'.format(rems|length) }}</a>
+        {% elif show_all and rems|length > fixplan_top %}<a class="btn sm ghost right" href="{{ qs(request, all=None) }}">Show the top {{ fixplan_top }}</a>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div data-panel="nofix">
+    <div class="card flush">
+      <div class="card-h"><span class="tile sm org">{{ ic('f-hour', 's') }}</span><h2>No fix available yet</h2><span class="sub">{{ '{:,}'.format(plan.nofix_findings) }} findings · {{ '{:,}'.format(plan.nofix|length) }} packages</span></div>
+      {% set nf = plan.nofix if top is none else plan.nofix[:top] %}
+      {# the table stays even when empty: tests/test_fixplan.py::test_fixplan_cards_link_to_detail asserts it #}
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th class="main">Target</th><th>Package</th><th class="r">CVEs</th><th class="hide-m">By priority</th><th class="r">KEV</th><th class="r hide-m">Max EPSS</th><th></th></tr></thead>
+        <tbody>{% for g in nf %}
+          <tr class="link" data-href="{{ L.pkg(here, g.pkg, g.tid) }}">
+            <td class="main"><span class="row g8"><span class="tile sm">{{ ic({'image': 'box', 'lockfile': 'code'}.get(g.kind, 'host'), 's') }}</span><span class="fx-nm"><b><a href="{{ tgt_to(g.tid) }}">{{ g.target }}</a></b>{% if g.exposure %} {{ expo(g.exposure) }}{% endif %}{% if g.project %}<span class="sub">{{ g.project }}</span>{% endif %}</span></span></td>
+            <td class="fx-pkg full" data-l="Package"><a class="mono" href="{{ L.pkg(here, g.pkg, g.tid) }}">{{ g.pkg }}</a> <span class="muted small">{{ g.installed }}</span></td>
+            <td class="r num" data-l="CVEs">{{ '{:,}'.format(g.cves) }}</td>
+            <td class="nowrap hide-m">{{ cnts(g.by_prio) }}</td>
+            <td class="r num" data-l="KEV">{% if g.kev %}<span class="tag kev">{{ g.kev }}</span>{% else %}<span class="dim">0</span>{% endif %}</td>
+            <td class="r hide-m">{{ epss(g.epss) }}</td>
+            <td class="go">{{ ic('chev-right', 's') }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7">{{ empty('check', 'Every open finding has a fix', 'Nothing waits for a vendor.') }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+      <div class="fx-foot"><span>Tired of seeing one? Open it and <b>accept the risk</b> with an end date.</span>
+        {% if top is not none and plan.nofix|length > top %}<a class="btn sm right" href="{{ qs(request, all=1) }}#tab=nofix">Show all {{ '{:,}'.format(plan.nofix|length) }}</a>{% endif %}</div>
+    </div>
+  </div>
+</div>
+</div>
+{% endblock %}

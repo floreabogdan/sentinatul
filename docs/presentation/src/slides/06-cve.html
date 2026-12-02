@@ -1,0 +1,35 @@
+<section class="slide" data-chapter="Vulnerabilități" data-flow="imbogatire">
+  <div class="kicker">noțiunea 1</div>
+  <h2>Ce e un <dfn data-term="cve">CVE</dfn>?</h2>
+  <div class="swap grow">
+    <div class="analogy">
+      <div class="card" style="--card-accent: var(--p4)">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M3 13l2-5a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 5v4H3z"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/></svg>
+        <div class="tag mono">Rechemare nr. R-2025-0417</div>
+        <h3>„La modelul X, frâna poate ceda.”</h3>
+        <p>Producătorul anunță public problema. Tu verifici doar dacă ai modelul X și îl duci la service.</p>
+      </div>
+      <div class="eq">=</div>
+      <div class="card" style="--card-accent: var(--p1)">
+        <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+        <div class="tag mono">CVE-2025-38352</div>
+        <h3>„În nucleul Linux, o eroare la cronometre poate fi folosită ca să preiei controlul.”</h3>
+        <p>Breșa e publică și are un număr unic. Sentinel verifică dacă o avem și unde.</p>
+      </div>
+    </div>
+    <figure class="shot fill frag"><img data-shot="cve-page" alt="Pagina CVE-2025-38352 în Sentinel"></figure>
+  </div>
+  <p class="foot frag" data-step="1">Severitate „medie”, dar marcat <span class="pill p1">P1</span>: agenția americană CISA l-a văzut folosit în atacuri reale.</p>
+  <aside class="details">
+    <h3>Ce arată pagina unui CVE</h3>
+    <ul>
+      <li>Severitatea și scorul CVSS de la producător, procentul <dfn data-term="epss">EPSS</dfn>, data publicării, câte locuri afectează.</li>
+      <li>Dacă e în <dfn data-term="kev">CISA KEV</dfn> și termenul impus agențiilor americane (afișat doar ca reper, nu e termenul nostru).</li>
+      <li>Fișa <dfn data-term="ssvc">SSVC</dfn>: exploatare activă / demonstrație / nimic.</li>
+      <li>Dacă există <dfn data-term="exploit">exploit public</dfn> și unde (Metasploit, Nuclei, Exploit-DB, GitHub): „accesibil oricui, nu dovadă de atacuri”.</li>
+      <li>Ce anume e afectat acum: imaginea, containerul, versiunea instalată și versiunea care repară.</li>
+      <li>Explicația AI „What it means for us” și butonul „Accept risk” (cu motiv și dată de expirare).</li>
+    </ul>
+    <cite>sentinel/web.py:1061 · sentinel/templates/vuln.html:53, :125 · sentinel/enrich.py:24-25 · sentinel/ai.py:429</cite>
+  </aside>
+</section>

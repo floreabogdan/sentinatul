@@ -1,0 +1,457 @@
+{% extends "base.html" %}
+{% set css = ['server', 'pages'] %}
+{% from "_m2.html" import ic, role, empty, empty_row with context %}
+{% from "_server_macros.html" import probe, allowed, blind %}
+{% from "_srv2.html" import when, health_line %}
+{% from "_otp.html" import otp with context %}
+{% set s = row.s %}
+{% block title %}Server settings{% endblock %}
+{% block content %}
+{% set hidden %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endset %}
+<div class="sv st">
+<div class="head">
+  <div>
+    <div class="eyebrow">{% if standalone %}<a href="/admin/servers">Servers</a> · {{ life.label }}{% else %}Settings · {{ s|srvlabel }}{% endif %}{% if reported and reported != s.slug %} · {{ reported }}{% endif %}</div>
+    <h1>{{ s.name or s.slug if standalone else 'Server settings' }}</h1>
+    <p class="lead">{{ s.address or 'no address' }}{% for b in dnsbl %} <span class="tag {{ b.css }}" title="{{ b.title }}">{{ b.ip }} on Spamhaus {{ b.zone }}</span>{% endfor %} · {{ 'Sentinel\'s own server' if row.local else s.variant }}{% if s.created_at %} · added {{ s.created_at[:10] }}{% endif %}{% if not owner %} · <b>read-only</b>: only the owner changes identity, collection and actions{% endif %}</p>
+  </div>
+  <div class="head-acts">{{ health_line(row) }}{% if not life.local %} <span class="tag {{ {'active': 'ok', 'archived': ''}.get(life.state, 'org') }}">{{ life.label }}</span>{% endif %}</div>
+</div>
+{% if flash %}<div class="note {{ 'bad' if flash.kind == 'bad' else 'ok' }} sec-s">{{ flash.msg }}</div>{% endif %}
+
+<div class="sec" data-tabs{% if not standalone %} data-base="{{ u('/settings/') }}"{% endif %}>
+  <div class="tabs" role="tablist">
+    {% for t in tabs %}<button type="button" data-tab="{{ t.key }}" role="tab"{% if t.key == tab %} class="on" aria-selected="true"{% else %} aria-selected="false"{% endif %}>{{ ic(t.icon) }} {{ t.label }}{% if t.key == 'members' %} <span class="n">{{ members|length }}</span>{% if requests %} <span class="n hot">{{ requests|length }} new</span>{% endif %}{% endif %}</button>{% endfor %}
+  </div>
+
+  {# ---------------- Members ---------------- #}
+  <div class="panel{{ ' on' if tab == 'members' }}" data-panel="members" id="members">
+    {% if requests %}
+    <section class="card sec-b">
+      <div class="card-h"><span class="tile sm org">{{ ic('user-plus', 's') }}</span><h2>Waiting for your decision</h2><span class="sub">people who asked for access to this server</span></div>
+      {% for r in requests %}
+      <div class="set-row bt">
+        <div class="l"><b>{{ r.username }} asks for {{ r.role }} access</b><span>{{ r.note or 'no note' }} · {{ r.created_at[:16]|replace('T', ' ') }} UTC</span></div>
+        <div class="c"><a class="btn sm" href="/requests">{{ ic('check', 's') }} Review</a></div>
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+    <section class="card flush">
+      <div class="card-h"><span class="tile sm">{{ ic('users', 's') }}</span><h2>Who can see {{ s|srvlabel }}</h2><span class="sub">the owner sees every server; everyone else only where they are a member</span>
+        <a class="btn sm ml-auto" href="/admin/users">{{ ic('user-plus', 's') }} Invite someone</a></div>
+      {% if members %}
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th class="main">Person</th><th>Role</th><th class="hide-m">Sees</th>{% if owner or life.may_pause %}<th class="r">Change</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for m in members %}
+        <tr>
+          <td class="main beside"><span class="who"><span class="avatar xs">{{ m.username[:2]|upper }}</span><span><b>{{ m.username }}</b>{% if m.email %}<span class="sub">{{ m.email }}</span>{% endif %}</span></span></td>
+          <td class="nowrap">{{ role(m.role) }}</td>
+          <td class="small muted hide-m nowrap">{{ 'only the projects ticked for them' if m.role == 'viewer' else 'every project' }}</td>
+          {% if owner or life.may_pause %}<td class="r nowrap full st-chg">
+            <form class="inline" method="post" action="/admin/users/{{ m.id }}/member">{{ hidden }}
+              <input type="hidden" name="server_id" value="{{ s.id }}">{% if not standalone %}<input type="hidden" name="next" value="{{ u('/settings/members') }}">{% endif %}
+              <select class="inp sm" name="role" aria-label="Role of {{ m.username }}">{% for r in ['manager', 'developer', 'viewer', 'none'] %}<option value="{{ r }}"{% if r == m.role %} selected{% endif %}>{{ 'remove from this server' if r == 'none' else r }}</option>{% endfor %}</select>
+              <button class="btn sm" type="submit">Save</button></form>
+            <a class="btn sm ghost" href="/admin/users/{{ m.id }}">Profile</a></td>{% endif %}
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}{{ empty_row('Nobody but the owner.') }}{% endif %}
+      {% if owner and candidates %}
+      <form class="set-row bt" method="post" action="/admin/servers/{{ s.id }}/manager">{{ hidden }}
+        <div class="l"><b>Set manager</b><span>a manager sees every project here, approves requests and may pause the probe (2FA)</span></div>
+        <div class="c"><select class="inp" name="user_id" aria-label="User">{% for c in candidates %}<option value="{{ c.id }}">{{ c.username }}</option>{% endfor %}</select>
+          <button class="btn sm" type="submit">Set manager</button></div>
+      </form>
+      {% endif %}
+    </section>
+  </div>
+
+  {# ---------------- General ---------------- #}
+  <div class="panel{{ ' on' if tab == 'general' }}" data-panel="general" id="identity">
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('server', 's') }}</span><h2>Identity</h2></div>
+      {% if owner %}<form method="post" action="/admin/servers/{{ s.id }}/edit">{{ hidden }}<input type="hidden" name="section" value="identity">{% endif %}
+      <fieldset class="plain"{% if not owner %} disabled{% endif %}>
+      <div class="fsecs">
+        <div class="fsec"><div class="fsec-l"><b>{{ ic('server', 's') }} Name</b><p>How the server appears on pages, in filters and in mails.</p></div>
+          <div class="frow c2">
+            <label class="field">Display name <input class="inp" name="name" value="{{ s.name }}" maxlength="80" autocomplete="off"><span class="hint">its real hostname or main domain</span></label>
+            <label class="field">Alias <input class="inp" name="alias" value="{{ s.alias }}" maxlength="40" autocomplete="off"><span class="hint">your own short name for it</span></label>
+          </div></div>
+        <div class="fsec"><div class="fsec-l"><b>{{ ic('globe', 's') }} Connection</b><p>Used in the install commands; the SSH port is also an expected public port.</p></div>
+          <div class="frow c3">
+            <label class="field">Address <input class="inp mono" name="address" value="{{ s.address or '' }}" autocomplete="off"><span class="hint">public IP</span></label>
+            <label class="field">SSH user <input class="inp mono" name="ssh_user" value="{{ s.ssh_user or '' }}" autocomplete="off"></label>
+            <label class="field">SSH port <input class="inp mono" name="ssh_port" value="{{ s.ssh_port or '' }}" inputmode="numeric" autocomplete="off"></label>
+          </div></div>
+        <div class="fsec"><div class="fsec-l"><b>{{ ic('file-text', 's') }} Note</b><p>The client, the hosting, anything useful.</p></div>
+          <div class="frow"><label class="field">Note <input class="inp" name="note" value="{{ s.note or '' }}" autocomplete="off"></label></div></div>
+        <div class="fsec"><div class="fsec-l"><b>{{ ic('link', 's') }} Domains</b><p>The probe finds them itself; type only the ones it may miss.</p></div>
+          <div class="frow"><label class="field"><span class="lbl">Extra domains <span class="dim">– optional</span></span><textarea class="inp mono" name="extra_domains" rows="3" placeholder="shop.example.com&#10;api.example.com">{{ s.extra_domains or '' }}</textarea><span class="hint">one per line. The probe finds the rest in the containers' <span class="mono">VIRTUAL_HOST</span> and the web server's config; you see them on each project after the first report.</span></label></div></div>
+        <div class="fsec"><div class="fsec-l"><b>{{ ic('link', 's') }} Server ID</b><p>The short name in this server's links and on disk. Not a domain; it never changes.</p></div>
+          <div class="frow"><div class="slug-v"><code>{{ s.slug }}</code><span class="dim small">links look like <span class="mono">/s/{{ s.slug }}/…</span></span></div></div></div>
+      </div>
+      </fieldset>
+      {% if owner %}<div class="f-foot"><button class="btn primary" type="submit">Save identity</button></div></form>{% endif %}
+      {% if reported %}
+      <div class="set-row bt">
+        <div class="l"><b>Reported hostname: {{ reported }}</b><span>what the server calls itself</span></div>
+        {% if owner %}<div class="c"><form class="inline" method="post" action="/admin/servers/{{ s.id }}/edit">{{ hidden }}<input type="hidden" name="section" value="name"><input type="hidden" name="name" value="{{ reported }}"><button class="btn sm" type="submit">Use it</button></form></div>{% endif %}
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  {# ---------------- Probe ---------------- #}
+  <div class="panel{{ ' on' if tab == 'probe' }}" data-panel="probe" id="probe">
+    <div class="grid g-main">
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('download', 's') }}</span><h2>Probe</h2></div>
+      <dl class="kv">
+        <dt>Probe</dt><dd>{{ probe(row) }}</dd>
+        <dt>Last upload</dt><dd>{{ when(s.last_upload_at, row.health.audit_stale, row.ago.last_upload_at) }}</dd>
+        <dt>Last inventory</dt><dd>{{ when(s.last_inventory_at, row.health.inventory_stale, row.ago.last_inventory_at) }}</dd>
+        {% if not row.collector %}<dt>Last poll</dt><dd>{{ when(s.last_poll_at, row.health.poll_stale, row.ago.last_poll_at) }}</dd>{% endif %}
+        <dt>Blind spots</dt><dd>{{ blind(row) }}</dd>
+        {% if s.last_error %}<dt>Last error</dt><dd class="small"><span class="tag kev">error</span> {{ s.last_error }}</dd>{% endif %}
+      </dl>
+    </section>
+    <aside class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('key', 's') }}</span><h2>Probe key</h2></div>
+      <p class="small muted">Sentinel keeps only a fingerprint of it; a new key is shown once and the old one stops working at once.</p>
+      {% if can_key %}
+      <form class="row g8 wrap sec-s" method="post" action="/admin/servers/{{ s.id }}/key" data-confirm="Generate a new key for {{ s|srvlabel }}? The probe stops uploading until you replace its config.json.">{{ hidden }}
+        {{ otp() }}<button class="btn sm" type="submit">{{ ic('refresh', 's') }} Generate new key</button>
+      </form>
+      {% else %}<p class="small dim">Only the owner, or the manager of a remote server, makes a new key.</p>{% endif %}
+    </aside>
+    </div>
+
+    {% set pm = probe_meta if probe_meta is mapping else none %}
+    {% set parts = ((pm.parts if pm and pm.parts is iterable and pm.parts is not string and pm.parts is not mapping else [])|select('mapping')|list) %}
+    {% set problems = ((pm.config_problems if pm and pm.config_problems is iterable and pm.config_problems is not string and pm.config_problems is not mapping else [])|select('string')|list) %}
+    <section class="card sec" id="probe-parts">
+      <div class="card-h"><span class="tile sm">{{ ic('inventory', 's') }}</span><h2>Probe parts</h2></div>
+      {% if not pm %}<p class="small muted">No parts reported yet: a 2.0 probe sends them (feature word "meta").</p>
+      {% else %}
+      <p class="small">{{ 'Runs as a plain user' if pm.mode == 'user' else 'Runs as root' }}</p>
+      {% if parts %}<div class="scroll-x"><table class="tbl stack"><thead><tr><th>Part</th><th>Group</th><th>On</th><th>Status</th><th class="r">Seconds</th></tr></thead><tbody>
+      {% for p in parts %}<tr><td class="main beside"><code>{{ p.name }}</code></td><td data-l="Group">{{ p.group }}</td><td data-l="Switched">{{ 'on' if p.on else 'off' }}</td>
+        <td><span class="tag">{{ p.status }}</span></td><td class="r" data-l="Seconds">{{ p.seconds }}</td></tr>{% endfor %}
+      </tbody></table></div>{% endif %}
+      {% if problems %}<h3>Config problems</h3><ul class="small">{% for x in problems %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+      {% endif %}
+      {% if meta_errors %}<h3>Ingest problems</h3><ul class="small">{% for e in meta_errors %}<li><code>{{ e.member }}</code> {{ e.msg }}</li>{% endfor %}</ul>{% endif %}
+    </section>
+
+    <section class="card sec">
+      <div class="card-h"><span class="tile sm">{{ ic('up', 's') }}</span><h2>Probe updates</h2><span class="sub">The probe accepts only releases signed by Alix's key; Sentinel cannot change the code.</span></div>
+      <dl class="kv">
+        <dt>Installed</dt><dd class="small">{{ upd.version or '—' }}{% if upd.release_seq %} · seq {{ upd.release_seq }}{% endif %}{% if upd.installed %} <span class="dim mono">sha256 {{ upd.installed.sha256[:12] }}</span>{% endif %}</dd>
+        {% if not row.local %}<dt>Sentinel offers</dt><dd class="small">
+          {% if upd.policy == 'auto' %}auto <span class="muted">(turned off for now — works like manual)</span>
+          {% elif upd.policy == 'off' %}off <span class="muted">— never offer an update</span>
+          {% else %}manual <span class="muted">— only when someone presses Update now (2FA)</span>{% endif %}</dd>{% endif %}
+        <dt>Probe's own setting</dt><dd class="small">{{ upd.updates }} <span class="dim">(config.json <code>updates</code> on the server)</span></dd>
+        {% if upd.auto_enabled %}<dt>Auto-update</dt><dd class="small">{% if upd.auto %}<span class="tag ok">on</span> {% if upd.is_canary %}canary server: takes a release at once{% else %}24 h after it was confirmed on {{ upd.canary }}{% endif %}, never one rolled back anywhere{% else %}<span class="tag">off</span>{% endif %}</dd>{% endif %}
+        {% if upd.request %}<dt>Requested</dt><dd class="small">{{ upd.request_version }} (seq {{ upd.request.seq }}) by {{ upd.request.requested_by }} ·
+          {% if upd.request.taken_at %}taken at {{ upd.request.taken_at[:16]|replace('T', ' ') }}{% else %}waiting for the next poll{% endif %}</dd>{% endif %}
+      </dl>
+      {% if owner and not row.local %}
+      <form class="set-row bt" method="post" action="/admin/servers/{{ s.id }}/probe/policy">{{ hidden }}
+        <div class="l"><b>Probe updates</b><span>whether Sentinel offers new releases to this probe</span></div>
+        <div class="c"><select class="inp" name="policy" aria-label="Probe updates">
+          <option value="off" {% if upd.policy == 'off' %}selected{% endif %}>off — never offer an update</option>
+          <option value="manual" {% if upd.policy != 'off' %}selected{% endif %}>manual — only when someone presses Update now (2FA)</option>
+        </select><button class="btn sm" type="submit">Save</button></div>
+      </form>
+      {% endif %}
+      {% if upd.blocked %}
+      <p class="small muted sec-s">Updates: {{ upd.blocked }}.</p>
+      {% elif upd.manage %}
+        {% if upd.candidates %}
+        <form class="set-row bt" method="post" action="/admin/servers/{{ s.id }}/probe/update" data-confirm="Update the probe on {{ s.slug }}? It rolls back by itself if the new version does not check in within 1 hour.">{{ hidden }}
+          <div class="l"><b>Update now</b><span>it rolls back by itself if the new version does not check in within 1 hour</span></div>
+          <div class="c"><select class="inp" name="seq" aria-label="Release">{% for r in upd.candidates %}<option value="{{ r.seq }}">{{ r.version }} (seq {{ r.seq }})</option>{% endfor %}</select>
+            {{ otp() }}<button class="btn sm primary" type="submit">Update now</button></div>
+        </form>
+        {% for r in upd.candidates %}<details class="fold-rows"><summary class="small">{{ r.version }} changelog</summary><pre class="codeblock small prewrap">{{ r.changelog }}</pre></details>{% endfor %}
+        {% elif not upd.unconfirmed %}<p class="small muted sec-s">No newer signed release for this probe.</p>{% endif %}
+        {% if upd.unconfirmed %}
+        <form class="set-row bt canary-gate" method="post" action="/admin/servers/{{ s.id }}/probe/update" data-confirm="This release never ran on {{ upd.canary }}. Update the probe on {{ s.slug }} anyway?">{{ hidden }}
+          <div class="l"><b>{{ upd.unconfirmed_text }}</b><span>{% if upd.unconfirmed_ok %}This release has not run on {{ upd.canary }} yet: only you can push it, with the tick.{% else %}It can be pushed once it has run on {{ upd.canary }}.{% endif %}</span></div>
+          <fieldset class="plain c"{% if not upd.unconfirmed_ok %} disabled{% endif %}>
+            <select class="inp" name="seq" aria-label="Release">{% for r in upd.unconfirmed %}<option value="{{ r.seq }}">{{ r.version }} (seq {{ r.seq }})</option>{% endfor %}</select>
+            {% if upd.unconfirmed_ok %}<label class="small row g8"><input type="checkbox" name="unconfirmed_ok" value="1" required> I know it has not run on {{ upd.canary }}</label>{% endif %}
+            {{ otp() }}<button class="btn sm" type="submit">Update now</button>
+          </fieldset>
+        </form>
+        {% endif %}
+      {% endif %}
+      {% if upd.history %}
+      <div class="scroll-x sec-s"><table class="t stack">
+        <thead><tr><th>When</th><th>Release</th><th>State</th><th class="main">Reason</th></tr></thead>
+        <tbody>{% for hh in upd.history %}<tr><td class="small mono nowrap first">{{ hh.recorded_at[:16]|replace('T', ' ') }}</td><td class="small nowrap" data-l="Release">{{ hh.version or '' }} seq {{ hh.seq }}</td>
+          <td><span class="tag {{ {'confirmed': 'ok', 'rolled_back': 'kev', 'refused': 'kev', 'swapped': 'org'}.get(hh.state, '') }}">{{ hh.state|replace('_', ' ') }}</span></td><td class="small main" data-l="Reason">{{ hh.reason or '' }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% endif %}
+    </section>
+
+    {% if parity %}
+    <section class="card flush sec" id="parity">
+      <div class="card-h"><span class="tile sm">{{ ic('diff', 's') }}</span><h2>Parity: probe vs old collector</h2>
+        <span class="sub">{{ parity.done }} / {{ parity.total }} ticked <progress class="st-prog" value="{{ parity.done }}" max="{{ parity.total }}" aria-label="Items ticked"></progress>{% if parity.green %} · <span class="tag ok">green: the old collector can go</span>{% endif %}</span></div>
+      {% if not parity.green %}
+      <p class="small muted pad">The old collector stays until every item is ticked. Daily report on the host: <code>python -m sentinel parity</code>{% if not parity.shadow %}. No shadow probe yet: <code>python -m sentinel server add-shadow</code>{% endif %}.
+        {% if parity.report %}<a href="{{ u('/settings/probe') }}#parity">Hide the report</a>{% else %}<a href="{{ u('/settings/probe') }}?parity=report#parity">Show the report</a> (reads every scan of both sides: a few seconds){% endif %}</p>
+      {% endif %}
+      {% if parity.green %}<details class="fold-rows"><summary class="small">The ticked list</summary>{% endif %}
+      <div class="scroll-x"><table class="t stack parity">
+        <thead><tr><th>Item</th>{% if parity.report %}<th>Collector</th><th>Probe</th><th>Report</th>{% endif %}<th>Ticked</th><th></th></tr></thead>
+        <tbody>
+        {% for r in parity.rows %}
+          <tr>
+            <td class="first pr-item">{{ r.item.label }}{% if not r.item.auto %} <span class="muted small">(manual)</span>{% endif %}</td>
+            {% if parity.report %}
+            <td class="small pr-val" data-l="Collector">{{ r.report.local if r.report else '' }}</td>
+            <td class="small pr-val" data-l="Probe">{{ r.report.probe if r.report else '' }}</td>
+            <td class="small pr-note full">{% if r.report and not parity.shadow and (r.report.note or '').endswith('add-shadow)') %}<span class="tag" title="{{ r.report.note }}">no shadow probe yet</span>
+              {% elif r.report %}{% if r.report.ok is none %}<span class="tag">waiting</span>{% elif r.report.ok %}<span class="tag ok">same</span>{% else %}<span class="tag org">differs</span>{% endif %}
+              {% if r.report.note %}<span class="sub">{{ r.report.note }}</span>{% endif %}{% elif not r.item.auto %}<span class="muted">manual</span>{% endif %}</td>
+            {% endif %}
+            <td class="small pr-tick" data-l="Ticked">{% if r.tick %}{{ r.tick.ticked_by }}, {{ r.tick.ticked_at[:16]|replace('T', ' ') }}{% if r.tick.note %}<span class="sub">{{ r.tick.note }}</span>{% endif %}{% endif %}</td>
+            <td class="r nowrap end">
+              <form class="inline" method="post" action="/admin/servers/{{ s.id }}/parity/{{ r.item.id }}">{{ hidden }}
+                {% if r.tick %}<input type="hidden" name="do" value="untick"><button class="btn sm ghost" type="submit">Untick</button>
+                {% elif r.item.id == 'alix' and not parity.last_open %}<button class="btn sm" type="submit" disabled>Tick</button>
+                {% else %}<input type="hidden" name="do" value="tick"><input class="inp sm" type="text" name="note" maxlength="300" placeholder="note" aria-label="Note"><button class="btn sm" type="submit">Tick</button>{% endif %}
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% if parity.green %}</details>{% endif %}
+    </section>
+    {% endif %}
+  </div>
+
+  {# ---------------- What we collect ---------------- #}
+  <div class="panel{{ ' on' if tab == 'collect' }}" data-panel="collect" id="collection">
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('inventory', 's') }}</span><h2>What we collect</h2><span class="sub">what the probe reads on this server</span></div>
+      {% if row.local %}<p class="small muted">The local server is read directly: its ports and project roots come from Sentinel's own settings.</p>
+      {% else %}
+      {% if owner %}<form method="post" action="/admin/servers/{{ s.id }}/edit">{{ hidden }}<input type="hidden" name="section" value="collection">{% endif %}
+      <fieldset class="plain"{% if not owner %} disabled{% endif %}>
+      <div class="fgrid">
+        <label class="field wide">Project roots <input class="inp mono" name="roots" value="{{ row.roots|join(', ') }}" placeholder="/var/www" autocomplete="off" aria-describedby="roots-help"><span id="roots-help" class="hint">Absolute paths, comma-separated, e.g. /var/www, /home/meridian/projects; * or ? within one level, e.g. /home/*/projects</span></label>
+        <label class="field">Expected public ports <input class="inp mono" name="expected_ports" value="{{ s.expected_ports or '' }}" placeholder="80,443,22" autocomplete="off"><span class="hint">anything else listening in public is flagged on Hardening</span></label>
+      </div>
+      </fieldset>
+      {% if owner %}<div class="f-foot"><button class="btn primary" type="submit">Save collection</button></div></form>{% endif %}
+      {% if rootview and (rootview.rows or rootview.old_probe) %}
+      <div class="small rootview sec-s">
+        {% if rootview.old_probe %}<p><span class="tag org">This probe does not understand * yet; press Update now.</span></p>{% endif %}
+        {% for r in rootview.rows %}{% set pattern = '*' in r.root or '?' in r.root %}
+        {% if pattern or r.refused or r.problem %}
+        <div><code>{{ r.root }}</code>
+          {% if r.problem %}<span class="tag org">refused by the probe: {{ r.problem }}</span>
+          {% elif pattern %}→ {% if r.matched %}{{ r.matched|join(', ') }}{% if r.more %} and {{ r.more }} more{% endif %}{% else %}<span class="muted">no directory</span>{% endif %}{% if r.truncated %} <span class="muted">(list cut short by the probe)</span>{% endif %}{% endif %}
+          {% for d, why in r.refused %}<div><span class="tag org">{{ d }} not read: {{ why }}</span></div>{% endfor %}
+        </div>
+        {% endif %}{% endfor %}
+      </div>
+      {% endif %}
+      {% endif %}
+    </section>
+    <section class="card sec" id="exposure">
+      <div class="card-h"><span class="tile sm">{{ ic('globe', 's') }}</span><h2>Seen from the internet</h2><span class="sub">outside-in exposure check · <a href="{{ u('/host/exposure') }}">open the page</a></span></div>
+      <p class="small muted">Every night Sentinel itself asks each site of this server for a few known paths (.git, env files,
+        backups, setup and phpinfo pages), connects to the database ports of its address, and reads the certificate and
+        security headers: one request a second, with a User-Agent naming Sentinel. Nothing runs on the server.</p>
+      {% if owner %}<form method="post" action="/admin/servers/{{ s.id }}/exposure">{{ hidden }}{% endif %}
+      <fieldset class="plain"{% if not owner %} disabled{% endif %}>
+        <label class="small row g8"><input type="checkbox" name="enabled" value="1"{% if s.exposure_enabled %} checked{% endif %}> Check this server's sites from the internet</label>
+      </fieldset>
+      {% if owner %}<div class="f-foot"><button class="btn primary" type="submit">Save check</button></div></form>{% endif %}
+    </section>
+    {% if not row.collector %}{# remote servers and the local one on the probe #}
+    <section class="card sec" id="indicators">
+      <div class="card-h"><span class="tile sm">{{ ic('scan', 's') }}</span><h2>Signs of compromise</h2><span class="sub">probe 1.4 indicators · <a href="{{ u('/host/indicators') }}">open the page</a></span></div>
+      <p class="small muted">Read-only checks of crontabs, login files, processes, connections, web roots and temporary
+        directories, about two minutes per hour at the lowest priority. Samples: the first 64 KB of files a webshell rule
+        flagged, kept 30 days, readable by the owner only. The database check reads Magento's own app/etc/env.php and runs
+        fixed read-only queries. The probe reads these from its config.json: after a change, generate a new key or edit
+        the file on the server.</p>
+      {% if owner %}<form method="post" action="/admin/servers/{{ s.id }}/indicators">{{ hidden }}{% endif %}
+      <fieldset class="plain"{% if not owner %} disabled{% endif %}>
+        <label class="small row g8"><input type="checkbox" name="enabled" value="1"{% if s.ind_enabled %} checked{% endif %}> Look for signs of compromise</label>
+        <label class="small row g8"><input type="checkbox" name="send_samples" value="1"{% if s.ind_enabled and s.ind_samples %} checked{% endif %}> Send samples of flagged files</label>
+        <label class="small row g8"><input type="checkbox" name="magento_db" value="1"{% if s.ind_enabled and s.ind_magento_db %} checked{% endif %}> Check the Magento database for injected scripts</label>
+      </fieldset>
+      {% if owner %}<div class="f-foot"><button class="btn primary" type="submit">Save checks</button></div></form>{% endif %}
+    </section>
+    <section class="card sec" id="backups">
+      <div class="card-h"><span class="tile sm">{{ ic('download', 's') }}</span><h2>Backups</h2><span class="sub">probe 1.7 · shown on the Health strip</span></div>
+      <p class="small muted">The probe looks at the newest file each pattern matches: its age and size, never its content.
+        Sentinel warns when the newest backup is older than 26 hours or less than half the size of the last week's.
+        One per line: a name, a colon, an absolute path with * or ?. The probe reads these from its config.json:
+        after a change, generate a new key or edit the file on the server.</p>
+      {% if can_backups %}<form method="post" action="/admin/servers/{{ s.id }}/backups">{{ hidden }}{% endif %}
+      <fieldset class="plain"{% if not can_backups %} disabled{% endif %}>
+        <div class="field"><textarea name="backups" rows="3" class="inp mono" spellcheck="false" aria-label="Backup files" placeholder="db: /var/backups/mysql/*.sql.gz">{{ backup_lines }}</textarea></div>
+      </fieldset>
+      {% if can_backups %}<div class="f-foot"><button class="btn primary" type="submit">Save backups</button></div></form>{% endif %}
+    </section>
+    {% if logs %}
+    <section class="card sec" id="logs">
+      <div class="card-h"><span class="tile sm">{{ ic('file', 's') }}</span><h2>Logs</h2><span class="sub">web server and ssh logs the probe sends (1.5) for CrowdSec · last batch {{ (logs.last or 'never')[:16]|replace('T', ' ') }}</span></div>
+      <p class="small muted">The probe reads only the sources in its own config.json (<code>sentinel-probe.py logs --propose</code> suggests them)
+        and runs on its own timer. Sentinel keeps the lines {{ logs.kept_days or 30 }} days{% if logs.kept_days %} (trimmed: the disk cap of all servers was reached){% endif %}.
+        Today: {{ logs.today_mb }} MB of {{ logs.budget_mb }} MB.</p>
+      {% if logs.probe and logs.probe.error %}<div class="note bad sec">{{ ic('alert') }}<div>The probe reports: {{ logs.probe.error }}</div></div>{% endif %}
+      {% for o in logs.over %}<div class="note warn sec">{{ ic('alert') }}<div>{{ o.day }}: {{ o.mb }} MB received, over the budget of {{ logs.budget_mb }} MB (accepted up to twice the budget).</div></div>{% endfor %}
+      {% if logs.sources %}
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>Source</th><th>Type</th><th class="r">Lines · 7 days</th><th class="r">MB</th><th>Last</th><th class="hide-m">File</th></tr></thead>
+        <tbody>{% for r in logs.sources %}<tr><td class="mono first">{{ r.source_id }}</td><td data-l="Type">{{ r.type }}</td><td class="r" data-l="Lines · 7 days">{{ '{:,}'.format(r.n or 0) }}</td>
+          <td class="r" data-l="MB">{{ '%.1f'|format((r.b or 0) / 1048576) }}</td><td class="small nowrap" data-l="Last">{{ (r.last or '')[:16]|replace('T', ' ') }}</td><td class="small mono clip hide-m">{{ r.f or '' }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="small">No logs received in the last 7 days.</p>{% endif %}
+      {% if logs.gaps %}
+      <details class="fold-rows sec-s"><summary>Gaps in the last 7 days ({{ logs.gaps|length }})</summary>
+        <div class="scroll-x"><table class="t stack"><thead><tr><th>When</th><th>Source</th><th>Why</th><th class="r">Bytes</th></tr></thead>
+        <tbody>{% for g in logs.gaps %}<tr><td class="small nowrap first">{{ g.at[:16]|replace('T', ' ') }}</td><td class="mono" data-l="Source">{{ g.source_id }}</td><td data-l="Why">{{ g.reason }}</td><td class="r" data-l="Bytes">{{ '{:,}'.format(g.bytes or 0) }}</td></tr>{% endfor %}</tbody></table></div>
+      </details>
+      {% endif %}
+      {% if owner %}<form class="sec-s" method="post" action="/admin/servers/{{ s.id }}/logs">{{ hidden }}{% endif %}
+      <fieldset class="plain"{% if not owner %} disabled{% endif %}>
+        <div class="set-row bt">
+          <div class="l"><b>Daily budget</b><span>MB of compressed logs a day, {{ log_limits[0] }}–{{ log_limits[1] }}; up to twice is accepted with a warning</span></div>
+          <div class="c"><input class="inp" type="number" name="daily_mb" min="{{ log_limits[0] }}" max="{{ log_limits[1] }}" value="{{ logs.budget_mb }}" aria-label="Daily budget in MB"></div>
+        </div>
+      </fieldset>
+      {% if owner %}<div class="f-foot"><button class="btn primary" type="submit">Save budget</button></div></form>{% endif %}
+    </section>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  {# ---------------- Allowed actions ---------------- #}
+  <div class="panel{{ ' on' if tab == 'actions' }}" data-panel="actions" id="actions">
+    <section class="card">
+      <div class="card-h"><span class="tile sm">{{ ic('bolt', 's') }}</span><h2>Allowed actions</h2><span class="sub">what Sentinel may ask the probe to do; every action still needs an approval with 2FA</span></div>
+      {% if row.local %}<p class="small muted">Actions on the local server are Sentinel's own; they come from its settings.</p>
+      {% else %}
+      <div class="small">{{ allowed(row) }}</div>
+      {% if owner %}<form class="sec-s" method="post" action="/admin/servers/{{ s.id }}/edit">{{ hidden }}<input type="hidden" name="section" value="actions">{% endif %}
+      <fieldset class="plain"{% if not owner %} disabled{% endif %}>
+        <div class="set-row bt">
+          <div class="l"><b>Ban method</b><span>how the probe blocks an IP when a ban is approved</span></div>
+          <div class="c"><select class="inp" name="ban" aria-label="Ban method">{% for b in bans %}<option value="{{ b }}" {% if b == s.ban %}selected{% endif %}>{{ b }}</option>{% endfor %}</select></div>
+        </div>
+        <input type="hidden" name="actions_present" value="1">
+        {% for k in kinds %}
+        <label class="set-row bt">
+          <span class="l"><b>{{ k|replace('_', ' ')|capitalize }}</b><span class="mono">{{ k }}</span>{% if k in code_kinds %}<span class="hint">runs code; also list it in config.json on the server</span>{% endif %}</span>
+          <span class="c"><input type="checkbox" name="actions" value="{{ k }}" {% if k in row.actions %}checked{% endif %}></span>
+        </label>
+        {% endfor %}
+      </fieldset>
+      <p class="small muted sec-s">The probe reads its allowed actions from its own config.json: after a change, generate a new key or edit the file on the server.</p>
+      {% if owner %}<div class="f-foot"><button class="btn primary" type="submit">Save actions</button></div></form>{% endif %}
+      {% endif %}
+    </section>
+  </div>
+
+  {# ---------------- Notifications ---------------- #}
+  <div class="panel{{ ' on' if tab == 'notifications' }}" data-panel="notifications" id="notifications">
+    <section class="card flush">
+      <div class="card-h"><span class="tile sm">{{ ic('mail', 's') }}</span><h2>Who gets mail about {{ s|srvlabel }}</h2><span class="sub">each person picks their own mails; a viewer only ever gets his projects</span></div>
+      {% if mails %}
+      <div class="scroll-x"><table class="t stack">
+        <thead><tr><th>Address</th><th>Person</th><th>Gets</th></tr></thead>
+        <tbody>
+        {% for m in mails %}
+        <tr><td class="mono small first">{{ m.address }}</td>
+          <td data-l="Person">{% if m.user %}{{ m.user }}{% else %}<span class="dim">SENTINEL_MAIL_TO</span>{% endif %}</td>
+          <td class="small full" data-l="Gets">{% if '*' in m.scopes %}everything on this server{% else %}{% for sc in m.scopes %}<span class="tag">{{ 'server events' if sc == 'server' else sc }}</span> {% endfor %}{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}{{ empty_row('Nobody gets mail about this server yet.') }}{% endif %}
+      <p class="small muted pad">Your own mails: <a href="/me#mail">My mail alerts</a>.</p>
+    </section>
+    {% if report_rcpts is defined %}
+    <section class="card sec" id="report-mail">
+      <div class="card-h"><span class="tile sm">{{ ic('file-text', 's') }}</span><h2>Monthly report</h2><span class="sub">the previous month's security report, on the 1st · <a href="{{ u('/report') }}">open the report</a></span></div>
+      <p class="small muted">Each client gets the report cut to what he sees on this server; the managers and the owner get the whole server.
+        Other Redwood staff read it in Sentinel. The AI paragraph, when written, goes only to who sees the whole server, labelled “AI text — check before acting”.</p>
+      <ul class="small">
+        {% for r in report_rcpts %}<li><span class="mono">{{ r.address }}</span>{% if r.user %} · {{ r.user.username }}{% endif %} · <span class="tag">{{ r.kind }}</span></li>{% endfor %}
+      </ul>
+      {% if owner %}<form method="post" action="/admin/servers/{{ s.id }}/report-mail">{{ hidden }}{% endif %}
+      <fieldset class="plain"{% if not owner %} disabled{% endif %}>
+        <label class="small row g8"><input type="checkbox" name="enabled" value="1"{% if report_mail %} checked{% endif %}> Mail the monthly report for this server</label>
+      </fieldset>
+      {% if owner %}<div class="f-foot"><button class="btn primary" type="submit">Save</button></div></form>{% endif %}
+    </section>
+    {% endif %}
+  </div>
+
+  {# ---------------- Danger zone ---------------- #}
+  <div class="panel{{ ' on' if tab == 'danger' }}" data-panel="danger"{% if not life.local %} id="lifecycle"{% endif %}>
+    <section class="card danger-zone">
+      <div class="card-h"><span class="tile sm red">{{ ic('alert', 's') }}</span><h2>Danger zone</h2><span class="sub">pausing, decommissioning and archiving ask for your 2FA code; each asks you to confirm first</span></div>
+      {% if life.local %}<p class="small muted">Sentinel's own server has no probe lifecycle: it cannot be paused, disabled or decommissioned from here.</p>
+      {% else %}
+      {% if life.state in ('paused', 'pause_requested') and life.by %}<p class="note warn">Paused since {{ life.at }}, by {{ life.by }}.</p>
+      {% elif life.state == 'decommission_requested' %}<p class="note bad">Decommission requested on {{ life.at }} by {{ life.by }}: at its next poll the probe removes its ban rules, writes DECOMMISSIONED.txt and switches itself off.</p>
+      {% elif life.archived %}<p class="note{{ ' bad' if life.report and not life.report.ban_removed }}">Archived on {{ life.archived_at }} by {{ life.archived_by }}.
+        {% if life.report %}{% if life.report.ban_removed %}The ban rules were removed.{% else %}<b>The ban rules were NOT removed:</b> {{ life.report.detail }}{% endif %}{% endif %}</p>{% endif %}
+
+      {% if not life.archived %}
+      {% if life.may_pause and life.state in ('active', 'resume_requested') %}
+      <form class="set-row" method="post" action="/admin/servers/{{ s.id }}/pause" data-confirm="Pause the probe on {{ s|srvlabel }}? It stops collecting, uploading and running actions until someone resumes it.">{{ hidden }}
+        <div class="l"><b>Pause the probe</b><span>{% if life.pause_ok %}it stops collecting, uploading and running actions until someone resumes it{% else %}{{ life.too_old }}{% endif %}</span></div>
+        <fieldset class="plain c"{% if not life.pause_ok %} disabled{% endif %}>{{ otp() }}<button class="btn sm" type="submit">{{ ic('pause', 's') }} Pause</button></fieldset>
+      </form>
+      {% elif life.may_pause and life.state in ('paused', 'pause_requested') %}
+      <form class="set-row" method="post" action="/admin/servers/{{ s.id }}/resume">{{ hidden }}
+        <div class="l"><b>Resume the probe</b><span>it collects again at its next poll</span></div>
+        <div class="c">{{ otp() }}<button class="btn sm primary" type="submit">Resume</button></div>
+      </form>
+      {% endif %}
+      {% if owner %}
+      <form class="set-row bt" method="post" action="/admin/servers/{{ s.id }}/{{ 'disable' if s.enabled else 'enable' }}"{% if s.enabled %} data-confirm="Disable {{ s|srvlabel }}? Its probe uploads are refused until you enable it again."{% endif %}>{{ hidden }}
+        <div class="l"><b>{{ 'Disable' if s.enabled else 'Enable' }} this server</b><span>{{ 'its probe uploads are refused and it leaves every menu until you enable it again' if s.enabled else 'accept its uploads again' }}</span></div>
+        <div class="c"><button class="btn sm {{ 'danger-quiet' if s.enabled }}" type="submit">{{ 'Disable' if s.enabled else 'Enable' }}</button></div>
+      </form>
+      {% endif %}
+      {% if life.owner and life.state != 'decommission_requested' %}
+      <form class="set-row bt" method="post" action="/admin/servers/{{ s.id }}/decommission" data-confirm="Decommission the probe on {{ s|srvlabel }}? It removes its ban rules and switches itself off for good; the server is then archived.">{{ hidden }}
+        <div class="l"><b>Decommission</b><span>{% if life.decommission_ok %}the probe removes its ban rules and switches itself off for good; the server is then archived{% else %}{{ life.too_old }}{% endif %}</span></div>
+        <fieldset class="plain c"{% if not life.decommission_ok %} disabled{% endif %}>
+          <input class="inp mono" name="confirm" autocomplete="off" required placeholder="type {{ s.slug }}" aria-label="Type the server name ({{ s.slug }})">
+          {{ otp() }}<button class="btn sm danger" type="submit">Decommission</button></fieldset>
+      </form>
+      {% endif %}
+      {% if life.can_archive %}
+      <form class="set-row bt" method="post" action="/admin/servers/{{ s.id }}/archive" data-confirm="Archive {{ s|srvlabel }} without its probe? Check by hand that its ban rules are gone.">{{ hidden }}
+        <div class="l"><b>Archive without the probe</b><span>{% if life.archive_reason == 'no_commands' %}{{ life.probe_left }}{% else %}the probe has not answered: decommission asked over 2 h ago, or no contact for over 7 days{% endif %}</span>
+          {% if life.archive_reason == 'no_commands' %}<label class="small row g8"><input type="checkbox" name="probe_left" value="1" required> I know the probe stays installed</label>{% endif %}</div>
+        <div class="c">{{ otp() }}<button class="btn sm danger" type="submit">Archive</button></div>
+      </form>
+      {% endif %}
+      {% endif %}
+      {% endif %}
+    </section>
+  </div>
+</div>
+</div>
+{% endblock %}

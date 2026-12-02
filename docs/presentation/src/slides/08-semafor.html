@@ -1,0 +1,32 @@
+<section class="slide" data-chapter="Vulnerabilități" data-flow="prioritate">
+  <div class="kicker">regula de prioritate</div>
+  <h2>Semaforul: P1, P2, P3, P4</h2>
+  <div class="swap grow">
+    <div class="lights">
+      <div class="light l1 frag" data-step="1"><span class="pill p1">P1</span><b>acum</b><span class="rule">E atacată deja în lume (KEV sau SSVC activ), e atacată la noi, sau e critică cu EPSS de cel puțin 10%.</span></div>
+      <div class="light l2 frag" data-step="1"><span class="pill p2">P2</span><b>săptămâna asta</b><span class="rule">Critică și are reparație, sau critică/înaltă cu EPSS de cel puțin 5%, sau critică/înaltă care are reparație și exploit public.</span></div>
+      <div class="light l3 frag" data-step="2"><span class="pill p3">P3</span><b>planificăm</b><span class="rule">Celelalte critice și înalte: le reparăm când lucrăm oricum la proiect.</span></div>
+      <div class="light l4 frag" data-step="2"><span class="pill p4">P4</span><b>fără grabă</b><span class="rule">Restul: risc mic, de multe ori încă fără reparație.</span></div>
+    </div>
+    <figure class="shot fill frag" data-step="3"><img data-shot="findings" alt="Lista de vulnerabilități colorată pe P1–P4"></figure>
+  </div>
+  <p class="foot frag" data-step="3">Severitatea singură nu decide. <span class="accent">Contează dacă cineva chiar o folosește.</span></p>
+  <aside class="details">
+    <h3>Regula exactă (din cod)</h3>
+    <ul>
+      <li><b>P1</b>: în CISA KEV; sau SSVC exploatare = activă; sau alertele CrowdSec ale serverului din ultimele 7 zile țintesc acest CVE; sau CRITICAL cu EPSS ≥ 10%.</li>
+      <li><b>P2</b>: CRITICAL cu reparație; sau CRITICAL/HIGH/necunoscută cu EPSS ≥ 5%; sau CRITICAL/HIGH cu reparație și exploit public; sau CRITICAL/HIGH/necunoscută cu SSVC „poc” și atac automatizabil.</li>
+      <li><b>P3</b>: orice alt CRITICAL sau HIGH. <b>P4</b>: restul.</li>
+    </ul>
+    <cite>sentinel/db.py:260-271 (view v_findings_all)</cite>
+    <ul>
+      <li>Severitate „necunoscută” intră în calcul pentru că CVE-urile de <dfn data-term="kernel">kernel</dfn> din Debian nu au severitate.</li>
+      <li>Regulile doar urcă o prioritate, nu o coboară niciodată. „Nu e accesibil la noi” se rezolvă prin <i>acceptarea riscului</i>, cu motiv și dată de expirare.</li>
+      <li>Prioritatea se recalculează la fiecare citire: e o vedere SQL, nu o valoare salvată.</li>
+      <li>Scorul de risc al unui server sau proiect = 10 × P1 + 3 × P2 + 0,5 × P3; P4 nu contează.</li>
+    </ul>
+    <cite>sentinel/db.py:243, :247-249, :280-284 · sentinel/insights.py:4-5</cite>
+    <h3>Exemplul de pe slide-ul anterior</h3>
+    <p>CVE-2025-38352: severitate MEDIUM, CVSS 4,7, EPSS 0,7%. După severitate ar fi P4. E P1 pentru că e în KEV și SSVC spune „exploatare activă”.</p>
+  </aside>
+</section>
